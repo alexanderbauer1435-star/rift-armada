@@ -47,6 +47,10 @@
   Rauch, Funken, Säure), Aufblitzen bei Hüllentreffern, große Schiffe brechen in zwei glühende Wrackhälften,
   Stationen explodieren in mehreren Schüben; Schadensbild im Schiffsbild zwischengespeichert. Balancing aus KI-Serien:
   Legion und Brood wirtschaften besser (Gleaner und Grazer laden mehr, Herald günstiger).
+- Fassung 35 (Version 1.0.35): Leistungsanzeige. Die Einstellung »Bildrate anzeigen« heißt jetzt »Leistungsanzeige« und hat drei
+  Stufen (Aus / Bildrate / Leistung). »Leistung« zeigt je Sekunde gemittelt die Rechenzeit von Simulation und Zeichnen (nur
+  Prozessoranteil), den längsten Bildabstand, Schiffszahl und Auflösung (main.js perfTick). Die Werte der letzten und der
+  schwächsten Sekunde der Partie stehen samt Grafikkarte im Fehlerbericht. Prüfung tools/perf35.js.
 - Fassung 34 (Version 1.0.34): Samples für Säure (Blubbern), Nachätzen, Alarm bei Wellen/Wächter (fremdartiges Anschwellen)
   und Bergen; 29 Klänge mit 71 Varianten.
 - Fassung 33 (Version 1.0.33): Geschütze des Mars aus Aufnahmen (schwere Kanone aus Feuerwerks-Einzelschlägen, Maschinenkanone aus

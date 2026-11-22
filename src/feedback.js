@@ -17,6 +17,8 @@ function fbContext() {
     c.players = g.players.length; if (g.pace) c.pace = g.pace;
     if (me && me.stats) c.stats = { earned: Math.round(me.stats.earned || 0), lost: me.stats.lost || 0, killed: me.stats.killed || 0 };
   }
+  /* Fassung 35: Leistungswerte der letzten Sekunde und der schwächsten Sekunde dieser Partie */
+  try { const pm = window.__raPerf && window.__raPerf(); if (pm && pm.last) { c.perf = pm.last.fps + ' FPS · ' + perfLine(pm.last); if (pm.low && pm.low.g === UI.g) c.perfLow = pm.low.fps + ' FPS @' + Math.floor(pm.low.at / 60) + ':' + String(pm.low.at % 60).padStart(2, '0') + ' · ' + perfLine(pm.low); if (R.mode3d && RA3D.gpu) { const gi = RA3D.gpu(); if (gi && gi.name) c.gpu = String(gi.name).slice(0, 90); } c.gfx = (R.mode3d ? '3D' : '2D') + ' ' + (SET.qual || ''); } } catch (e) { /* nichts */ }
   c.dev = (navigator.userAgent || '').replace(/\s+/g, ' ').slice(0, 140); c.screen = innerWidth + '×' + innerHeight + ' @' + (devicePixelRatio || 1);
   return c;
 }
@@ -27,6 +29,8 @@ function fbText(e) {
   if (c.mode) lines.push(L('Partie') + ': ' + c.mode + ' · ' + c.map + ' · ' + (c.faction || '–') + ' · ' + c.time + ' · ' + c.players + ' ' + L('Parteien') + (c.pace ? ' · ' + c.pace : ''));
   if (c.stats) lines.push(L('Statistik') + ': ' + JSON.stringify(c.stats));
   lines.push(L('Gerät') + ': ' + c.screen + ' · ' + c.dev);
+  if (c.perf) lines.push(L('Leistung') + ': ' + (c.gfx || '') + ' · ' + c.perf + (c.gpu ? ' · ' + c.gpu : ''));
+  if (c.perfLow) lines.push(L('Schwächste Sekunde') + ': ' + c.perfLow);
   if (e.errs && e.errs.length) { lines.push('—', L('Fehlerprotokoll') + ':'); for (const q of e.errs) lines.push((q.n > 1 ? q.n + '× ' : '') + q.m + (q.s ? ' @ ' + q.s : '') + (q.v ? ' [' + q.v + ']' : '')); }
   return lines.join('\n');
 }

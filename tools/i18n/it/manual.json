@@ -1002,5 +1002,13 @@
  "Du beginnst mit einem Schiff weniger.": "Inizi con una nave in meno.",
  "Unter Druck": "Sotto pressione",
  "Der Gegner hält 30 % mehr aus, und du beginnst mit einem Schiff weniger.": "Il nemico regge il 30 % in più e inizi con una nave in meno.",
- "Zum Tageseinsatz": "Vai alla sortita del giorno"
+ "Zum Tageseinsatz": "Vai alla sortita del giorno",
+ "Leistungsanzeige": "Indicatore prestazioni",
+ "Leistung": "Prestazioni",
+ "Schwächste Sekunde": "Secondo peggiore",
+ "Sim": "Sim",
+ "Zeichnen": "Disegno",
+ "längstes Bild": "frame più lungo",
+ " FPS @": " FPS @",
+ " ms · ": " ms · "
 }

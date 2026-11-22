@@ -170,10 +170,25 @@ function perfHint(fps) {
 }
 /* Fassung 24: Bildratenanzeige (Einstellung »Bildrate anzeigen«) und Rückfall von Ultra auf Hoch bei Dauereinbruch */
 let _fpsT = 0, _fpsN = 0, _ultraLow = 0, _gpu = null, _gpuWarn = false;
+/* Fassung 35: Leistungsanzeige (Einstellung »Bildrate anzeigen« → »Leistung«). Je Sekunde gemittelt: Rechenzeit der
+   Simulation und des Zeichnens (nur der Anteil des Prozessors; was die Grafikkarte danach braucht, ist hier nicht messbar),
+   dazu der längste Bildabstand (Ruckler), Schiffe und Auflösung. Die Werte laufen immer mit und stehen im Fehlerbericht. */
+const PM = { sim: 0, draw: 0, max: 0, n: 0, last: null, low: null };
+window.__raPerf = () => PM;
+function perfTick(fps) {
+  const g = UI.g, n = Math.max(1, PM.n), o = { fps, sim: PM.sim / n, draw: PM.draw / n, max: PM.max, ships: g ? g.ships.length : 0, res: '' };
+  try { if (R.mode3d && RA3D.quality) { const k = RA3D.quality().scale; o.res = Math.round(R.cssW * k) + '×' + Math.round(R.cssH * k); } else o.res = Math.round(R.cssW * (R.dpr || 1)) + '×' + Math.round(R.cssH * (R.dpr || 1)); } catch (e) { /* nichts */ }
+  PM.sim = PM.draw = PM.max = PM.n = 0; PM.last = o;
+  const live = g && !g.over && !UI.paused && !UI.attract && !document.hidden;
+  if (live && g.time > 20 && (!PM.low || PM.low.g !== g || fps < PM.low.fps)) { PM.low = Object.assign({ g, at: Math.floor(g.time) }, o); }
+  return o;
+}
+function perfLine(o) { return L('Sim') + ' ' + o.sim.toFixed(1) + ' ms · ' + L('Zeichnen') + ' ' + o.draw.toFixed(1) + ' ms · ' + L('längstes Bild') + ' ' + Math.round(o.max) + ' ms · ' + o.ships + ' ' + L('Schiffe') + (o.res ? ' · ' + o.res : ''); }
 function fpsMeter(t) {
   _fpsN++; if (!_fpsT) { _fpsT = t; return; }
   const span = t - _fpsT; if (span < 1000) return;
   const fps = Math.round(_fpsN * 1000 / span); _fpsT = t; _fpsN = 0;
+  const pm = perfTick(fps);
   const box = document.getElementById('fpsBox');
   if (box && box.hidden === !!SET.fps) box.hidden = !SET.fps;
   if (box && SET.fps) {
@@ -181,7 +196,7 @@ function fpsMeter(t) {
     if (R.mode3d && typeof RA3D !== 'undefined' && RA3D.quality) { try { const k = RA3D.quality(); q += ' · 3D ×' + k.scale.toFixed(2) + (k.bloom ? ' · Bloom' : ''); } catch (e) { /* nichts */ } } else q += ' · 2D';
     if (!_gpu && R.mode3d && RA3D.gpu) _gpu = RA3D.gpu();
     const gn = _gpu && _gpu.name ? _gpu.name.replace(/^ANGLE \(|\)$/g, '').replace(/Direct3D11.*|vs_\d.*|\(0x[0-9A-F]+\)/gi, '').slice(0, 60) : '';
-    box.textContent = fps + ' FPS · ' + q + (gn ? ' · ' + gn : ''); box.className = fps < 25 ? 'bad' : fps < 40 ? 'slow' : '';
+    box.textContent = fps + ' FPS · ' + q + (gn ? ' · ' + gn : '') + (SET.fps === 'perf' ? '\n' + perfLine(pm) : ''); box.className = fps < 25 ? 'bad' : fps < 40 ? 'slow' : '';
   }
   /* Ohne Hardwarebeschleunigung (Software-Rasterung) einmal deutlich darauf hinweisen */
   if (!_gpuWarn && R.mode3d && RA3D.gpu && UI.g && !UI.attract) { _gpuWarn = true; const gi = _gpu || RA3D.gpu(); if (gi && gi.soft) toast(L('Der Browser rechnet die 3D-Grafik ohne Grafikkarte. Bitte in den Browser-Einstellungen die Hardwarebeschleunigung einschalten – oder 2D wählen.'), 'bad', 9000); }
@@ -194,6 +209,7 @@ function frame(t) {
   /* Stromsparen: höchstens etwa 30 Bilder je Sekunde */
   if (SET.pwr === 'save' && t - _last < 31) return;
   let dt = (t - _last) / 1000;
+  if (_last && t - _last > PM.max && t - _last < 5000) PM.max = t - _last;
   _last = t;
   perfWatch(dt); fpsMeter(t);
   if (!(dt > 0)) dt = 0.016;
@@ -204,6 +220,7 @@ function frame(t) {
   if (!g) return;
   /* Fassung 22: aktive Pause (UI.apause, play.js) hält nur die Simulation an – Kamera und Bedienung bleiben */
   const live = !UI.paused && !UI.askOpen, run = live && !UI.apause, mp = UI.kind === 'mp' && NET.live;
+  const pm0 = performance.now();
   if (run && mp) mpFrame(g, dt);
   else if (run) {
     const speed = UI.attract ? (g.time < 200 ? 6 : 1.5) : (UI.speed || 1) * (UI.slow ? 0.15 : 1) * (UI.slowmo || 1);   /* Fassung 22: Zeitlupe (play.js) */
@@ -235,7 +252,9 @@ function frame(t) {
       if (mx || my) { R.cam.x += mx * sp; R.cam.y += my * sp; R.clampCam(); }
     }
   }
+  const pm1 = performance.now();
   R.frame(run ? dt : 0.0001, run ? dt : 0);
+  PM.sim += pm1 - pm0; PM.draw += performance.now() - pm1; PM.n++;
   misUiFrame(dt, run && !UI.attract);
   MUS.tick();
   if (!UI.attract) {

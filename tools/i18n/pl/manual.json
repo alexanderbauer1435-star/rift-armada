@@ -1002,5 +1002,13 @@
  "Du beginnst mit einem Schiff weniger.": "Zaczynasz z jednym okrętem mniej.",
  "Unter Druck": "Pod presją",
  "Der Gegner hält 30 % mehr aus, und du beginnst mit einem Schiff weniger.": "Wróg wytrzymuje o 30% więcej, a ty zaczynasz z jednym okrętem mniej.",
- "Zum Tageseinsatz": "Do wypadu dnia"
+ "Zum Tageseinsatz": "Do wypadu dnia",
+ "Leistungsanzeige": "Wskaźnik wydajności",
+ "Leistung": "Wydajność",
+ "Schwächste Sekunde": "Najsłabsza sekunda",
+ "Sim": "Sym",
+ "Zeichnen": "Rysowanie",
+ "längstes Bild": "najdłuższa klatka",
+ " FPS @": " FPS @",
+ " ms · ": " ms · "
 }

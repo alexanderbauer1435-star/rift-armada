@@ -1076,7 +1076,7 @@ function initSettings() {
     gs('sTrail', [[true, 'An'], [false, 'Aus']], 'trails', true);
     gs('sBoom', [[true, 'Groß'], [false, 'Einfach']], 'booms', true);
     gs('sHold', [[false, 'Automatisch'], [true, 'Halten']], 'hold', false);
-    segInit('sFps', [[false, 'Aus'], [true, 'An']], () => !!SET.fps, v => { SET.fps = v; applySet(); savePrefs(); });   /* Fassung 24: Bildratenanzeige */
+    segInit('sFps', [[false, 'Aus'], [true, 'Bildrate'], ['perf', 'Leistung']], () => SET.fps === 'perf' ? 'perf' : !!SET.fps, v => { SET.fps = v; applySet(); savePrefs(); });   /* Fassung 35: dritte Stufe mit Rechenzeiten */   /* Fassung 24: Bildratenanzeige */
     segInit('sHints', [[false, 'Aus'], [true, 'An'], ['again', 'Neu zeigen']], () => SET.hints !== false, v => { if (v === 'again') { SET.seenTips = {}; SET.hints = true; toast(L('Hinweise werden wieder gezeigt')); } else SET.hints = v; savePrefs(); });
     segInit('sPwr', [['auto', 'Flüssig'], ['save', 'Akku sparen']], () => SET.pwr, v => { SET.pwr = v; savePrefs(); });
     segInit('sCb', [[false, 'Aus'], [true, 'An']], () => !!SET.cb, v => { SET.cb = v; savePrefs(); if (R.drawMini) try { R.drawMini(); } catch (e) { /* nichts */ } });

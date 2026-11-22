@@ -2935,7 +2935,15 @@ const LANGS = {
     "Du beginnst mit einem Schiff weniger.": "Vous commencez avec un vaisseau de moins.",
     "Unter Druck": "Sous pression",
     "Der Gegner hält 30 % mehr aus, und du beginnst mit einem Schiff weniger.": "L'ennemi encaisse 30 % de dégâts en plus et vous commencez avec un vaisseau de moins.",
-    "Zum Tageseinsatz": "Vers la sortie du jour"
+    "Zum Tageseinsatz": "Vers la sortie du jour",
+    "Leistungsanzeige": "Affichage des performances",
+    "Leistung": "Performances",
+    "Schwächste Sekunde": "Seconde la plus faible",
+    "Sim": "Sim",
+    "Zeichnen": "Rendu",
+    "längstes Bild": "image la plus longue",
+    " FPS @": " FPS @",
+    " ms · ": " ms · "
   },
   es: {
     "Ziele": "Objetivos",
@@ -5869,7 +5877,15 @@ const LANGS = {
     "Du beginnst mit einem Schiff weniger.": "Empiezas con una nave menos.",
     "Unter Druck": "Bajo presión",
     "Der Gegner hält 30 % mehr aus, und du beginnst mit einem Schiff weniger.": "El enemigo aguanta un 30 % más y empiezas con una nave menos.",
-    "Zum Tageseinsatz": "Ir a la incursión diaria"
+    "Zum Tageseinsatz": "Ir a la incursión diaria",
+    "Leistungsanzeige": "Indicador de rendimiento",
+    "Leistung": "Rendimiento",
+    "Schwächste Sekunde": "Segundo más débil",
+    "Sim": "Sim",
+    "Zeichnen": "Dibujo",
+    "längstes Bild": "fotograma más largo",
+    " FPS @": " FPS @",
+    " ms · ": " ms · "
   },
   it: {
     "Ziele": "Obiettivi",
@@ -8803,7 +8819,15 @@ const LANGS = {
     "Du beginnst mit einem Schiff weniger.": "Inizi con una nave in meno.",
     "Unter Druck": "Sotto pressione",
     "Der Gegner hält 30 % mehr aus, und du beginnst mit einem Schiff weniger.": "Il nemico regge il 30 % in più e inizi con una nave in meno.",
-    "Zum Tageseinsatz": "Vai alla sortita del giorno"
+    "Zum Tageseinsatz": "Vai alla sortita del giorno",
+    "Leistungsanzeige": "Indicatore prestazioni",
+    "Leistung": "Prestazioni",
+    "Schwächste Sekunde": "Secondo peggiore",
+    "Sim": "Sim",
+    "Zeichnen": "Disegno",
+    "längstes Bild": "frame più lungo",
+    " FPS @": " FPS @",
+    " ms · ": " ms · "
   },
   pt: {
     "Ziele": "Objetivos",
@@ -11737,7 +11761,15 @@ const LANGS = {
     "Du beginnst mit einem Schiff weniger.": "Você começa com uma nave a menos.",
     "Unter Druck": "Sob pressão",
     "Der Gegner hält 30 % mehr aus, und du beginnst mit einem Schiff weniger.": "O inimigo aguenta 30% a mais e você começa com uma nave a menos.",
-    "Zum Tageseinsatz": "Ir para a incursão diária"
+    "Zum Tageseinsatz": "Ir para a incursão diária",
+    "Leistungsanzeige": "Indicador de desempenho",
+    "Leistung": "Desempenho",
+    "Schwächste Sekunde": "Segundo mais fraco",
+    "Sim": "Sim.",
+    "Zeichnen": "Desenho",
+    "längstes Bild": "quadro mais longo",
+    " FPS @": " FPS @",
+    " ms · ": " ms · "
   },
   pl: {
     "Ziele": "Cele",
@@ -14671,6 +14703,14 @@ const LANGS = {
     "Du beginnst mit einem Schiff weniger.": "Zaczynasz z jednym okrętem mniej.",
     "Unter Druck": "Pod presją",
     "Der Gegner hält 30 % mehr aus, und du beginnst mit einem Schiff weniger.": "Wróg wytrzymuje o 30% więcej, a ty zaczynasz z jednym okrętem mniej.",
-    "Zum Tageseinsatz": "Do wypadu dnia"
+    "Zum Tageseinsatz": "Do wypadu dnia",
+    "Leistungsanzeige": "Wskaźnik wydajności",
+    "Leistung": "Wydajność",
+    "Schwächste Sekunde": "Najsłabsza sekunda",
+    "Sim": "Sym",
+    "Zeichnen": "Rysowanie",
+    "längstes Bild": "najdłuższa klatka",
+    " FPS @": " FPS @",
+    " ms · ": " ms · "
   },
 };

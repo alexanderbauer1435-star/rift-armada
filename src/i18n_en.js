@@ -2934,5 +2934,13 @@ const EN = {
   "Du beginnst mit einem Schiff weniger.": "You start with one ship fewer.",
   "Unter Druck": "Under pressure",
   "Der Gegner hält 30 % mehr aus, und du beginnst mit einem Schiff weniger.": "The enemy takes 30% more damage, and you start with one ship fewer.",
-  "Zum Tageseinsatz": "Go to daily sortie"
+  "Zum Tageseinsatz": "Go to daily sortie",
+  "Leistungsanzeige": "Performance display",
+  "Leistung": "Performance",
+  "Schwächste Sekunde": "Weakest second",
+  "Sim": "Sim",
+  "Zeichnen": "Draw",
+  "längstes Bild": "longest frame",
+  " FPS @": " FPS @",
+  " ms · ": " ms · "
 };

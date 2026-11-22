@@ -1002,5 +1002,13 @@
  "Du beginnst mit einem Schiff weniger.": "Empiezas con una nave menos.",
  "Unter Druck": "Bajo presión",
  "Der Gegner hält 30 % mehr aus, und du beginnst mit einem Schiff weniger.": "El enemigo aguanta un 30 % más y empiezas con una nave menos.",
- "Zum Tageseinsatz": "Ir a la incursión diaria"
+ "Zum Tageseinsatz": "Ir a la incursión diaria",
+ "Leistungsanzeige": "Indicador de rendimiento",
+ "Leistung": "Rendimiento",
+ "Schwächste Sekunde": "Segundo más débil",
+ "Sim": "Sim",
+ "Zeichnen": "Dibujo",
+ "längstes Bild": "fotograma más largo",
+ " FPS @": " FPS @",
+ " ms · ": " ms · "
 }

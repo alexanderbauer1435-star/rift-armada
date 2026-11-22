@@ -1002,5 +1002,13 @@
  "Du beginnst mit einem Schiff weniger.": "Vous commencez avec un vaisseau de moins.",
  "Unter Druck": "Sous pression",
  "Der Gegner hält 30 % mehr aus, und du beginnst mit einem Schiff weniger.": "L'ennemi encaisse 30 % de dégâts en plus et vous commencez avec un vaisseau de moins.",
- "Zum Tageseinsatz": "Vers la sortie du jour"
+ "Zum Tageseinsatz": "Vers la sortie du jour",
+ "Leistungsanzeige": "Affichage des performances",
+ "Leistung": "Performances",
+ "Schwächste Sekunde": "Seconde la plus faible",
+ "Sim": "Sim",
+ "Zeichnen": "Rendu",
+ "längstes Bild": "image la plus longue",
+ " FPS @": " FPS @",
+ " ms · ": " ms · "
 }
