@@ -1,9 +1,10 @@
-# Rift Armada – closed beta promo texts (English)
+# Rift Armada – promo texts (English)
 
-Videos (built by `bash tools/promo28.sh` and `bash tools/promo29.sh` into this folder; the mp4 files are not in the repository because of their size):
+Videos (built by `bash tools/promo28.sh`, `bash tools/promo29.sh` and `python3 tools/promo36.py` into this folder; the mp4 files are not in the repository because of their size):
 
 | File | Format | Use |
 |---|---|---|
+| `rift-armada-cinematic.mp4` | 1920×1080, 77 s | Cinematic trailer, game available on Google Play (section 5) |
 | `rift-armada-action-trailer.mp4` | 1920×1080, 85 s | YouTube action trailer with narration (section 4) |
 | `rift-armada-trailer-beta.mp4` | 1920×1080, 62 s | YouTube trailer |
 | `rift-armada-short-beta.mp4` | 1080×1920, 31 s | YouTube Short |
@@ -171,3 +172,69 @@ Everything in this trailer was rendered with the game's own engine and ship mode
 **Tags**
 
 rift armada, space rts, rts android, real time strategy, mobile rts, space strategy game, cinematic trailer, action trailer, closed beta, beta testers wanted, android beta, indie game, offline game, no ads game, fleet battles, sci-fi strategy, space battle
+
+---
+
+## 5. Cinematic trailer (game available on Google Play)
+
+**Title**
+
+Rift Armada – Official Cinematic Trailer | Space RTS Out Now on Google Play
+
+Alternative titles for testing:
+- They Came Through the Rift – Rift Armada Cinematic Trailer
+- Five Fleets. One Rift. – Rift Armada Cinematic Trailer (Android RTS)
+
+**Narration (spoken in the video, also shown as subtitles)**
+
+> *(radio)* Gate Control to all ships. The gate is not responding. Something is coming through.
+> For a hundred years, the gates carried us between the stars.
+> We built fleets. We built empires.
+> We never asked what was waiting on the other side.
+> Now the Brood is hungry.
+> Mars answers with steel.
+> The Legion answers with faith.
+> And the Nexus only watches.
+> Five fleets. One Rift.
+> Command the armada.
+> Rift Armada. Available now on Google Play.
+
+**Description**
+
+For a hundred years, the gates carried us between the stars. Then something came through the Rift.
+
+Rift Armada is a real-time space strategy game for Android phones and tablets. Build your base, mine ice and ore and command entire fleets – from fast frigates to capital ships – in battles between five factions: The Alliance, the Martian Republic, the Golden Legion, The Nexus and the Brood.
+
+▶ Download now on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+• Five factions with their own ships, stations and ways to fight
+• Story campaign, short sorties with star ratings and a daily challenge
+• Skirmish against the AI and a wave survival mode
+• Jump gates, artillery, carriers, hero ships and capital ships
+• Free, no ads, plays offline
+
+Everything in this trailer was rendered in the game's own engine with the game's ships and effects, using a free cinematic camera. The narration is a synthetic voice.
+
+Feedback and questions: rtsgame2026@gmail.com
+
+0:00 Gate Control
+0:11 The gates
+0:22 The Rift
+0:28 The Brood
+0:34 Mars, the Legion, the Nexus
+0:48 The fall
+0:57 Command the armada
+
+Google Play and the Google Play logo are trademarks of Google LLC.
+
+**Tags**
+
+rift armada, rift armada trailer, cinematic trailer, space rts, rts android, real time strategy, mobile rts, space strategy game, strategy game android, space battle, fleet battle, sci-fi strategy, android game, new android game 2026, indie game, offline game, no ads game, google play game
+
+**Hashtags (end of the description)**
+
+#RiftArmada #SpaceRTS #RTS #StrategyGame #AndroidGames #MobileGaming #IndieGame #GameTrailer #SciFi #SpaceBattle
+
+**Pinned comment**
+
+Rift Armada is out now on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game – which faction are you commanding: Alliance, Mars, Legion, Nexus or Brood?
