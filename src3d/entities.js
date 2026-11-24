@@ -27,7 +27,7 @@ import { ring, disc, line } from './overlay.js';
 const FAR_SHIP = [1.6, 1.05, 0.8], FAR_STATION = [1.2, 0.85, 0.7];
 const TAU = Math.PI * 2;
 const PT = { x: 0, y: 0 }, GL = [0, 0, 0];
-const E = { born: new Map(), now: 0, tpl: new Map(), sets: new Map(), stations: new Map(), prev: new Map(), domes: [], domeN: 0, domeMat: null, ghost: new Map(), ghostCur: [], ruins: new Map(), fx: null, pcol: null, root: null };
+const E = { born: new Map(), now: 0, tpl: new Map(), sets: new Map(), stations: new Map(), prev: new Map(), domes: [], domeN: 0, domeMat: null, ghost: new Map(), ghostCur: [], gin: [], gout: new Map(), ruins: new Map(), fx: null, pcol: null, root: null };
 const M4 = new THREE.Matrix4(), M4b = new THREE.Matrix4(), POS = new THREE.Vector3(), SCL = new THREE.Vector3(1, 1, 1), EUL = new THREE.Euler(0, 0, 0, 'YZX'), QUAT = new THREE.Quaternion(), COL = new THREE.Color();
 const WHITE = new THREE.Color(1, 1, 1), TINT = { ion: new THREE.Color(), acid: new THREE.Color(0.75, 1.05, 0.6), gold: new THREE.Color(1.15, 1.0, 0.7) };
 export function setEffects(fx) { E.fx = fx; }
@@ -79,7 +79,22 @@ function traffic(g, dt, seen, pcol) {
   for (const m of [TR.body, TR.glow]) { m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
 }
 /* Fassung 24: Ereignisse für die Modelle (Einsprung frisch gebauter Schiffe) */
-export function shipEvent(e) { if ((e.t === 'ready' || (e.t === 'jump' && e.gate && !e.from)) && e.id !== undefined) E.born.set(e.id, E.now); }   /* Fassung 25: auch Austritt aus dem Sprungtor */
+export function shipEvent(e, g) {
+  if (e.id === undefined) return;
+  if (e.t === 'ready') { E.born.set(e.id, E.now); return; }
+  /* Fassung 36: Tordurchflug. Eintritt: ein Abbild fliegt am alten Ort weiter und taucht Bug voran durch die Torebene ein
+     (der Teil hinter der Ebene wird verworfen, die Kante glüht in der Torfarbe). Austritt: das Schiff schiebt sich Bug voran
+     aus der Ebene des Gegentors und läuft auf seinen Platz aus. Die Triebwerksspur beginnt neu. Zeit = Spielzeit (Pause
+     und Zeitraffer gelten auch hier). */
+  if (e.t === 'jump' && e.gate) {
+    const pv = E.prev.get(e.id), gt = g ? g.time : 0; if (pv && pv.tr) pv.tr.n = 0;
+    if (e.from) { if (E.gin.length < 40) E.gin.push({ id: e.id, x: e.x, y: e.y, ang: e.ang || 0, v: e.v || 0, gx: e.gx, gy: e.gy, mode: e.mode, t0: gt }); }
+    else E.gout.set(e.id, { t0: gt, gx: e.gx, gy: e.gy, ang: e.ang || 0, mode: e.mode });
+  }
+}
+const GATE_CUT = { bridge: 2, lock: 3, lance: 4 }, GV = { k: 1, x: 0, y: 0, owner: 0, abT: null, ion: 0 };
+/* Schräglage je Klasse: [Stärke je rad/s Drehung, Höchstwert, Nachführung je s] */
+const RK_L = [0.32, 0.2, 2.2], RK_M = [0.26, 0.3, 3.5], RK_F = [0.12, 0.4, 6], RK_S = [0.22, 0.4, 6];
 
 export function initEntities() {
   E.root = new THREE.Group(); E.root.name = 'entities'; S.scene.add(E.root);
@@ -132,10 +147,10 @@ function dmgPatch(c) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvDP = position; vDmg = 0.0; vCut = vec4(0.0); vWP = vec2(0.0); vPh = fract(float(gl_InstanceID) * 0.618034);\n#ifdef USE_INSTANCING\nvDmg = iDmg; vCut = iCut; vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;\n#endif');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vPh;\n' + DMG_GLSL)
-      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfloat dCutE = 0.0;\nif (vCut.x != 0.0) { float dd = dot(vWP - vCut.yz, vec2(cos(vCut.w), sin(vCut.w))) * vCut.x + (dNoise(vDP * 0.22) - 0.5) * 9.0; if (dd < 0.0) discard; dCutE = 1.0 - smoothstep(0.0, 3.5, dd); }')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfloat dCutE = 0.0; vec3 dCutC = vec3(1.3, 0.38, 0.08);\nif (vCut.x != 0.0) { float cm = abs(vCut.x), pm = step(1.5, cm); float dd = dot(vWP - vCut.yz, vec2(cos(vCut.w), sin(vCut.w))) * sign(vCut.x) + (dNoise(vDP * mix(0.22, 0.45, pm)) - 0.5) * mix(9.0, 2.5, pm); if (dd < 0.0) discard; dCutE = (1.0 - smoothstep(0.0, mix(3.5, 7.0, pm), dd)) * mix(1.0, 1.6, pm); if (pm > 0.5) dCutC = cm < 2.5 ? vec3(0.55, 1.15, 1.6) : cm < 3.5 ? vec3(1.5, 0.95, 0.35) : vec3(1.6, 0.45, 0.35); }')
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat dMask = 0.0, dCrack = 0.0;\nif (vDmg > 0.01) { float dN = dNoise(vDP * 0.06) * 0.7 + dNoise(vDP * 0.19) * 0.3; float th = 1.0 - vDmg * 0.72; dMask = smoothstep(th, th + 0.07, dN); diffuseColor.rgb *= 1.0 - dMask * 0.74; dCrack = (1.0 - smoothstep(0.0, 0.022, abs(dN - th - 0.012))) * smoothstep(0.4, 0.5, vDmg) * (0.65 + 0.35 * sin(uT * 4.0 + vDP.x * 0.4 + vDP.z * 0.3)); }' +
-        (nav ? '\ndiffuseColor.rgb *= 0.12 + 0.88 * step(0.62, fract(uT * 0.85 + vPh));' : '') + (std ? '' : '\ndiffuseColor.rgb *= mix(1.0, step(0.32, fract(sin(floor(uT * 11.0) + vDP.x * 0.13 + vDP.z * 0.07) * 43758.5)) * 0.9 + 0.1, smoothstep(0.7, 0.95, vDmg));\ndiffuseColor.rgb += vec3(1.3, 0.38, 0.08) * (dCrack * vDmg + dCutE * 0.9);'));
-    if (std) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.3, 0.05) * (dCrack * vDmg * 2.0 + dCutE * 1.5 + dMask * smoothstep(0.7, 1.0, vDmg) * 0.12 * (0.6 + 0.4 * sin(uT * 2.3 + vDP.y)));');
+        (nav ? '\ndiffuseColor.rgb *= 0.12 + 0.88 * step(0.62, fract(uT * 0.85 + vPh));' : '') + (std ? '' : '\ndiffuseColor.rgb *= mix(1.0, step(0.32, fract(sin(floor(uT * 11.0) + vDP.x * 0.13 + vDP.z * 0.07) * 43758.5)) * 0.9 + 0.1, smoothstep(0.7, 0.95, vDmg));\ndiffuseColor.rgb += vec3(1.3, 0.38, 0.08) * dCrack * vDmg + dCutC * dCutE * 0.9;'));
+    if (std) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.3, 0.05) * (dCrack * vDmg * 2.0 + dMask * smoothstep(0.7, 1.0, vDmg) * 0.12 * (0.6 + 0.4 * sin(uT * 2.3 + vDP.y))) + dCutC * dCutE * 1.1;');
   };
   c.customProgramCacheKey = () => 'dmg|' + (std ? 1 : 0) + (nav ? 'n' : '') + '|' + base;
 }
@@ -504,15 +519,29 @@ export function updateEntities(g, dt, t, view) {
     pv.lvl = lodPick(u.x, 0, u.y, def.len, pv.lvl);
     const si = (u.derelict ? 1 : 0) + pv.lvl * 2, set = pv.sets[si] || (pv.sets[si] = setOf(pv.tp, u.derelict ? 'wreck' : 'normal', pv.lvl));
     /* Lage: schweben, rollen in Kurven (aus der Kursänderung) */
-    const da = dt > 0 ? angDiff(u.ang, pv.ang) / dt : 0; pv.ang = u.ang;
-    const rollT = def.role === 'fighter' || def.swarm ? -da * 0.12 : -da * 0.22; pv.roll += (Math.max(-0.4, Math.min(0.4, rollT)) - pv.roll) * Math.min(1, dt * 6);
+    /* Fassung 36: mittlere und große Schiffe – Kurs im Bild weich nachgeführt (kein Ruck bei Stößen), Schräglage in Kurven
+       langsamer und flacher, beim Beschleunigen hebt sich der Bug ein wenig, beim Bremsen senkt er sich */
+    const hv = def.role === 'fighter' || def.swarm ? 0 : def.cls === 'l' ? 2 : def.cls === 'm' ? 1 : 0;
+    let va = u.ang;
+    if (hv) { if (pv.va === undefined || Math.abs(angDiff(u.ang, pv.va)) > 1.2) pv.va = u.ang; else pv.va += angDiff(u.ang, pv.va) * Math.min(1, dt * (hv === 2 ? 7 : 10)); va = pv.va; }
+    const da = dt > 0 ? angDiff(va, pv.ang) / dt : 0; pv.ang = va;
+    const rk = hv === 2 ? RK_L : hv === 1 ? RK_M : def.role === 'fighter' || def.swarm ? RK_F : RK_S;
+    pv.roll += (Math.max(-rk[1], Math.min(rk[1], -da * rk[0])) - pv.roll) * Math.min(1, dt * rk[2]);
+    if (hv && !u.derelict) { const ac = dt > 0 ? (u.v - pv.v) / dt / Math.max(1, def.accel) : 0; pv.pitch = (pv.pitch || 0) + (Math.max(-0.045, Math.min(0.045, -ac * 0.035)) - (pv.pitch || 0)) * Math.min(1, dt * 2.5); } else pv.pitch = 0;
     const hover = u.derelict || u.crip ? -1.5 : Math.sin(t * 1.1 + u.id * 0.7) * (def.len < 40 ? 0.5 : 0.9);
     const yOff = (def.id === 'warden' && u.asleep) ? 20 : 0;
     /* Fassung 24: Einsprung frisch gebauter Schiffe – kommt von hinten heran, wächst mit leichtem Überschwingen */
     let jx = 0, jy = 0, js = 1; const born = E.born.get(u.id);
     if (born !== undefined) { const a = (t - born) / 0.55; if (a >= 1 || a < 0) E.born.delete(u.id); else { const e = 1 - Math.pow(1 - a, 3); js = 0.15 + 0.85 * e + Math.sin(a * Math.PI) * 0.12; const back = (1 - e) * Math.max(60, def.len * 1.5); jx = -Math.cos(u.ang) * back; jy = -Math.sin(u.ang) * back; } }
+    /* Fassung 36: Austritt aus dem Sprungtor – Bug voran aus der Torebene, schnell heraus, läuft auf Reisefahrt aus */
+    let cut = 0, ccx = 0, ccz = 0, cca = 0, gk = 0, sz = 1, noFl = false; const go = E.gout.get(u.id);
+    if (go) { const a = (g.time - go.t0) / (0.55 + def.len * 0.0075);
+      if (a >= 1 || a < 0) E.gout.delete(u.id);
+      else { const e = 1 - Math.pow(1 - a, 3), dx = Math.cos(go.ang), dy = Math.sin(go.ang), back = def.len * 0.5 + 4, sx = go.gx - dx * back, sy = go.gy - dy * back;
+        jx = (sx - u.x) * (1 - e); jy = (sy - u.y) * (1 - e); cut = GATE_CUT[go.mode] || 2; ccx = go.gx; ccz = go.gy; cca = go.ang; gk = 1 - a; sz = 1 + 0.3 * (1 - e) * (1 - e);
+        noFl = ((u.x + jx - go.gx) * dx + (u.y + jy - go.gy) * dy) < def.len * 0.5; } }
     if (def.f === 'brood' || E.fx && E.fx.pose) { if (E.fx && E.fx.pose && E.fx.pose(u, t, FP)) { jx += FP[0]; jy += FP[1]; js *= FP[2]; } }   /* Fassung 31: Fressen und Gepacktsein */
-    POS.set(u.x + jx, hover + yOff, u.y + jy); EUL.set(0, Math.PI / 2 - u.ang, u.derelict ? Math.sin(u.id) * 0.25 : u.crip ? Math.sin(t * 0.7 + u.id) * 0.35 : pv.roll); QUAT.setFromEuler(EUL); SCL.set(js, js, js);
+    POS.set(u.x + jx, hover + yOff, u.y + jy); EUL.set(pv.pitch, Math.PI / 2 - va, u.derelict ? Math.sin(u.id) * 0.25 : u.crip ? Math.sin(t * 0.7 + u.id) * 0.35 : pv.roll); QUAT.setFromEuler(EUL); SCL.set(js, js, js * sz);
     M4.compose(POS, QUAT, SCL);
     /* Flammen: Fahrt, G-Rausch, Sprint; keine bei Wracks und Ruhenden */
     let k = -1;
@@ -527,6 +556,7 @@ export function updateEntities(g, dt, t, view) {
       pv.surge += (Math.max(0, Math.min(1, acc * 1.6)) - pv.surge) * Math.min(1, dt * (acc > 0 ? 8 : 3));
       k = Math.min(1.6, u.v / Math.max(1, def.speed)) * boost + pv.surge * 0.9;
       if (stage === 4 && Math.sin(t * 17 + u.id) + Math.sin(t * 5.3 + u.id * 2) > 1.1) k *= 0.15;
+      if (noFl) k = -1;   /* Heck noch hinter der Torebene */
     }
     pv.v = u.v;
     /* Farbe je Instanz */
@@ -538,9 +568,10 @@ export function updateEntities(g, dt, t, view) {
     /* Fassung 24 »Ultra«: Gefechtslicht als Aufhellung der Instanzfarbe */
     if (S.ultra && E.fx && E.fx.glowAt) { GL[0] = GL[1] = GL[2] = 0; if (E.fx.glowAt(u.x, u.y, GL)) { COL.r += GL[0]; COL.g += GL[1]; COL.b += GL[2]; } }
     if (u.cloak || (u.abT && u.abT.cloak > 0)) { const f = 0.3 + 0.12 * Math.sin(t * 7 + u.id); COL.multiply(TINT.ion.setRGB(f * 0.8, f * 1.1, f * 1.6)); }
-    push(set, k, COL, u.derelict ? 0.55 : pv.dv);
+    if (gk > 0) COL.multiplyScalar(1 + 1.1 * gk * gk);
+    push(set, k, COL, u.derelict ? 0.55 : pv.dv, cut, ccx, ccz, cca);
     /* Fassung 25: Lichthof am Triebwerk und Triebwerksband */
-    if (E.fx && E.fx.engineHalo && k > 0.05) {
+    if (E.fx && E.fx.engineHalo && k > 0.05 && !go) {
       const en = engOf(pv.tp);
       if (en) {
         V3.set(en.x, en.y, en.z).applyMatrix4(M4); const c = E.fx.rgb(ENG_COL[def.f] || '#8fe3ff');
@@ -572,7 +603,18 @@ export function updateEntities(g, dt, t, view) {
     if (u.boarding > 0) { const n = Math.min(8, Math.ceil(u.boarding / 12)), c = pcol(u.boardBy); for (let i = 0; i < n; i++) { const a = t * 3 + i * TAU / n; ring(u.x, u.y, def.r * 0.7, c, 2.5, { a0: a - 0.1, a1: a + 0.1 }); } }
     if (u.cocoon) { const kk = 1 - u.cocoon.t / u.cocoon.t0, r = def.r * 1.3 + 4; disc(u.x, u.y, r * 1.1, '#6f4d85', 0.6); ring(u.x, u.y, r * 0.7, '#d6ff6a', 2, { a0: -Math.PI / 2, a1: -Math.PI / 2 + TAU * kk }); }
   }
-  if ((E.sweep = (E.sweep || 0) + 1) % 30 === 0) for (const id of E.prev.keys()) { const u = g.byId.get(id); if (!u || u.dead) E.prev.delete(id); }
+  /* Fassung 36: Eintritt ins Sprungtor – Abbild fliegt weiter und verschwindet Bug voran in der Torebene */
+  for (let i = E.gin.length - 1; i >= 0; i--) {
+    const q = E.gin[i], u = g.byId.get(q.id), def = u && !u.dead ? u.def : null; if (!def) { E.gin.splice(i, 1); continue; }
+    const dx = Math.cos(q.ang), dy = Math.sin(q.ang), p0 = (q.x - q.gx) * dx + (q.y - q.gy) * dy, dist = def.len * 0.5 + 8 - p0;
+    const v = Math.max(q.v, dist / 1.3, 30), age = g.time - q.t0, sd = v * age;
+    if (sd >= dist || age < 0 || dist <= 0) { E.gin.splice(i, 1); continue; }
+    GV.x = q.x; GV.y = q.y; GV.owner = u.owner; GV.abT = u.abT; GV.ion = u.ion; if (!vis(GV) || !inView(q.gx, q.gy, def.len + 80, 10)) continue;   /* sichtbar wie das Schiff am Tor */
+    const f = sd / dist, x = q.x + dx * sd, y = q.y + dy * sd, set = setOf(tplOf(def, pcol(u.owner)), 'normal', lodPick(x, 0, y, def.len));
+    POS.set(x, Math.sin(t * 1.1 + u.id * 0.7) * (def.len < 40 ? 0.5 : 0.9), y); EUL.set(0, Math.PI / 2 - q.ang, 0); QUAT.setFromEuler(EUL); SCL.set(1, 1, 1 + 0.35 * f * f); M4.compose(POS, QUAT, SCL);
+    COL.setScalar(1 + 1.3 * f * f); push(set, f > 0.85 ? -1 : 1 - f * 0.6, COL, 0, -(GATE_CUT[q.mode] || 2), q.gx, q.gy, q.ang);
+  }
+  if ((E.sweep = (E.sweep || 0) + 1) % 30 === 0) { for (const id of E.prev.keys()) { const u = g.byId.get(id); if (!u || u.dead) E.prev.delete(id); } for (const [id, q] of E.gout) if (g.time - q.t0 > 3 || g.time < q.t0) E.gout.delete(id); }
   /* Wracks */
   const ruinLive = new Set();
   for (const w of g.wrecks) {
@@ -669,7 +711,7 @@ export function updateEntities(g, dt, t, view) {
 export function clearEntities() {
   if (!E.root) return;
   for (const s of E.sets.values()) for (const im of s.ims) { E.root.remove(im); dropGeo(im.geometry); im.dispose(); }
-  E.sets.clear(); E.tpl.clear(); E.prev.clear(); E.born.clear(); TR.list.length = 0; if (TR.body) { E.root.remove(TR.body); E.root.remove(TR.glow); } FARST.clear(); STPL.clear(); PRE.length = 0;
+  E.sets.clear(); E.tpl.clear(); E.prev.clear(); E.born.clear(); E.gin.length = 0; E.gout.clear(); TR.list.length = 0; if (TR.body) { E.root.remove(TR.body); E.root.remove(TR.glow); } FARST.clear(); STPL.clear(); PRE.length = 0;
   for (const e of E.stations.values()) dropStation(e); E.stations.clear();
   for (const m of E.ghost.values()) E.root.remove(m); E.ghost.clear(); E.ghostCur.length = 0;
   for (const m of E.ruins.values()) E.root.remove(m); E.ruins.clear();

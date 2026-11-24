@@ -8,7 +8,7 @@ const FONT = '"Barlow Condensed","DIN Alternate",Bahnschrift,"Roboto Condensed",
 const R = {
   cv: null, ctx: null, mini: null, mctx: null, dpr: 1, W: 0, H: 0, cssW: 0, cssH: 0, cam: { x: 0, y: 0, z: 1 }, g: null, vp: -1,
   time: 0, dt: 0, frameN: 0, padB: 0, padT: 0, qScale: 1, detail: 2, shake: 0, pings: [], hover: 0, stars: null, bg: null, bgKey: '',
-  fogCv: null, fogCtx: null, fogImg: null, fogT: 0, miniBase: null, lastAct: null, sprites: new Map(), hot: []
+  fogCv: null, fogCtx: null, fogImg: null, fogT: 0, miniBase: null, lastAct: null, sprites: new Map(), hot: [], gin: [], gout: new Map()
 };
 R.init = function (cv, mini, cv3) { R.cv = cv; R.ctx = cv.getContext('2d', { alpha: true }); R.mini = mini; R.mctx = mini.getContext('2d'); R.cv3 = cv3 || null; R.mode3d = false; };
 /* Darstellung umschalten: '3d' nutzt den 3D-Renderer (render3d.js, window.RA3D) für die Welt, die 2D-Leinwand zeichnet nur noch
@@ -29,7 +29,7 @@ R.setMode = function (m) {
 function pcol(o) { const p = R.g && R.g.players[o]; return p ? (p.color || p.F.team) : '#d8d0bd'; }
 function isFoeV(o) { const g = R.g; return R.vp >= 0 && o >= 0 && g.tm[o] !== g.tm[R.vp]; }
 R.setGame = function (g, vp) {
-  R.g = g; R.vp = vp; R.pings.length = 0; R.hot.length = 0; FX.list.length = 0; R.shake = 0; R.lastAct = null;
+  R.g = g; R.vp = vp; R.pings.length = 0; R.hot.length = 0; R.gin.length = 0; R.gout.clear(); FX.list.length = 0; R.shake = 0; R.lastAct = null;
   R.fogCv = document.createElement('canvas'); R.fogCv.width = g.vw; R.fogCv.height = g.vh; R.fogCtx = R.fogCv.getContext('2d');
   R.fogImg = R.fogCtx.createImageData(g.vw, g.vh); R.fogT = -1;
   R.miniBase = null; R.sprites.clear();
@@ -394,6 +394,7 @@ R.consume = function (evs) {
       case 'strike': fxExplode(e.x, e.y, e.r * 0.9, true, '#ffb070'); fxRing(e.x, e.y, e.r * 1.5, 1, '#ffd27a', 4); fxSmoke(e.x, e.y, 24, e.r * 0.5, 3); fxDebris(e.x, e.y, 30, 260, '#c9b9a0'); if (R.inView(e.x, e.y, 700)) R.shake = Math.max(R.shake, 16); R.lastAct = { x: e.x, y: e.y, t: R.time }; break;
       case 'supercharged': fxRing(e.x, e.y, 80, 1.2, '#ffb86b', 3); break;
       case 'jump': if (e.gate) { /* Fassung 25: Tor-Durchflug */ const c = { bridge: '#8fe3ff', lock: '#ffc46b', lance: '#ff6b5b' }[e.mode] || '#8fe3ff', gr = e.gr || 46;
+          if (e.id !== undefined) { if (e.from) { if (R.gin.length < 40) R.gin.push({ id: e.id, x: e.x, y: e.y, ang: e.ang || 0, v: e.v || 0, gx: e.gx, gy: e.gy, c, t0: R.g ? R.g.time : 0 }); } else R.gout.set(e.id, { gx: e.gx, gy: e.gy, ang: e.ang || 0, c, t0: R.g ? R.g.time : 0 }); }   /* Fassung 36 */
           if (e.from) { fxRing(e.gx, e.gy, gr * 0.9, 0.5, c, 3); fxFlash(e.gx, e.gy, gr * 0.9, 0.35, '#ffffff'); fxSpark(e.gx, e.gy, 10, 60, c, 0.5); }
           else { fxRing(e.gx, e.gy, gr * 1.9, 0.7, c, 3); fxRing(e.gx, e.gy, gr * 1.1, 0.45, '#ffffff', 2); fxFlash(e.gx, e.gy, gr * 1.2, 0.4, '#ffffff'); fxSpark(e.x, e.y, 14, 160, c, 0.6); }
           break; }
@@ -446,6 +447,30 @@ const GLOW_RGB = { '#8fe3ff': 'rgb(143,227,255)', '#ffb070': 'rgb(255,176,112)',
 function glowAdd(ctx, x, y, r, col, a) { ctx.globalCompositeOperation = 'lighter'; glowAt(ctx, x, y, r, col, a); ctx.globalCompositeOperation = 'source-over'; }
 function glowAt(ctx, x, y, r, col, a) { ctx.globalAlpha = a; ctx.drawImage(glowSprite(GLOW_RGB[col] || col), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; }
 function sprScale() { const z = R.cam.z * R.dpr; return z <= 0.6 ? 1 : z <= 1.2 ? 2 : 3; }
+/* Fassung 36: Tordurchflug in 2D – Halbebene durch die Tormitte quer zum Kurs; davor bzw. dahinter wird nicht gezeichnet */
+function gateClip(ctx, gx, gy, dx, dy, side) {
+  const L = 3000, nx = -dy, ny = dx; ctx.beginPath(); ctx.moveTo(gx + nx * L, gy + ny * L); ctx.lineTo(gx + nx * L + dx * side * L, gy + ny * L + dy * side * L); ctx.lineTo(gx - nx * L + dx * side * L, gy - ny * L + dy * side * L); ctx.lineTo(gx - nx * L, gy - ny * L); ctx.closePath(); ctx.clip();
+}
+function gateSeam(ctx, gx, gy, dx, dy, w, c, a) { if (a <= 0.02) return; const nx = -dy, ny = dx; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, a); ctx.strokeStyle = c; ctx.lineWidth = Math.max(2, w * 0.12); ctx.beginPath(); ctx.moveTo(gx + nx * w, gy + ny * w); ctx.lineTo(gx - nx * w, gy - ny * w); ctx.stroke(); glowAt(ctx, gx, gy, w * 1.2, c, 0.5 * a); ctx.restore(); }
+function gateOut2d(ctx, u) {
+  const go = R.gout.get(u.id), def = u.def, a = (R.g.time - go.t0) / (0.55 + def.len * 0.0075);
+  if (a >= 1 || a < 0) { R.gout.delete(u.id); drawShip(ctx, u); return; }
+  const e = 1 - Math.pow(1 - a, 3), dx = Math.cos(go.ang), dy = Math.sin(go.ang), back = def.len * 0.5 + 4, q = Object.create(u);
+  q.x = u.x + (go.gx - dx * back - u.x) * (1 - e); q.y = u.y + (go.gy - dy * back - u.y) * (1 - e);
+  ctx.save(); gateClip(ctx, go.gx, go.gy, dx, dy, 1); drawShip(ctx, q); ctx.restore();
+  if (((q.x - go.gx) * dx + (q.y - go.gy) * dy) < def.len * 0.5 + 4) gateSeam(ctx, go.gx, go.gy, dx, dy, def.r * 1.3, go.c, 1 - a);
+}
+function gateIn2d(ctx, g) {
+  for (let i = R.gin.length - 1; i >= 0; i--) {
+    const q = R.gin[i], u = g.byId.get(q.id); if (!u || u.dead) { R.gin.splice(i, 1); continue; }
+    const def = u.def, dx = Math.cos(q.ang), dy = Math.sin(q.ang), p0 = (q.x - q.gx) * dx + (q.y - q.gy) * dy, dist = def.len * 0.5 + 8 - p0, v = Math.max(q.v, dist / 1.3, 30), age = g.time - q.t0, sd = v * age;
+    if (sd >= dist || age < 0 || dist <= 0) { R.gin.splice(i, 1); continue; }
+    if (!(R.vp < 0 || canSee(g, R.vp, { k: 1, x: q.x, y: q.y, owner: u.owner, abT: u.abT, ion: u.ion }))) continue;
+    const s = Object.create(u); s.x = q.x + dx * sd; s.y = q.y + dy * sd; s.ang = q.ang;
+    ctx.save(); gateClip(ctx, q.gx, q.gy, dx, dy, -1); drawShip(ctx, s); ctx.restore();
+    gateSeam(ctx, q.gx, q.gy, dx, dy, def.r * 1.3, q.c, 1 - sd / dist * 0.5);
+  }
+}
 function drawShip(ctx, u, alpha) {
   const def = u.def, f = def.f, col = pcol(u.owner), s = sprScale();
   const dmg = u.derelict || def.role === 'fighter' || def.swarm ? 0 : 1 - u.hull / u.hullMax, dl = R.detail > 0 && R.cam.z > 0.3 ? (dmg > 0.7 ? 2 : dmg > 0.4 ? 1 : 0) : 0;
@@ -809,7 +834,7 @@ function frame2D(alpha, dt) {
   for (const u of g.ships) {
     if (u.dead || !inV(u.x, u.y, 60) || !R.visible(u)) continue;
     if (u.o.t === 'harvest' && u.mine && R.detail > 1 && Math.random() < 0.3) { const n = g.byId.get(u.mine); if (n) { ctx.strokeStyle = n.kind === 'ice' ? 'rgba(143,227,255,0.5)' : 'rgba(255,184,107,0.5)'; ctx.lineWidth = 1.2 / cam.z; ctx.beginPath(); ctx.moveTo(u.x, u.y); const a = Math.atan2(u.y - n.y, u.x - n.x) + (Math.random() - 0.5) * 0.3; ctx.lineTo(n.x + Math.cos(a) * n.r * 0.95, n.y + Math.sin(a) * n.r * 0.95); ctx.stroke(); } }
-    if (u.abT && u.abT.cloak > 0) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (0.3 + 0.1 * Math.sin(R.time * 7 + u.id)); drawShip(ctx, u); ctx.globalAlpha = ga; } else drawShip(ctx, u);
+    if (u.abT && u.abT.cloak > 0) { const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (0.3 + 0.1 * Math.sin(R.time * 7 + u.id)); drawShip(ctx, u); ctx.globalAlpha = ga; } else if (R.gout.size && R.gout.has(u.id)) gateOut2d(ctx, u); else drawShip(ctx, u);
     if (R.detail > 1 && !u.derelict && u.v > u.def.speed * 0.45 && (R.frameN + u.id) % 3 === 0 && FX.list.length < FX.max - 80) { const eng = ENGINES[u.type]; if (eng && eng.length) { const e = eng[0], ex = e[0] * SHIP_VIS, ey = e[1] * SHIP_VIS, ca = Math.cos(u.ang), sa = Math.sin(u.ang); fxTrail(u.x + ex * ca - ey * sa, u.y + ex * sa + ey * ca, FACTIONS[u.def.f].glow, u.def.r * 0.28); } }
     if (u.fr && g.time - u.fr < 0.3 && R.detail > 1) fxSpark(u.x + (Math.random() - 0.5) * u.def.r, u.y + (Math.random() - 0.5) * u.def.r, 1, 20, '#9fffcf', 0.3);
     if (u.def.role === 'fighter') continue;
@@ -826,6 +851,8 @@ function frame2D(alpha, dt) {
     if (u.marked > g.time) { const r = u.def.r + 9, a0 = R.time * 2; ctx.strokeStyle = '#ffb86b'; ctx.lineWidth = 2 / cam.z; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(u.x, u.y, r, a0 + i * Math.PI / 2, a0 + i * Math.PI / 2 + 0.8); ctx.stroke(); } }
     if (u.boarding > 0) { const n = Math.min(8, Math.ceil(u.boarding / 12)); ctx.fillStyle = pcol(u.boardBy); for (let i = 0; i < n; i++) { const a = R.time * 3 + i * TAU / n; ctx.beginPath(); ctx.arc(u.x + Math.cos(a) * (u.def.r * 0.7), u.y + Math.sin(a) * (u.def.r * 0.7), 1.6 / cam.z + 0.6, 0, TAU); ctx.fill(); } }
   }
+  if (R.gin.length) gateIn2d(ctx, g);   /* Fassung 36: Eintritt ins Sprungtor */
+  if (R.gout.size > 60) R.gout.clear();
   /* Enterkampf an Stationen */
   for (const b of g.bldgs) if (!b.dead && b.boarding > 0 && inV(b.x, b.y, 80) && R.visible(b)) { const n = Math.min(10, Math.ceil(b.boarding / 12)); ctx.fillStyle = pcol(b.boardBy); for (let i = 0; i < n; i++) { const a = R.time * 2.5 + i * TAU / n; ctx.beginPath(); ctx.arc(b.x + Math.cos(a) * (b.def.r * 0.6), b.y + Math.sin(a) * (b.def.r * 0.6), 1.8 / cam.z + 0.6, 0, TAU); ctx.fill(); } }
   /* Strahlen */

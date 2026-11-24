@@ -77,7 +77,7 @@ function nextWp(g, u, tx, ty, skip) {
 function steer(g, u, px, py, dt, arrive, spCap) {
   const def = u.def, tf = g.players[u.owner].tfx, dx = px - u.x, dy = py - u.y, d = hyp(dx, dy);
   const want = d > 1 ? datan2(dy, dx) : u.ang;
-  u.ang = turnTo(u.ang, want, def.turn * tf.turn * dt * (1 - Math.min(0.5, u.v / Math.max(1, def.speed) * 0.45)));
+  turnSmooth(u, want, def.turn * tf.turn * (1 - Math.min(0.5, u.v / Math.max(1, def.speed) * 0.45)), dt);
   const diff = Math.abs(angDiff(want, u.ang));
   let top = def.speed * tf.speed * (u.cls === 0 && inField(g.map, u.x, u.y) ? 0.5 : 1) * (0.3 + 0.7 * u.sub.drive) * (u.abT.grush > 0 || u.abT.lunge > 0 ? 2 : 1) * (u.sprint > 0 ? 1.6 : 1) * (u.frenzy > 0 ? 1.4 : 1) * (u.crus > 0 ? 1.3 : 1) * (u.pull ? 0.5 : 1) * (u.rfS || 1) * fcMul(g, u, 'speed') * (u.cov ? COVER_SLOW : 1);   /* Fassung 22: Trümmerfeld bremst */
   if (u.jamT > g.time) top *= u.jamK;   // Fassung 22: Störsender
@@ -85,11 +85,26 @@ function steer(g, u, px, py, dt, arrive, spCap) {
   if (spCap) top = Math.min(top, spCap);
   let goal = diff < 1.1 ? top * (1 - diff * 0.45) : top * 0.25;
   if (arrive) goal = Math.min(goal, Math.sqrt(2 * def.accel * Math.max(0, d - 2)) + 4);
-  if (u.v < goal) u.v = Math.min(goal, u.v + def.accel * dt); else u.v = Math.max(goal, u.v - def.accel * 1.6 * dt);
+  /* Fassung 36: schwere Schiffe kommen langsam in Fahrt (Schub wächst mit der Fahrt bis 40 % der Höchstfahrt) */
+  const hv = HEAVY[def.cls] && !def.swarm && def.role !== 'fighter' ? HEAVY[def.cls] : 1, acc = hv < 1 ? def.accel * (hv + (1 - hv) * Math.min(1, u.v / Math.max(1, top * 0.4))) : def.accel;
+  if (u.v < goal) u.v = Math.min(goal, u.v + acc * dt); else u.v = Math.max(goal, u.v - def.accel * 1.6 * dt);
   return d;
 }
+/* Fassung 36: Trägheit beim Drehen. Mittlere und große Schiffe bauen die Drehrate auf und wieder ab (Winkelbeschleunigung
+   je Klasse); der Regler bremst rechtzeitig, sodass der Kurs nicht überschießt. Kleine Schiffe, Jäger und Schwärme drehen wie
+   bisher sofort. u.av = Drehrate (rad/s). */
+const TURN_IA = { m: 3.2, l: 1.6 }, HEAVY = { m: 0.7, l: 0.45 };
+function turnSmooth(u, want, rate, dt) {
+  const def = u.def, k = def.role === 'fighter' || def.swarm ? 0 : TURN_IA[def.cls] || 0;
+  if (!k) { u.ang = turnTo(u.ang, want, rate * dt); u.av = 0; return; }
+  const d = angDiff(want, u.ang), ia = Math.max(0.5, def.turn * k), av = u.av || 0;
+  const h = ia * dt, tgt = (d >= 0 ? 1 : -1) * Math.min(rate, h > 0 ? h * (Math.sqrt(0.25 + 2 * Math.abs(d) / (h * dt)) - 0.5) : rate);   /* größte Drehrate, aus der in ganzen Schritten noch genau gebremst werden kann */
+  const nv = av + clamp(tgt - av, -ia * dt, ia * dt), st = nv * dt;
+  if ((st >= 0) === (d >= 0) && Math.abs(st) >= Math.abs(d)) { u.ang = want; u.av = dt > 0 ? d / dt : 0; return; }
+  u.ang += st; u.av = nv;
+}
 function brake(u, dt) { u.v = Math.max(0, u.v - u.def.accel * 1.8 * dt); }
-function face(u, want, dt) { u.ang = turnTo(u.ang, want, u.def.turn * dt); }
+function face(u, want, dt) { turnSmooth(u, want, u.def.turn, dt); }
 /* Zum Punkt fliegen (mit Wegsuche). Liefert true, wenn angekommen */
 function goTo(g, u, tx, ty, dt, tol, spCap, skip) {
   const wp = nextWp(g, u, tx, ty, skip), last = u.pi >= u.path.pts.length - 1;
@@ -390,7 +405,7 @@ function updateShip(g, u, dt) {
   if (u.v > 0.01) {
     const nx = u.x + dcos(u.ang) * u.v * dt, ny = u.y + dsin(u.ang) * u.v * dt;
     u.x = clamp(nx, 8, m.w - 8); u.y = clamp(ny, 8, m.h - 8);
-    if (u.v > 15 && prog < u.v * dt * 0.2) { u.stuck += dt; if (u.stuck > 1.2) { u.path = null; u.stuck = 0; u.ang += 0.6; u.pt = 0; } } else u.stuck = 0;
+    if (u.v > 15 && prog < u.v * dt * 0.2) { u.stuck += dt; if (u.stuck > 1.2) { u.path = null; u.stuck = 0; u.ang += def.cls === 'l' ? 0.2 : def.cls === 'm' ? 0.35 : 0.6; u.av = 0; u.pt = 0; } /* Fassung 36: schwere Schiffe ruckeln weniger */ } else u.stuck = 0;
   }
   if (def.wpn.length && u.stance !== 2 && u.dis <= 0 && u.truce <= 0 && !u.limp) fireAll(g, u, dt);
 }

@@ -47,6 +47,13 @@
   Rauch, Funken, Säure), Aufblitzen bei Hüllentreffern, große Schiffe brechen in zwei glühende Wrackhälften,
   Stationen explodieren in mehreren Schüben; Schadensbild im Schiffsbild zwischengespeichert. Balancing aus KI-Serien:
   Legion und Brood wirtschaften besser (Gleaner und Grazer laden mehr, Herald günstiger).
+- Fassung 36 (Version 1.0.36): weicher Tordurchflug und trägere große Schiffe. Tor: ein Abbild des Schiffs fliegt am Eintrittstor
+  weiter und verschwindet Bug voran in der Torebene (Schnittkante in der Torfarbe), am Gegentor schiebt sich das Schiff Bug voran
+  aus der Ebene und läuft auf seinen Platz aus; Zeit = Spielzeit, Triebwerksspur beginnt neu (keine Linie quer über die Karte);
+  3D (src3d/entities.js, iCut-Modus 2…4) und 2D (render.js, Halbebene). Bewegung: mittlere und große Schiffe bauen die Drehrate
+  auf und ab (combat.js turnSmooth, Winkelbeschleunigung je Klasse, kein Überschießen), schwere kommen langsamer in Fahrt
+  (Schub wächst bis 40 % der Höchstfahrt); im Bild weich nachgeführter Kurs, flachere und langsamere Schräglage, Bug hebt sich
+  beim Beschleunigen leicht. Fahrzeiten +1–2 %. Prüfungen tests/move36.js, tools/gate36.js.
 - Fassung 35 (Version 1.0.35): Leistungsanzeige. Die Einstellung »Bildrate anzeigen« heißt jetzt »Leistungsanzeige« und hat drei
   Stufen (Aus / Bildrate / Leistung). »Leistung« zeigt je Sekunde gemittelt die Rechenzeit von Simulation und Zeichnen (nur
   Prozessoranteil), den längsten Bildabstand, Schiffszahl und Auflösung (main.js perfTick). Die Werte der letzten und der
