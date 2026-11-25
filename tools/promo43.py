@@ -25,10 +25,10 @@ f = lambda sec, frac, start: round(round(sec * FPS * frac) / FPS - start, 2)   #
 # (Art, Name, Start in der Aufnahme, Dauer, Optionen) – vo: Sprecher, bark: Funkspruch der Legion, bell: Glocke,
 # wake: Erwachen (Zeit, groß), gate: Tor flammt auf, fall/rise/blast: Ereignisse für Musik und Geräusche
 EDIT = [
-    ('clip', 'l01sleep', 0.2, 7.0, {'fin': 2.0, 'vo': [('vo1', 1.2), ('vo2', 4.9)], 'bell': [0.3, 3.1, 6.0], 'bark': ('legion.select.0', 6.2, 0.35)}),
-    ('clip', 'l02wake', 0.3, 7.6, {'vo': [('vo3', 0.35), ('vo4', 3.95)], 'gate': f(8, 0.2, 0.3), 'wake': [(f(8, 0.3, 0.3), 1)] + [(f(8, 0.4 + k * 0.028, 0.3), 0) for k in range(12)],
-                                   'bark': ('legion.select.1', 2.45), 'engines': f(8, 0.84, 0.3)}),
-    ('clip', 'l03sovereign', 0.2, 7.4, {'vo': [('vo5', 1.9)], 'sfx': (['beam'], 0.0), 'rumble': 1}),
+    ('clip', 'l01sleep', 0.2, 7.0, {'fin': 2.0, 'vo': [('vo1', 0.9), ('vo2', 4.55)], 'bell': [0.3, 3.1, 6.0], 'bark': ('legion.select.0', 6.65, 0.4)}),
+    ('clip', 'l02wake', 0.3, 7.6, {'vo': [('vo3', 1.0), ('vo4', 4.7)], 'gate': f(8, 0.2, 0.3), 'wake': [(f(8, 0.3, 0.3), 1)] + [(f(8, 0.4 + k * 0.028, 0.3), 0) for k in range(12)],
+                                   'bark': ('legion.select.1', 3.3), 'engines': f(8, 0.84, 0.3)}),
+    ('clip', 'l03sovereign', 0.2, 7.6, {'vo': [('vo5', 2.55)], 'sfx': (['beam'], 0.0), 'rumble': 1}),
     ('title', '', 0, 4.4, {}),
     ('clip', 'l04rift', 0.2, 6.2, {'fin': 0.4, 'vo': [('vo6', 1.7)], 'brood': 3.4, 'sfx': (['acid', 'bite', 'warp'], 1.8, 1.4)}),
     ('clip', 'l05lances', 0.3, 5.0, {'bark': ('legion.attack.0', 0.25), 'braam': 1, 'sfx': (['beam', 'lance', 'lance', 'bite', 'acid', 'sboom', 'shield', 'hit'], 6.0)}),
@@ -59,13 +59,17 @@ def look():
 def barks_of(o):
     b = o.get('bark'); return [b] if b and isinstance(b[0], str) else (b or [])
 def subs_for(tl, idx):
-    """Untertitel einer Szene: Sprecher (auch Sätze aus der Szene davor) und Funksprüche"""
-    t0, kind, name, start, dur, o = tl[idx]; md = meta(); out = []
+    """Untertitel einer Szene: Sprecher und Funksprüche (auch aus der Szene davor hereinragende); jeder endet spätestens
+    kurz vor dem nächsten, damit nie zwei übereinander stehen"""
+    t0, kind, name, start, dur, o = tl[idx]; md = meta(); allx = []
     for (u0, _, _, _, _, uo) in tl:
-        for key, at in uo.get('vo', []):
-            a = u0 + at - t0; d = md['dur'].get(key, 2.5)
-            if a < dur - 0.3 and a + d + 0.3 > 0.35: out.append((md['text'].get(key, key), a, d, False))
-    for b in barks_of(o): out.append((BARK[b[0]], b[1], 1.4, True))
+        for key, at in uo.get('vo', []): allx.append((u0 + at, md['dur'].get(key, 2.5), md['text'].get(key, key), False))
+        for b in barks_of(uo): allx.append((u0 + b[1], 1.3, BARK[b[0]], True))
+    allx.sort(); out = []
+    for i, (a, d, txt, radio) in enumerate(allx):
+        if i + 1 < len(allx): d = min(d, allx[i + 1][0] - a - 0.35)
+        a -= t0
+        if a < dur - 0.3 and a + d + 0.3 > 0.35: out.append((txt, a, d, radio))
     return out
 
 def seg_clip(out, idx, tl):
@@ -305,7 +309,7 @@ def srt(tl):
 def mux(total):
     os.makedirs(OUT, exist_ok=True); dst = os.path.join(OUT, 'rift-armada-legion.mp4')
     P.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', os.path.join(WORK, 'video.mp4'), '-i', os.path.join(WORK, 'audio.wav'), '-map', '0:v', '-map', '1:a',
-           '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '224k',
+           '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-pix_fmt', 'yuv420p', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000', '-c:a', 'aac', '-b:a', '224k',
            '-movflags', '+faststart', '-shortest', dst + '.tmp.mp4']); os.replace(dst + '.tmp.mp4', dst)
     print('fertig %.1f s, %.1f MB' % (total, os.path.getsize(dst) / 1e6)); return dst
 
