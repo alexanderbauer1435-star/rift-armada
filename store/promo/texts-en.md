@@ -379,3 +379,74 @@ rift armada, golden legion, rift armada legion, story trailer, faction trailer, 
 **Pinned comment**
 
 "First to fall. Last to yield." – Rift Armada is new on Google Play, free and without ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – which hero ship would you wake first?
+
+---
+
+## 8. Story video "The Brood" (`rift-armada-brood.mp4`, 1920×1080, about 72 s)
+
+Upload files: `rift-armada-brood.mp4` (video), `thumbnail-brood-1280x720.jpg` (thumbnail), `rift-armada-brood.en.srt`
+(optional English captions). The story of the Brood, told by the swarm itself in many voices at once.
+
+Built by `python3 tools/promo44.py` (scenes `tools/promo44_scenes.js` via `tools/promo29.js`, narration `tools/promo44_vo.py`).
+
+**Title**
+
+The Brood – Rift Armada Story Trailer | Space RTS, Free on Google Play
+
+Alternative titles for testing:
+- "Everything Is Biomass." – The Brood | Rift Armada
+- The Silence Was a Quarantine – Rift Armada Faction Story (Android RTS)
+
+**Narration (spoken in the video, also shown as subtitles)**
+
+> They closed the gates. They called it the Silence.
+> It was a quarantine.
+> Against us.
+> Forty years, we waited in the dark.
+> Then the gates flickered.
+> We do not build. We grow.
+> Their shields break.
+> Their armor melts.
+> And everything they lose becomes ours.
+> The Mother is awake.
+> Everything is biomass.
+> Rift Armada. Command the Brood. New on Google Play. Free, and without ads.
+
+**Description**
+
+They closed the gates and called it the Silence. It was a quarantine – against us.
+
+The Brood is a living swarm from beyond the gates. Its ships are creatures without shields that heal their own wounds. Larvae wrap themselves in cocoons and hatch as whatever the swarm needs – ravagers, acid maws, even a leviathan. Acid eats through shields and armor alike, parasites hatch swarmlings out of enemy hulls, and the Brood Matriarch leads the tide. Its weakness: no range – the swarm has to get close.
+
+Rift Armada is a real-time space strategy game for Android phones and tablets. Command the Brood or one of four other factions – The Alliance, the Martian Republic, The Nexus and the Golden Legion. Free, with no ads and no in-app purchases.
+
+▶ Download now on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+• Five factions with their own ships, stations and ways to fight
+• Story campaign, short sorties with star ratings and a daily challenge
+• Skirmish against AI rivals with personality and a wave survival mode
+• Fleet Codex, photo mode, victory cards and highlight videos
+• Free, no ads, plays offline
+
+Everything in this video was rendered in the game's own engine with the game's ships and effects, using a free cinematic camera. The cries are the Brood's sounds from the game; the narration is a layered synthetic voice.
+
+Feedback and questions: rtsgame2026@gmail.com
+
+0:00 The Silence
+0:15 We do not build – we grow
+0:28 Shields break, armor melts
+0:47 The Mother is awake
+
+Google Play and the Google Play logo are trademarks of Google LLC.
+
+**Tags**
+
+rift armada, the brood, rift armada brood, swarm faction, story trailer, faction trailer, space rts, rts android, real time strategy, mobile rts, space strategy game, free strategy game, no ads game, offline game, alien swarm, sci-fi horror, space battle, indie game, google play game
+
+**Hashtags**
+
+#RiftArmada #TheBrood #SpaceRTS #RTS #StrategyGame #AndroidGames #IndieGame #SciFi #NoAds
+
+**Pinned comment**
+
+"Everything is biomass." – Rift Armada is new on Google Play, free and without ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – Legion or Brood: whose side are you on?
