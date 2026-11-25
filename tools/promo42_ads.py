@@ -48,3 +48,10 @@ im = shade(base, 'both').convert('RGBA'); d = ImageDraw.Draw(im); ic = m.icon(13
 txt(d, (600, 210), 'RIFT ARMADA', 104, WHITE, 0.09, 'm'); txt(d, (600, 328), 'Real-time space strategy', 42, DIM, 0.02, 'm', bold=False)
 txt(d, (600, 1150), 'NEW ON GOOGLE PLAY', 80, CYAN, 0.05, 'm'); txt(d, (600, 1252), 'FREE  ·  NO ADS', 62, WHITE, 0.07, 'm')
 pill(im, 600, 1350, 'PLAY FREE', 44, 'm'); save(im, 'portrait-1200x1500.jpg')
+
+# YouTube-Vorschaubild 1280 × 720: Gefecht mit Explosion, große Schrift links (auf dem Handy lesbar)
+base = grade(crop(frame('c14fall', 110), 1000, 540, 1920, 1080, 1280, 720))
+im = shade(base, 'left', 0.9).convert('RGBA'); d = ImageDraw.Draw(im); ic = m.icon(120); im.alpha_composite(ic, (60, 56))
+txt(d, (200, 70), 'RIFT ARMADA', 76, WHITE, 0.07); txt(d, (202, 150), 'SPACE RTS', 34, DIM, 0.12, bold=False)
+txt(d, (60, 280), 'NEW ON', 70, CYAN, 0.05); txt(d, (60, 352), 'GOOGLE PLAY', 104, CYAN, 0.04); pill(im, 62, 500, 'FREE  ·  NO ADS', 56)
+p = os.path.join(ROOT, 'store', 'promo', 'thumbnail-release-1280x720.jpg'); im.convert('RGB').save(p, quality=90); print(p, os.path.getsize(p))

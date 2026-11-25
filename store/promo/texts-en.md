@@ -243,6 +243,8 @@ Rift Armada is out now on Google Play: https://play.google.com/store/apps/detail
 
 ## 6. Release trailer "New on Google Play" (`rift-armada-release.mp4`, 1920×1080, about 67 s)
 
+Upload files: `rift-armada-release.mp4` (video), `thumbnail-release-1280x720.jpg` (thumbnail), `rift-armada-release.en.srt` (optional English captions). YouTube chapters must be at least 10 seconds long, hence only five.
+
 Built by `python3 tools/promo42.py` (scenes from the cinematic trailer plus `node tools/promo42_ui.js` for the new
 features, narration `tools/promo42_vo.py`). Also the video asset for Google Ads app campaigns (upload to YouTube first).
 
@@ -286,14 +288,10 @@ All footage was captured from the game. The narration is a synthetic voice.
 Feedback and questions: rtsgame2026@gmail.com
 
 0:00 The gates open
-0:12 Fleet battles
-0:17 Five factions, voiced radio chatter
-0:27 New: Fleet Codex
-0:31 New: Photo mode
-0:35 New: Victory cards and highlight videos
-0:39 AI rivals with personality
-0:44 Five fleets. One rift.
-0:58 New on Google Play – free, no ads
+0:12 Fleets and five factions
+0:27 New: Fleet Codex, photo mode, victory cards
+0:39 AI rivals and the final battle
+0:52 New on Google Play – free, no ads
 
 Google Play and the Google Play logo are trademarks of Google LLC.
 
