@@ -6,7 +6,8 @@ name: Webseite (Datenschutz und Spiel)
 on:
   push:
     branches: [main]
-    paths: ['store/**', 'src/**', 'tools/build.py', '.github/workflows/pages.yml']
+    # nur was auf der Seite landet (Werbetexte und Videos unter store/promo lösen keinen Neubau aus)
+    paths: ['store/datenschutz.html', 'src/**', 'tools/build.py', 'VERSION', 'APPVERSION', 'app/pgs.json', '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +17,7 @@ concurrency: { group: pages, cancel-in-progress: true }
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url || steps.d2.outputs.page_url }}' }
     steps:
       # Ohne eingeschaltete Pages (Settings → Pages → Source: GitHub Actions) nur ein Hinweis statt eines Fehlers
       - name: Pages eingeschaltet?
@@ -41,6 +42,15 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         if: steps.on.outputs.ok == '1'
         with: { path: site }
+      # GitHub meldet beim Veröffentlichen gelegentlich vorübergehende Fehler (Artefakt »nicht gefunden«, Status 500):
+      # dann nach einer Minute ein zweiter Versuch
       - id: d
         if: steps.on.outputs.ok == '1'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Kurz warten vor dem zweiten Versuch
+        if: steps.on.outputs.ok == '1' && steps.d.outcome == 'failure'
+        run: sleep 60
+      - id: d2
+        if: steps.on.outputs.ok == '1' && steps.d.outcome == 'failure'
         uses: actions/deploy-pages@v4
