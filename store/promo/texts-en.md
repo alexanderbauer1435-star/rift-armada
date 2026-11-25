@@ -238,3 +238,73 @@ rift armada, rift armada trailer, cinematic trailer, space rts, rts android, rea
 **Pinned comment**
 
 Rift Armada is out now on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game – which faction are you commanding: Alliance, Mars, Legion, Nexus or Brood?
+
+---
+
+## 6. Release trailer "New on Google Play" (`rift-armada-release.mp4`, 1920×1080, about 67 s)
+
+Built by `python3 tools/promo42.py` (scenes from the cinematic trailer plus `node tools/promo42_ui.js` for the new
+features, narration `tools/promo42_vo.py`). Also the video asset for Google Ads app campaigns (upload to YouTube first).
+
+**Title**
+
+Rift Armada – Release Trailer | New Space RTS on Google Play – Free, No Ads
+
+**Narration (spoken in the video, also shown as subtitles)**
+
+> The gates are open again.
+> Command entire fleets in real-time battles among the stars.
+> *(radio)* Load the rails! · For the Empire! · Integrate.
+> Study every ship in the new fleet codex.
+> Frame your finest moments.
+> And share every victory.
+> Face rivals with a mind of their own.
+> Five fleets. One rift.
+> Command the armada.
+> Rift Armada. New on Google Play. Free, and without ads.
+
+**Description**
+
+Rift Armada is new on Google Play – a real-time space strategy game for Android phones and tablets. Free, with no ads and no in-app purchases.
+
+▶ Download now: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+Build your base, mine ice and ore and command entire fleets – from fast frigates to capital ships – in battles between five factions: The Alliance, the Martian Republic, the Golden Legion, The Nexus and the Brood.
+
+New in this version:
+• Voiced alerts and radio chatter for every faction
+• Fleet Codex: every ship in 3D with stats, strengths and weaknesses
+• Photo mode with a free camera
+• Victory cards and highlight videos of your best battles to share
+• AI rivals with personality: rusher, fortress builder, fleet admiral, raider
+• Named capital ships, veterans and cinematic moments
+
+Also included: a story campaign, short sorties with star ratings, a daily sortie with streaks, skirmish against the AI, wave survival and multiplayer from device to device. Single player works offline.
+
+All footage was captured from the game. The narration is a synthetic voice.
+
+Feedback and questions: rtsgame2026@gmail.com
+
+0:00 The gates open
+0:12 Fleet battles
+0:17 Five factions, voiced radio chatter
+0:27 New: Fleet Codex
+0:31 New: Photo mode
+0:35 New: Victory cards and highlight videos
+0:39 AI rivals with personality
+0:44 Five fleets. One rift.
+0:58 New on Google Play – free, no ads
+
+Google Play and the Google Play logo are trademarks of Google LLC.
+
+**Tags**
+
+rift armada, rift armada release trailer, space rts, rts android, real time strategy, mobile rts, space strategy game, free strategy game, no ads game, offline game, fleet battle, sci-fi strategy, new android game, indie game, google play game
+
+**Hashtags**
+
+#RiftArmada #SpaceRTS #RTS #StrategyGame #AndroidGames #MobileGaming #IndieGame #GameTrailer #NoAds
+
+**Pinned comment**
+
+Rift Armada is new on Google Play – free and without ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – which faction are you commanding first?

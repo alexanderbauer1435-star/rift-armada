@@ -1112,6 +1112,7 @@ function healBeams2D(ctx, g, u, cam) {
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'butt';
 }
 function drawOverlay3D(g, inV, lowZ, vp) {
+  if (typeof UI !== 'undefined' && (UI.photo || UI.clean)) return;   /* Fassung 42: Fotomodus und Highlight-Video ganz ohne Kreise und Linien */
   const ring = (x, y, r, col, w, o) => RA3D.ring(x, y, r, col, w || 1, o), line = (x0, y0, x1, y1, col, w, o) => RA3D.line(x0, y0, x1, y1, col, w || 1, o), disc = (x, y, r, col, a) => RA3D.disc(x, y, r, col, a);
   const hud = R.hud, GREEN = '#8cffaa', m = g.map;
   terrOverlay3D(g, inV, lowZ);   /* Fassung 22: Gefahren, Risse, Erzbrocken, umkämpfte Stationen */

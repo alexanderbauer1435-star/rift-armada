@@ -47,6 +47,9 @@
   Rauch, Funken, Säure), Aufblitzen bei Hüllentreffern, große Schiffe brechen in zwei glühende Wrackhälften,
   Stationen explodieren in mehreren Schüben; Schadensbild im Schiffsbild zwischengespeichert. Balancing aus KI-Serien:
   Legion und Brood wirtschaften besser (Gleaner und Grazer laden mehr, Herald günstiger).
+- Fassung 42 (Version 1.0.42): Fotomodus und Highlight-Videos ganz ohne Kreise und Linien der Bedienung (auch Befehlsauren
+  der Flaggschiffe). Release-Trailer »New on Google Play« (tools/promo42.py, Aufnahmen der neuen Funktionen mit
+  tools/promo42_ui.js, Sprecher tools/promo42_vo.py) und Anzeigenbilder für Google Ads in store/ads (tools/promo42_ads.py).
 - Fassung 41 (Version 1.0.41): (1) KI-Charakter je KI-Platz im Gefecht (Knopf neben der Stärke, Vorgabe »Zufall«, beim
   Start gezogen und in den Optionen gespeichert): Ausgewogen (bisheriges Verhalten, gleicher Spielstand), Stürmer (früh und
   oft, kleine Verbände, kaum Geschütze), Festungsbauer (viele Geschütze, später Großangriff), Flottenkommandant (mehr
