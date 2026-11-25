@@ -45,6 +45,9 @@ function beginGame(opts, kind, saved, seat) {
   } else {
     clearSave();
     if (kind === 'mp') toast(L('Mehrspieler: Befehle wirken auf allen Geräten zugleich, mit einem Hauch Verzögerung.'), 'good', 5000);
+    /* Fassung 41: Charakter der gegnerischen KI nennen */
+    const pz = g.players.filter(q => q.ai && q.ai.pers && !q.neutral && g.tm[q.id] !== g.tm[me]);
+    if (kind === 'skirmish' && pz.length) setTimeout(() => { if (UI.g === g) toast(pz.map(q => pname(q.id) + ': ' + L(AI_PERS[q.ai.pers].name)).join(' · '), '', 5000); }, 2500);
     else if (!opts.sandbox && !opts.mode && !opts.mis) toast(L('Baue Werft und Reaktor. Frachter sammeln schon Eis und Erz.'), '', 5000);
     if (!opts.mis) setTimeout(() => { if (UI.g === g && !g.over) toast(L('Lange auf eine Taste drücken zeigt die Erklärung'), '', 4000); }, 6000);
   }
@@ -251,11 +254,11 @@ function frame(t) {
   const g = UI.g;
   if (!g) return;
   /* Fassung 22: aktive Pause (UI.apause, play.js) hält nur die Simulation an – Kamera und Bedienung bleiben */
-  const live = !UI.paused && !UI.askOpen, run = live && !UI.apause, mp = UI.kind === 'mp' && NET.live;
+  const mp = UI.kind === 'mp' && NET.live, live = !UI.paused && !UI.askOpen, run = live && !UI.apause && !(UI.photo && !mp);   /* Fassung 40: Fotomodus hält an (außer im Mehrspieler) */
   const pm0 = performance.now();
   if (run && mp) mpFrame(g, dt);
   else if (run) {
-    const speed = UI.attract ? (g.time < 200 ? 6 : 1.5) : (UI.speed || 1) * (UI.slow ? 0.15 : 1) * (UI.slowmo || 1);   /* Fassung 22: Zeitlupe (play.js) */
+    const speed = UI.attract ? (g.time < 200 ? 6 : 1.5) : (UI.speed || 1) * (UI.slow ? 0.15 : 1) * (UI.slowmo || 1) * (UI.cineK || 1);   /* Fassung 22: Zeitlupe (play.js); Fassung 40: Kinomoment */
     _acc += dt * speed;
     let n = 0;
     const maxN = UI.attract ? 8 : 4;
@@ -288,8 +291,11 @@ function frame(t) {
     }
   }
   const pm1 = performance.now();
+  if (!UI.attract) { cineFrame(); clipFrame(); }   /* Fassung 40: Kinomoment führt die Kamera; Fassung 41: Highlights folgen dem Geschehen */
   ipApply(g, Math.max(0, Math.min(1, _acc / STEP)));
   try { R.frame(run ? dt : 0.0001, run ? dt : 0); } finally { ipRestore(); }
+  if (UI.snapCb) { const cb = UI.snapCb; UI.snapCb = null; try { cb(); } catch (e) { /* Aufnahme misslungen */ } }   /* Fassung 40: Foto direkt nach dem Zeichnen */
+  if (CLIP.busy && (CLIP.mode === 'play' || CLIP.mode === 'warm')) clipDraw();   /* Fassung 41: Videobild direkt nach dem Zeichnen */
   PM.sim += pm1 - pm0; PM.draw += performance.now() - pm1; PM.n++;
   misUiFrame(dt, run && !UI.attract);
   MUS.tick();
@@ -315,7 +321,7 @@ function frame(t) {
   initMp();
   initCampaign();
   initConquest();
-  appInit(); fbInit(); hpInit(); rpInit(); progInit();
+  appInit(); fbInit(); hpInit(); rpInit(); progInit(); cardInit(); remInit(); cxInit(); phInit(); clipInit(); pgsInit();
   plInit();       /* Fassung 22: Spielhilfen (play.js) */
   initEditor();   /* KARTENEDITOR (editor.js): eigene Karten eintragen, Knopf im Hauptmenü */
   applySet();

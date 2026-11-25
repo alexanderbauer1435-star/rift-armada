@@ -47,6 +47,37 @@
   Rauch, Funken, Säure), Aufblitzen bei Hüllentreffern, große Schiffe brechen in zwei glühende Wrackhälften,
   Stationen explodieren in mehreren Schüben; Schadensbild im Schiffsbild zwischengespeichert. Balancing aus KI-Serien:
   Legion und Brood wirtschaften besser (Gleaner und Grazer laden mehr, Herald günstiger).
+- Fassung 41 (Version 1.0.41): (1) KI-Charakter je KI-Platz im Gefecht (Knopf neben der Stärke, Vorgabe »Zufall«, beim
+  Start gezogen und in den Optionen gespeichert): Ausgewogen (bisheriges Verhalten, gleicher Spielstand), Stürmer (früh und
+  oft, kleine Verbände, kaum Geschütze), Festungsbauer (viele Geschütze, später Großangriff), Flottenkommandant (mehr
+  mittlere und große Schiffe, geschlossene Linie), Plünderer (häufige, größere Störtrupps gegen Frachter und Außenposten).
+  AI_PERS in data.js, Faktoren in ai.js; Meldung zum Spielbeginn; tests/pers41.js. (2) Gefechts-Highlights (clip.js): aus
+  der Wiederholung der letzten Partie ein Video von etwa 30 s – erster Durchlauf ohne Bild sucht die drei stärksten
+  8-Sekunden-Fenster (Untergänge nach Größe, Stationen, Superwaffen), zweiter Durchlauf spult vor und nimmt dort in normalem
+  Tempo auf (MediaRecorder auf eigener Leinwand, Spielton über MediaStreamDestination, Kamera folgt dem Schwerpunkt), Titel-
+  und Schlusstafel mit QR-Code, Uhrzeit und Bildunterschrift; MP4 wo möglich, sonst WebM; Teilen/Speichern wie die
+  Siegkarte. (3) Google Play Spiele (pgs.js, native Brücke RaGames in app/android/app/src/pgs): nur wenn app/pgs.json eine
+  Projekt-ID enthält, wird das SDK (play-services-games-v2) überhaupt in die App gebaut; es startet erst nach »Anmelden« im
+  Profil. Erfolge aus den Abzeichen, Ranglisten (Bestzeit Tageseinsatz, Erfahrung, längste Serie), Cloud-Speicherstand mit
+  Zusammenführung. Unterlagen für die Play Console in store/pgs (Symbole 512 × 512, Namen, Beschreibungen, Punkte;
+  tools/pgs41.py). Datenschutzerklärung ergänzt (Play Spiele, Benachrichtigungen, Teilen).
+- Fassung 40 (Version 1.0.40): (1) Flottenkodex (codex.js, Menü »Kodex«): alle Schiffe je Volk, drehendes 3D-Modell auf eigener
+  Leinwand (RA3D.preview, src3d/preview.js; ohne WebGL das gezeichnete Bild), Werte als Balken im Vergleich, Kosten, Waffen,
+  Stärken/Schwächen, eigener Fortschritt (gebaut, verloren, vernichtet; »entdeckt«). (2) Fotomodus (photo.js, Pausenmenü):
+  Spiel steht, Oberfläche aus, Kamera frei, in 3D drehen und neigen (Umlaufkamera CAM.orb in src3d/camera.js), Aufnahme ohne
+  Balken mit Schriftzug, Teilen/Speichern. (3) Kinomomente: beim Untergang eines Großkampfschiffs oder einer Superwaffe im
+  Bild 2,6 s Kamerafahrt mit Drehung, Balken und Zeitlupe, jede Eingabe bricht ab, höchstens alle 40 s, abschaltbar.
+  (4) Formation ausrichten: Rechtsklick ziehen (Maus) bzw. vom Zielpunkt aus ziehen (Finger) – Vorschau der Plätze und
+  Pfeil; Befehl mit fa (Blickrichtung), Formation quer dazu, nach der Ankunft drehen die Schiffe dorthin (tests/orient40.js).
+- Fassung 39 (Version 1.0.39): (1) Großkampfschiffe tragen Namen je Volk (SHIP_NAMES), Abschüsse je Schiff, bestes Schiff
+  der Partei (P.ace), Meldungen bei Beförderung, Verlust eines Veteranen und Vernichtung eines feindlichen Großkampfschiffs;
+  Rangabzeichen auch weit herausgezoomt, Name über gewählten Schiffen. (2) Siegkarte (card.js): Bild 1080 × 1350 mit bestem
+  Schiff, Werten, Sternen und Serie, QR-Code zur Store-Seite; Teilen über Filesystem + Share in der App, navigator.share
+  oder Download. (3) Erinnerung an den Tageseinsatz (remind.js, nur App, Vorgabe aus): lokale Benachrichtigungen
+  (@capacitor/local-notifications, ohne genaue Wecker), sieben Tage im Voraus, entfällt nach geschafftem Einsatz.
+  (4) Eingesprochene Ansagen und Funksprüche (tools/voice39.py → src/vox): Ansagen in allen sieben Sprachen (Kokoro für
+  en/fr/es/it/pt, Piper-Stimmen für de/pl), Funksprüche je Volk bei Auswahl und Befehl (Brood ohne Worte), gedrosselt,
+  Einstellung »Funksprüche«; ohne Aufnahme spricht wie bisher das Gerät.
 - Fassung 38 (Version 1.0.38): Kampfgefühl und Lebendigkeit, nur Bild (3D, außer Balken auch 2D). (1) Strahlen, Mündungsfeuer
   und frische Geschosse kommen aus den Rohren der Geschütztürme (bake: Rohrmündung je Turm, entities schreibt die Weltlagen in
   effects.MUZ; Ereignisse 'shot' mit sid). (2) Aufladen: die letzte halbe Sekunde vor Railgun, Torpedo, Artillerie und schwerer

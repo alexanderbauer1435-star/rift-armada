@@ -59,7 +59,7 @@ function createGame(opts) {
       vis: null, explored: new Uint8Array(g.vw * g.vh), stats: { built: 0, lost: 0, kills: 0, bLost: 0, razed: 0, earned: 0, spent: 0 }
     };
     if (po.human) g.human = i;
-    if (po.ai) p.ai = aiInit(po.ai);
+    if (po.ai) { p.ai = aiInit(po.ai); if (po.pers && AI_PERS[po.pers]) p.ai.pers = po.pers; }   /* Fassung 41: Persönlichkeit */
     g.players.push(p);
   }
   /* Neutrale Partei für Wächter und Fallen (Team 99, mit allen verfeindet) */
@@ -161,6 +161,8 @@ function addShip(g, defId, owner, x, y, ang) {
   };
   if (def.swarm && p.tfx.swarm) { u.hmul = (def.swarm + p.tfx.swarm) / def.swarm; u.hull *= u.hmul; u.hullMax *= u.hmul; }
   if (def.hero) { u.hero = HERO_NAMES[(p.heroIdx * 7 + owner * 3) % HERO_NAMES.length]; p.heroIdx++; }
+  /* Fassung 39: Großkampfschiffe tragen Namen (Reihenfolge je Partie aus Startwert und Partei) */
+  else if (def.cls === 'l' && !def.flag && SHIP_NAMES[def.f]) { const N = SHIP_NAMES[def.f]; u.nm = N[((p.nmIdx | 0) * 7 + owner * 5 + ((g.opts && g.opts.seed) | 0)) % N.length]; p.nmIdx = (p.nmIdx | 0) + 1; }
   if (def.adapt) u.adapt = {};
   g.ships.push(u); g.byId.set(u.id, u);
   if (def.role !== 'fighter') { p.shipCount += def.cp; p.stats.built++; }
@@ -527,13 +529,13 @@ function setIdle(u) { u.o = { t: 'idle' }; u.hx = u.x; u.hy = u.y; u.path = null
    größten Schiffe vorn in der Mitte. Linie: eine breite Reihe (ab neun Schiffen zwei). Abstand knapp über Rumpfbreite. */
 /* Platz in einer Reihe von der Mitte nach außen: ungerade Reihen 0, +1, −1, +2 …; gerade −0,5, +0,5, −1,5, +1,5 … */
 function slotK(col, inRow) { return inRow % 2 ? (col % 2 ? 1 : -1) * Math.ceil(col / 2) : (col % 2 ? 1 : -1) * (Math.floor(col / 2) + 0.5); }
-function formSlots(us, gx, gy, form) {
+function formSlots(us, gx, gy, form, fa) {
   const n = us.length;
   if (n === 1) return [{ x: gx, y: gy }];
   let cx = 0, cy = 0, rmax = 0;
   for (const u of us) { cx += u.x; cy += u.y; rmax = Math.max(rmax, u.def.r); }
   cx /= n; cy /= n;
-  const dir = datan2(gy - cy, gx - cx), px = -dsin(dir), py = dcos(dir), fx = dcos(dir), fy = dsin(dir), sp = rmax * 2 + 8;
+  const dir = fa !== undefined ? fa : datan2(gy - cy, gx - cx),   /* Fassung 40: vorgegebene Blickrichtung */ px = -dsin(dir), py = dcos(dir), fx = dcos(dir), fy = dsin(dir), sp = rmax * 2 + 8;
   if (form === 'roles') return roleSlots(us, gx, gy, fx, fy, px, py, sp);
   const sorted = us.slice().sort((a, b) => b.def.r - a.def.r || a.id - b.id), out = new Array(n);
   const cols = form === 'line' ? (n <= 8 ? n : Math.ceil(n / 2)) : Math.max(2, Math.ceil(Math.sqrt(n)));
@@ -574,16 +576,17 @@ function roleSlots(us, gx, gy, fx, fy, px, py, sp) {
   G.flank.forEach((u, i) => { const side = i % 2 ? 1 : -1, k = side * (half + sp * 1.2), fwd = off - ((i >> 1) * rs * 0.9); out[us.indexOf(u)] = { x: gx + px * k + fx * fwd, y: gy + py * k + fy * fwd }; });
   return out;
 }
-function cmdMove(g, us, x, y, am, form) {
+function cmdMove(g, us, x, y, am, form, fa) {
   if (!us.length) return;
   const m = g.map;
   x = clamp(x, 20, m.w - 20); y = clamp(y, 20, m.h - 20);
-  const slots = formSlots(us, x, y, form);
+  const slots = formSlots(us, x, y, form, fa);
   let slow = 1e9;
   for (const u of us) slow = Math.min(slow, u.def.speed);
   for (let i = 0; i < us.length; i++) {
     const u = us[i], s = slots[i];
     u.o = { t: am ? 'amove' : 'move', x: s.x, y: s.y, sp: us.length > 1 ? slow : 0, ox: x, oy: y };
+    if (fa !== undefined) u.o.fa = fa;
     u.path = null; u.tgt = 0; u.hold = false;
   }
 }
@@ -615,7 +618,7 @@ function execCmd(g, c) {
   /* Fassung 22: ein neuer Befehl an ein Bauschiff beendet seine Baukette */
   if (Array.isArray(c.u) && c.t !== 'buildrow' && c.t !== 'group' && c.t !== 'stance' && c.t !== 'auto') for (const id of c.u) { const u = g.byId.get(id); if (u && u.k === 1 && u.owner === pi && u.bq) { u.bq = null; u.bqW = 0; } }
   switch (c.t) {
-    case 'move': { const us = shipsOf(g, pi, c.u); if (!us.length) return 'Nicht möglich'; cmdMove(g, us, c.x, c.y, !!c.am, c.form); return null; }
+    case 'move': { const us = shipsOf(g, pi, c.u); if (!us.length) return 'Nicht möglich'; cmdMove(g, us, c.x, c.y, !!c.am, c.form, typeof c.fa === 'number' && isFinite(c.fa) ? c.fa : undefined); return null; }   /* Fassung 40: fa = Blickrichtung (Ziehen beim Befehl) */
     case 'attack': { const t = g.byId.get(c.e); if (!t || t.dead || t.k === 3) return 'Nicht möglich'; const us = shipsOf(g, pi, c.u); if (!us.length) return 'Nicht möglich'; cmdAttack(g, us, t, c.sub); return null; }
     case 'harvest': { const n = g.byId.get(c.e); if (!n || n.k !== 3) return 'Nicht möglich'; const us = shipsOf(g, pi, c.u).filter(u => u.def.cargo); if (!us.length) return 'Kein Frachter'; cmdHarvest(g, us, n); return null; }
     case 'stop': cmdStop(g, shipsOf(g, pi, c.u)); return null;
@@ -966,11 +969,17 @@ function kill(g, t, src, owner) {
     /* Matriarch wächst mit jedem Abschuss */
     if (src && !src.dead && src.k === 1 && src.def.grow && t.def.role !== 'fighter' && owner !== t.owner) { const cap = src.def.hull * g.players[src.owner].tfx.hull * 2; if (src.hullMax < cap) { const add = src.def.hull * 0.05; src.hullMax = Math.min(cap, src.hullMax + add); src.hull = Math.min(src.hullMax, src.hull + add); src.hmul = src.hullMax / (src.def.hull * g.players[src.owner].tfx.hull * (1 + 0.1 * src.rank) * (src.rfH || 1)); } }
     if (t.def.role !== 'fighter') { p.stats.lost++; g.wrecks.push({ x: t.x, y: t.y, ang: t.ang, type: t.type, owner: t.owner, until: g.time + 120, id: t.id, sal: Math.round(SALVAGE * (((t.def.cost || {}).ice || 0) + ((t.def.cost || {}).ore || 0))) }); if (g.wrecks.length > 60) { const i = g.wrecks.findIndex(q => !q.ruin); g.wrecks.splice(i < 0 ? 0 : i, 1); } }
-    ev(g, 'die', { x: t.x, y: t.y, r: t.def.r, owner: t.owner, big: t.def.cls === 'l' || t.def.cls === 'm', type: t.type, id: t.id, ang: t.ang, vx: t.vx || 0, vy: t.vy || 0 });
+    ev(g, 'die', { x: t.x, y: t.y, r: t.def.r, owner: t.owner, big: t.def.cls === 'l' || t.def.cls === 'm', type: t.type, id: t.id, ang: t.ang, vx: t.vx || 0, vy: t.vy || 0, nm: t.nm || '', rank: t.rank, nk: t.nk | 0, by: owner });
     if (owner >= 0 && owner !== t.owner && t.def.role !== 'fighter') {
       g.players[owner].stats.kills++;
       const s = src && !src.dead ? src : null;
-      if (s && s.k === 1) gainXp(g, s, t.def.cp || 1);
+      if (s && s.k === 1) {
+        /* Fassung 39: Abschüsse je Schiff und das beste Schiff der Partei (für Siegkarte und Ende) */
+        s.nk = (s.nk | 0) + 1; const P = g.players[s.owner];
+        if (s.def.role !== 'fighter' && (!P.ace || P.ace.id === s.id || s.nk > P.ace.nk)) P.ace = { id: s.id, type: s.type, nm: s.nm || s.hero || '', nk: s.nk, rank: s.rank };
+        gainXp(g, s, t.def.cp || 1);
+        if (P.ace && P.ace.id === s.id) P.ace.rank = s.rank;
+      }
     }
     /* Wächter der Erbauer: Relikte für den Sieger */
     if (t.type === 'warden' && owner >= 0) { const w = g.players[owner]; const n = Math.round(6 * w.tfx.relic); w.relics += n; ev(g, 'relics', { owner: owner, n, x: t.x, y: t.y, why: 'Der Wächter ist gefallen' }); for (const st of g.sites) if (st.kind === 'warden') st.done = true; }
@@ -1000,7 +1009,7 @@ function gainXp(g, u, v) {
     const f = 1 + 0.1 * r;
     const p = g.players[u.owner], hm = u.def.hull * p.tfx.hull * f * (u.hmul || 1) * (u.rfH || 1); u.hull = Math.min(hm, u.hull + (hm - u.hullMax)); u.hullMax = hm;
     u.shieldMax = u.def.shield * p.tfx.shield * f * (u.hmul || 1);
-    ev(g, 'rank', { owner: u.owner, id: u.id, rank: r, x: u.x, y: u.y });
+    ev(g, 'rank', { owner: u.owner, id: u.id, rank: r, x: u.x, y: u.y, type: u.type, nm: u.nm || u.hero || '' });
   }
 }
 /* Eine Partei ist besiegt, wenn sie keine Station und kein Bauschiff mehr hat; ihre Schiffe gehen verloren */

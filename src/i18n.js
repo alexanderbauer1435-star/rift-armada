@@ -115,5 +115,6 @@ function applyLang(root) {
 function langDefault() { try { return navigator.webdriver ? 'de' : 'en'; } catch (e) { return 'en'; } }   // Prüfläufe (Playwright) in Deutsch, Spieler ohne Einstellung Englisch (Vorgabe des Entwicklers)
 function setLang(l) {
   I18N.lang = langOk(l) ? l : 'de';
+  try { if (typeof VOX !== 'undefined' && VOX.preload) VOX.preload(); } catch (e) { /* egal */ }   /* Fassung 39: Aufnahmen der neuen Sprache */
   if (typeof document !== 'undefined') { document.documentElement.lang = I18N.lang; applyLang(); }
 }

@@ -347,7 +347,9 @@ function misShowEnd() {
   const nx = won ? campNext(M.id) : '';
   $('eNext').hidden = !nx; if (nx) setText('eNext', L('Weiter: {0}', L(MISSIONS[nx].name)));
   setText('eAgain', L('Noch einmal')); setText('eMenu', so ? L('Einsätze') : L('Kampagne'));
-  setTimeout(() => { $('end').hidden = false; MUS.sting(won ? 'win' : 'lose'); SND.play(won ? 'win' : 'lose'); clearSave(); }, won ? 1600 : 1800);
+  setTimeout(() => { $('end').hidden = false; MUS.sting(won ? 'win' : 'lose'); SND.play(won ? 'win' : 'lose'); clearSave(); VOX.say(won ? 'win' : 'lose', won ? 'Sieg! Das Feld gehört uns' : 'Niederlage. Unsere Flotte ist geschlagen', { prio: 5, wait: 1.2 }); }, won ? 1600 : 1800);
+  /* Fassung 39: Siegkarte – Einsatz mit Sternen, Tageseinsatz mit Serie */
+  if (M.id !== 'tut') { const sd = so && g.opts.sdaily; cardSet(won, { title: L(won ? 'Mission erfüllt' : 'Mission gescheitert'), sub: (sd ? L('Tageseinsatz') + ' · ' : '') + L(def.name), stars: so ? stars : undefined, streak: sd ? -1 : 0 }); } else cardSet(false);
 }
 function toCampaign(openId) {
   const so = isSortie(openId || (UI.g && UI.g.mis ? UI.g.mis.id : ''));

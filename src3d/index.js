@@ -16,13 +16,14 @@ import './models/stations/alliance.js'; import './models/stations/mars.js'; impo
 import './models/world/nature.js'; import './models/world/sites.js';
 import { mats, BUILD, BUILDB, BUILDW, bake, drawCount, farGeometry, keepFor, setFine } from './models/kit.js';
 import { S, Q, supported, initScene, resize, setDetail, render, disposeScene, adapt, sceneChanged, setQuality, quality, gfxApply } from './scene.js';
-import { CAM, setCam, updateCamera, project, unproject, shake } from './camera.js';
+import { CAM, setCam, updateCamera, project, unproject, shake, orbit } from './camera.js';
 import { buildWorld, updateWorld, disposeWorld } from './world.js';
 import { initEntities, updateEntities, clearEntities, disposeEntities, ghost, hideGhost, setEffects, shipEvent, entityStats, _E, queuePrebuild, prebuild, warm, pending, warmWait } from './entities.js';
 import { initOverlay, ring, line, disc, flushOverlay } from './overlay.js';
 import { initFog, updateFog, disposeFog } from './fog.js';
 import * as effects from './effects/index.js';
 import { updateDust, disposeDust } from './dust.js';   /* Fassung 38 */
+import { preview } from './preview.js';   /* Fassung 40: Flottenkodex */
 
 const FX = { ok: false, err: 0 };
 /* Vorlagen im Leerlauf vorbauen (entities.js prebuild): je Leerlauf-Rückruf so viele, wie Zeit bleibt */
@@ -122,6 +123,9 @@ const RA3D = {
   prof: PROF,
   setGfx(o) { Object.assign(S.gfx, o || {}); gfxApply(); if (FX.ok && typeof effects.setGfx === 'function') effects.setGfx(S.gfx); },
   gfx() { return Object.assign({}, S.gfx); },
+  preview,   /* Fassung 40: Einzelansicht eines Schiffs auf eigener Leinwand (Flottenkodex) */
+  orbit(o) { orbit(o); },   /* Fassung 40: Umlaufkamera für Fotomodus und Kinomomente */
+  orbitOf() { return CAM.orb ? Object.assign({}, CAM.orb) : null; },
   stats() { return Object.assign({ calls: S.info.calls, tris: S.info.tris, detail: S.detail, dist: CAM.dist }, entityStats()); },
   _: { S, CAM, THREE, BUILD, BUILDB, BUILDW, mats, bake, drawCount, effects, E: _E, farGeometry, keepFor, sets: () => _E.sets }
 };

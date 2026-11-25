@@ -303,6 +303,7 @@ function updateShip(g, u, dt) {
       }
       if (o.t === 'idle' && hyp(u.hx - u.x, u.hy - u.y) > 60) { goTo(g, u, u.hx, u.hy, dt, 14, 0); break; }
       brake(u, dt);
+      if (o.fa !== undefined && !u.tgt && u.v < 8) face(u, o.fa, dt);   /* Fassung 40: angekommen in der befohlenen Blickrichtung */
       if (!warship && u.def.cargo && g.tick % 30 === 0) { const n = pickNode(g, u.owner, u.x, u.y, 1200) || nearestNode(g, u.x, u.y, null, 1800); if (n) u.o = { t: 'harvest', nid: n.id, auto: 1 }; }
       break;
     }
@@ -326,7 +327,7 @@ function updateShip(g, u, dt) {
         const t = acquire(g, u, def.sensor * p.tfx.sensor * (u.rfV || 1) * (0.4 + 0.6 * u.sub.sensor));
         if (t) { u.o = { t: 'attack', tid: t.id, back: o }; u.tgt = t.id; break; }
       }
-      if (goTo(g, u, o.x, o.y, dt, 12 + def.r * 0.3, o.sp)) setIdle(u);
+      if (goTo(g, u, o.x, o.y, dt, 12 + def.r * 0.3, o.sp)) { const fa = o.fa; setIdle(u); if (fa !== undefined) u.o.fa = fa; }
       break;
     }
     case 'attack': {

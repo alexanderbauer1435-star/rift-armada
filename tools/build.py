@@ -5,7 +5,7 @@ build/rift-armada.html (gleicher Inhalt, fester Name für die Android-App)."""
 import sys, os, re, hashlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'src')
-ORDER = ['core.js', 'data.js', 'i18n.js', 'i18n_en.js', 'i18n_more.js', 'map.js', 'terrain.js', 'mapview.js', 'sim.js', 'combat.js', 'ai.js', 'waves.js', 'mission.js', 'missions.js', 'sorties.js', 'conquest.js', 'ships.js', 'fx.js', 'render3d.js', 'render.js', 'audio.js', 'music.js', 'sfx.js', 'portrait.js', 'ui.js', 'terrui.js', 'editor.js', 'campaign.js', 'cqui.js', 'save.js', 'app.js', 'qr.js', 'net.js', 'feedback.js', 'hudplus.js', 'play.js', 'replay.js', 'progress.js', 'main.js']
+ORDER = ['core.js', 'data.js', 'i18n.js', 'i18n_en.js', 'i18n_more.js', 'map.js', 'terrain.js', 'mapview.js', 'sim.js', 'combat.js', 'ai.js', 'waves.js', 'mission.js', 'missions.js', 'sorties.js', 'conquest.js', 'ships.js', 'fx.js', 'render3d.js', 'render.js', 'audio.js', 'music.js', 'sfx.js', 'portrait.js', 'ui.js', 'terrui.js', 'editor.js', 'campaign.js', 'cqui.js', 'save.js', 'app.js', 'qr.js', 'net.js', 'feedback.js', 'hudplus.js', 'play.js', 'replay.js', 'progress.js', 'card.js', 'remind.js', 'codex.js', 'photo.js', 'clip.js', 'pgs.js', 'main.js']
 FACS = [('alliance', 'The Alliance', '#5fb8ff', 'rgba(170,230,255,0.95)', ['archipelago', 'haven', 'wren'], 'Archipelago · Haven · Wren'),
         ('mars', 'Martian Republic', '#ff7a4a', 'rgba(255,190,110,0.95)', ['olympus', 'hammer', 'wasp'], 'Olympus · Hammer · Wasp'),
         ('legion', 'Golden Legion', '#f2c14e', 'rgba(255,230,160,0.95)', ['sovereign', 'basilica', 'herald'], 'Last Sovereign · Basilica · Herald'),
@@ -42,6 +42,19 @@ def build(version):
         import base64, json
         m = json.load(open(mp)); smp = {k: {'g': v['g'], 'f': [base64.b64encode(open(os.path.join(SRC, 'snd', f), 'rb').read()).decode() for f in v['f']]} for k, v in m.items()}
         out = out.replace('window.RA_OFFLINE = 1;', 'window.RA_OFFLINE = 1; window.RA_SMP = ' + json.dumps(smp, separators=(',', ':')) + ';', 1)
+    # Fassung 39: eingesprochene Ansagen und Funksprüche (src/vox, erzeugt von tools/voice39.py) je Sprache
+    vp = os.path.join(SRC, 'vox', 'map.json')
+    if os.path.exists(vp):
+        import base64, json
+        vm = json.load(open(vp)); b64 = lambda f: base64.b64encode(open(os.path.join(SRC, 'vox', f), 'rb').read()).decode()
+        vox = {part: {lg: {k: b64(f) for k, f in d.items()} for lg, d in vm[part].items()} for part in ('ann', 'bark')}
+        out = out.replace('window.RA_OFFLINE = 1;', 'window.RA_OFFLINE = 1; window.RA_VOX = ' + json.dumps(vox, separators=(',', ':')) + ';', 1)
+    # Fassung 41: Google Play Spiele – Projekt-ID und Kennungen der Erfolge/Ranglisten (app/pgs.json, nicht geheim)
+    pp = os.path.join(ROOT, 'app', 'pgs.json')
+    if os.path.exists(pp):
+        import json
+        pj = json.load(open(pp, encoding='utf-8')); pj.pop('_info', None)
+        out = out.replace('window.RA_OFFLINE = 1;', 'window.RA_OFFLINE = 1; window.RA_PGS = ' + json.dumps(pj, separators=(',', ':')) + ';', 1)
     out = out.replace('<body>', '<body>\n' + boot_html(), 1)   # Fassung 25: Startbild als erstes im Körper
     out = out.replace('%V%', appv)   # auch in den Übersetzungen (sonst stand dort »Version %V%«)
     name = 'Rift-Armada-%02d.html' % version

@@ -10,7 +10,8 @@ function appPlugin(n) { try { const C = window.Capacitor; return (C && C.Plugins
 function appBack() {
   const wins = [['settings', closeSettings], ['help', () => { $('help').hidden = true; }], ['brief', closeBrief], ['cqMenuWin', () => { $('cqMenuWin').hidden = true; }]];
   /* Fassung 22: weitere Fenster (Rückmeldung, Profil, Laden, Karteneditor, Team) schließen ebenfalls mit »Zurück« */
-  for (const id of ['fbWin', 'profWin', 'loadWin']) wins.push([id, () => { $(id).hidden = true; }]);
+  if ($('codex') && !$('codex').hidden) { cxClose(); SND.play('click'); return; }
+  for (const id of ['card', 'fbWin', 'profWin', 'loadWin']) wins.push([id, () => { $(id).hidden = true; }]);
   if (typeof ED !== 'undefined' && ED.open) wins.push(['edWin', edClose]);
   if (typeof HP !== 'undefined' && HP.teamOpen) { HP.teamOpen = false; hpTeam(); return; }
   if (typeof RP !== 'undefined' && RP.view) { rpStop(); toMenu(); return; }

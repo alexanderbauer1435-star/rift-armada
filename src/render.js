@@ -729,6 +729,16 @@ function drawBars(ctx, e, w) {
   ctx.fillRect(x, hy, w * clamp(hull, 0, 1), h);
   if (e.shieldMax || e.give) { const sm = (e.shieldMax || 0) + (e.givep || 0), sv = (e.shield || 0) + (e.give || 0); ctx.fillStyle = '#8fe3ff'; ctx.fillRect(x, y, w * clamp(sm ? sv / sm : 0, 0, 1), h); }
 }
+/* Fassung 40: Vorschau beim Ausrichten – Plätze der Formation als Ringe, Pfeil in Blickrichtung */
+function orientDraw(o, ring, line) {
+  const g = R.g; if (!g) return;
+  const us = o.us.map(id => g.byId.get(id)).filter(u => u && !u.dead); if (!us.length) return;
+  const col = o.am ? '#ff785a' : '#8cffaa', sl = formSlots(us, o.x, o.y, typeof UI !== 'undefined' ? UI.form : 'wedge', o.ang);
+  us.forEach((u, i) => ring(sl[i].x, sl[i].y, u.def.r + 2, col, 0.7));
+  let r = 30; for (const u of us) r = Math.max(r, Math.hypot(sl[us.indexOf(u)].x - o.x, sl[us.indexOf(u)].y - o.y) + u.def.r);
+  const c = Math.cos(o.ang), s = Math.sin(o.ang), L = r + 40, hx = o.x + c * L, hy = o.y + s * L;
+  line(o.x, o.y, hx, hy, col, 0.9); line(hx, hy, hx - c * 16 - s * 10, hy - s * 16 + c * 10, col, 0.9); line(hx, hy, hx - c * 16 + s * 10, hy - s * 16 - c * 10, col, 0.9);
+}
 function drawChevrons(ctx, x, y, n, col) {
   ctx.strokeStyle = col; ctx.lineWidth = 2 / R.cam.z; ctx.lineCap = 'round';
   for (let i = 0; i < n; i++) { const yy = y - i * 5 / R.cam.z, s = 4 / R.cam.z; ctx.beginPath(); ctx.moveTo(x - s, yy + s * 0.6); ctx.lineTo(x, yy - s * 0.4); ctx.lineTo(x + s, yy + s * 0.6); ctx.stroke(); }
@@ -962,14 +972,15 @@ function drawOverlay2D(ctx, g, inV, lowZ, vp, dt) {
   }
   /* Auswahl, Balken, Rangabzeichen, Stufen */
   const U = typeof UI !== 'undefined' ? UI : null;
-  if (U && !U.attract) {
+  if (U && !U.attract && !U.photo && !U.clean) {   /* Fassung 40: im Fotomodus ohne Balken und Markierungen (Fassung 41: auch im Video) */
     for (const u of g.ships) {
       if (u.dead || !inV(u.x, u.y, 60) || !R.visible(u)) continue;
       const sel = U.sel.has(u.id);
       if (sel) { ctx.strokeStyle = 'rgba(140,255,170,0.9)'; ctx.lineWidth = 1.5 / cam.z; ctx.setLineDash([5 / cam.z, 4 / cam.z]); ctx.beginPath(); ctx.arc(u.x, u.y, u.def.r + 6, 0, TAU); ctx.stroke(); ctx.setLineDash([]); if (u.o.x !== undefined && (u.o.t === 'move' || u.o.t === 'amove' || u.o.t === 'attack')) { ctx.strokeStyle = u.o.t === 'move' ? 'rgba(140,255,170,0.35)' : 'rgba(255,120,90,0.35)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.moveTo(u.x, u.y); ctx.lineTo(u.o.x, u.o.y); ctx.stroke(); } }
       if (R.hover === u.id && !sel) { ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(u.x, u.y, u.def.r + 6, 0, TAU); ctx.stroke(); }
       if (!lowZ && u.def.role !== 'fighter' && (sel || u.hull < u.hullMax || u.shield < u.shieldMax || U.showAll)) drawBars(ctx, u, Math.max(18, u.def.r * 2.2));
-      if (!lowZ && u.rank) drawChevrons(ctx, u.x + u.def.r + 6, u.y - u.def.r, u.rank, '#ffd27a');
+      if (u.rank) drawChevrons(ctx, u.x + u.def.r + 6, u.y - u.def.r, u.rank, '#ffd27a');   /* Fassung 39: Rang auch weit herausgezoomt */
+      if ((u.nm || u.hero) && (sel || R.hover === u.id)) { ctx.fillStyle = 'rgba(255,226,160,0.92)'; ctx.font = '600 ' + (12 / cam.z) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.fillText(qt(L(u.nm || u.hero)), u.x, u.y + u.def.r + 18 / cam.z); }
       if (!lowZ && dmgIconsOn()) { const di = dmgIcons(u); if (di) { const z = cam.z, sz = 10 * clamp(z, 0.7, 1.4) / z; drawDmgIcons(ctx, di, u.x, u.y - u.def.r - 10 / z - sz * 0.9, sz); } }   /* Fassung 22 */
     }
     for (const b of g.bldgs) {
@@ -1029,6 +1040,7 @@ function drawOverlay2D(ctx, g, inV, lowZ, vp, dt) {
     /* Entern: Reichweite */
     if (U.mode === 'board') for (const id of U.sel) { const u = g.byId.get(id); if (u && !u.dead && u.def.marines) { ctx.strokeStyle = 'rgba(255,184,107,0.4)'; ctx.lineWidth = 1 / cam.z; ctx.beginPath(); ctx.arc(u.x, u.y, ABIL.board.r + u.def.r, 0, TAU); ctx.stroke(); } }
     /* Zielmarke eines Befehls */
+    if (U.orient) orientDraw(U.orient, (x, y, r, col, a) => { ctx.strokeStyle = col; ctx.globalAlpha = a; ctx.lineWidth = 1.5 / cam.z; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }, (x1, y1, x2, y2, col, a) => { ctx.strokeStyle = col; ctx.globalAlpha = a; ctx.lineWidth = 2.5 / cam.z; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); ctx.globalAlpha = 1; });   /* Fassung 40 */
     if (U.mark && R.time - U.mark.t < 0.6) { const k = (R.time - U.mark.t) / 0.6; ctx.strokeStyle = U.mark.col; ctx.globalAlpha = 1 - k; ctx.lineWidth = 2 / cam.z; ctx.beginPath(); ctx.arc(U.mark.x, U.mark.y, (6 + 18 * (1 - k)) / cam.z, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
   }
 }
@@ -1145,14 +1157,15 @@ function drawOverlay3D(g, inV, lowZ, vp) {
     if (mk.t && !lowZ) hud.push({ k: 'text', x: mk.x, y: mk.y, txt: (mk.done ? '✓ ' : '') + T(mk.t), col, bold: true, size: 14, dy: -mk.r * 0.5 - 10 });
   }
   const U = typeof UI !== 'undefined' ? UI : null;
-  if (!U || U.attract) return;
+  if (!U || U.attract || U.photo || U.clean) return;
   for (const u of g.ships) {
     if (u.dead || !inV(u.x, u.y, 60) || !R.visible(u)) continue;
     const sel = U.sel.has(u.id);
     if (sel) { ring(u.x, u.y, u.def.r + 6, GREEN, 1.5, { dash: 1, alpha: 0.9 }); if (u.o.x !== undefined && (u.o.t === 'move' || u.o.t === 'amove' || u.o.t === 'attack')) line(u.x, u.y, u.o.x, u.o.y, u.o.t === 'move' ? GREEN : '#ff785a', 1, { alpha: 0.35 }); }
     if (R.hover === u.id && !sel) ring(u.x, u.y, u.def.r + 6, '#ffffff', 1, { alpha: 0.5 });
     if (!lowZ && u.def.role !== 'fighter' && (sel || u.hull < u.hullMax || u.shield < u.shieldMax || U.showAll)) hud.push({ k: 'bars', x: u.x, y: u.y, e: u, w: Math.max(18, u.def.r * 2.2) });
-    if (!lowZ && u.rank) hud.push({ k: 'chev', x: u.x, y: u.y, n: u.rank, col: '#ffd27a', dx: u.def.r + 6, dy: -u.def.r });
+    if (u.rank) hud.push({ k: 'chev', x: u.x, y: u.y, n: u.rank, col: '#ffd27a', dx: u.def.r + 6, dy: -u.def.r });   /* Fassung 39: Rang auch weit herausgezoomt */
+    if ((u.nm || u.hero) && (sel || R.hover === u.id)) hud.push({ k: 'text', x: u.x, y: u.y, txt: qt(L(u.nm || u.hero)), col: '#ffe2a0', size: 12, dy: u.def.r + 16 });
     if (!lowZ && dmgIconsOn() && dmgIcons(u)) hud.push({ k: 'dmg', x: u.x, y: u.y, e: u, dy: -u.def.r - 22 });   /* Fassung 22 */
   }
   for (const b of g.bldgs) {
@@ -1199,6 +1212,7 @@ function drawOverlay3D(g, inV, lowZ, vp) {
   }
   if (U.mode === 'super') { const sb = g.byId.get(U.selB); if (sb && sb.role === 'super') { const lv = lvOf(sb); if (g.players[vp].faction === 'alliance') ring(sb.x, sb.y, lv.sr, '#8fe3ff', 1.5, { dash: 1, alpha: 0.45 }); if (U.superTgt) { const t = U.superTgt, rr = g.players[vp].faction === 'alliance' ? 60 : lv.sr; ring(t.x, t.y, rr, '#ffb86b', 2, { alpha: 0.9 }); line(t.x - 12, t.y, t.x + 12, t.y, '#ffb86b', 2); line(t.x, t.y - 12, t.x, t.y + 12, '#ffb86b', 2); } } }
   if (U.mode === 'board') for (const id of U.sel) { const u = g.byId.get(id); if (u && !u.dead && u.def.marines) ring(u.x, u.y, ABIL.board.r + u.def.r, '#ffb86b', 1, { alpha: 0.4 }); }
+  if (U.orient) orientDraw(U.orient, (x, y, r, col, a) => ring(x, y, r, col, 1.5, { alpha: a }), (x1, y1, x2, y2, col, a) => line(x1, y1, x2, y2, col, 2.5, { alpha: a }));   /* Fassung 40 */
   if (U.mark && R.time - U.mark.t < 0.6) { const k = (R.time - U.mark.t) / 0.6; ring(U.mark.x, U.mark.y, (6 + 18 * (1 - k)) / Math.max(0.5, R.cam.z), U.mark.col, 2, { alpha: 1 - k }); }
 }
 
