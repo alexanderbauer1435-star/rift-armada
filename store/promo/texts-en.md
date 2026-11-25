@@ -306,3 +306,76 @@ rift armada, rift armada release trailer, space rts, rts android, real time stra
 **Pinned comment**
 
 Rift Armada is new on Google Play – free and without ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – which faction are you commanding first?
+
+---
+
+## 7. Story video "The Golden Legion" (`rift-armada-legion.mp4`, 1920×1080, about 70 s)
+
+Upload files: `rift-armada-legion.mp4` (video), `thumbnail-legion-1280x720.jpg` (thumbnail), `rift-armada-legion.en.srt`
+(optional English captions). The story of the Golden Legion, told by Aurelian, the soul in the Legion's last flagship.
+
+Built by `python3 tools/promo43.py` (scenes `tools/promo43_scenes.js` via `tools/promo29.js`, narration `tools/promo43_vo.py`).
+
+**Title**
+
+The Golden Legion – Rift Armada Story Trailer | Space RTS, Free on Google Play
+
+Alternative titles for testing:
+- "First to Fall. Last to Yield." – The Golden Legion | Rift Armada
+- The Legion Wakes – Rift Armada Faction Story (Android RTS)
+
+**Narration (spoken in the video, also shown as subtitles)**
+
+> Forty years ago, the gates went dark.
+> And the Legion slept.
+> *(radio)* We keep watch.
+> Now they burn again.
+> *(radio)* The Legion hears you.
+> Every ship of the Legion carries the soul of a fallen soldier.
+> I am Aurelian. First to fall. Last to yield.
+> But we were not the only ones waiting.
+> *(radio)* For the Empire! · Their end is near.
+> We are few. Every loss has a name.
+> But no soul of the Legion is ever lost.
+> Rise, Legion. The Empire remembers.
+> Rift Armada. Command the Golden Legion. New on Google Play. Free, and without ads.
+
+**Description**
+
+Forty years ago, the gates went dark – and the Golden Legion slept. Now the gates burn again.
+
+The Golden Legion is the last guard of a fallen empire. Every warship carries the stored soul of a fallen legionnaire. Its hero ships are few, named and precious: they cut through shields with lances of light, jump into battle with escort drones, and when a hero falls, it does not die – it rests as a golden wreck until the Legion wakes it again. Even the Last Sovereign, the Legion's flagship, rises once more after it is struck down.
+
+Rift Armada is a real-time space strategy game for Android phones and tablets. Command the Golden Legion or one of four other factions – The Alliance, the Martian Republic, The Nexus and the Brood. Free, with no ads and no in-app purchases.
+
+▶ Download now on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+• Five factions with their own ships, stations and ways to fight
+• Story campaign, short sorties with star ratings and a daily challenge
+• Skirmish against AI rivals with personality and a wave survival mode
+• Fleet Codex, photo mode, victory cards and highlight videos
+• Free, no ads, plays offline
+
+Everything in this video was rendered in the game's own engine with the game's ships and effects, using a free cinematic camera. The radio calls are the Legion's voice lines from the game; the narration is a synthetic voice.
+
+Feedback and questions: rtsgame2026@gmail.com
+
+0:00 The gates went dark
+0:14 First to fall, last to yield
+0:26 The Brood
+0:40 Every loss has a name
+0:53 The Legion rises
+
+Google Play and the Google Play logo are trademarks of Google LLC.
+
+**Tags**
+
+rift armada, golden legion, rift armada legion, story trailer, faction trailer, space rts, rts android, real time strategy, mobile rts, space strategy game, free strategy game, no ads game, offline game, fleet battle, sci-fi strategy, space battle, indie game, google play game
+
+**Hashtags**
+
+#RiftArmada #GoldenLegion #SpaceRTS #RTS #StrategyGame #AndroidGames #IndieGame #SciFi #NoAds
+
+**Pinned comment**
+
+"First to fall. Last to yield." – Rift Armada is new on Google Play, free and without ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – which hero ship would you wake first?
