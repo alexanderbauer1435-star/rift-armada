@@ -8,7 +8,7 @@ const FONT = '"Barlow Condensed","DIN Alternate",Bahnschrift,"Roboto Condensed",
 const R = {
   cv: null, ctx: null, mini: null, mctx: null, dpr: 1, W: 0, H: 0, cssW: 0, cssH: 0, cam: { x: 0, y: 0, z: 1 }, g: null, vp: -1,
   time: 0, dt: 0, frameN: 0, padB: 0, padT: 0, qScale: 1, detail: 2, shake: 0, pings: [], hover: 0, stars: null, bg: null, bgKey: '',
-  fogCv: null, fogCtx: null, fogImg: null, fogT: 0, miniBase: null, lastAct: null, sprites: new Map(), hot: [], gin: [], gout: new Map()
+  fogCv: null, fogCtx: null, fogImg: null, fogT: 0, miniBase: null, lastAct: null, sprites: new Map(), hot: [], gin: [], gout: new Map(), hpl: new Map()
 };
 R.init = function (cv, mini, cv3) { R.cv = cv; R.ctx = cv.getContext('2d', { alpha: true }); R.mini = mini; R.mctx = mini.getContext('2d'); R.cv3 = cv3 || null; R.mode3d = false; };
 /* Darstellung umschalten: '3d' nutzt den 3D-Renderer (render3d.js, window.RA3D) für die Welt, die 2D-Leinwand zeichnet nur noch
@@ -29,7 +29,7 @@ R.setMode = function (m) {
 function pcol(o) { const p = R.g && R.g.players[o]; return p ? (p.color || p.F.team) : '#d8d0bd'; }
 function isFoeV(o) { const g = R.g; return R.vp >= 0 && o >= 0 && g.tm[o] !== g.tm[R.vp]; }
 R.setGame = function (g, vp) {
-  R.g = g; R.vp = vp; R.pings.length = 0; R.hot.length = 0; R.gin.length = 0; R.gout.clear(); FX.list.length = 0; R.shake = 0; R.lastAct = null;
+  R.g = g; R.vp = vp; R.pings.length = 0; R.hot.length = 0; R.gin.length = 0; R.gout.clear(); R.hpl.clear(); FX.list.length = 0; R.shake = 0; R.lastAct = null;
   R.fogCv = document.createElement('canvas'); R.fogCv.width = g.vw; R.fogCv.height = g.vh; R.fogCtx = R.fogCv.getContext('2d');
   R.fogImg = R.fogCtx.createImageData(g.vw, g.vh); R.fogT = -1;
   R.miniBase = null; R.sprites.clear();
@@ -710,12 +710,23 @@ function connGather(g, vp, U) {
 /* Fundamente (eigene, eben abgerissene Stationen): gestrichelter Kreis mit Restzeit */
 function foundList(g, vp) { return vp >= 0 && g.found ? g.found.filter(f => f.owner === vp && f.until > g.time) : []; }
 /* Lebens- und Schildbalken über einem Objekt (Weltkoordinaten) */
+/* Fassung 38: Schadensnachlauf – der verlorene Teil des Balkens bleibt 0,5 s hell stehen und läuft dann ab */
+function hpLag(e) {
+  const cur = clamp(e.hull / e.hullMax, 0, 1); let L = R.hpl.get(e.id);
+  if (!L) { if (R.hpl.size > 600) R.hpl.clear(); R.hpl.set(e.id, L = { v: cur, c: cur, t: R.time }); return cur; }
+  if (cur < L.c - 1e-4) L.t = R.time;
+  L.c = cur;
+  if (cur >= L.v) L.v = cur; else if (R.time - L.t > 0.5) L.v = Math.max(cur, L.v - (R.dt || 0.016) * 0.6);
+  return L.v;
+}
 function drawBars(ctx, e, w) {
   const z = R.cam.z, x = e.x - w / 2, y = e.y - (e.k === 2 ? e.def.r : e.def.r) - 10 / z, h = 3 / z;
   const hull = e.hull / e.hullMax, foe = isFoeV(e.owner);
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 1 / z, y - 1 / z, w + 2 / z, h + 2 / z + (e.shieldMax || e.give ? h + 1 / z : 0));
+  const lag = hpLag(e), hy = y + (e.shieldMax || e.give ? h + 1 / z : 0);
+  if (lag > hull + 0.002) { ctx.fillStyle = 'rgba(255,236,190,0.9)'; ctx.fillRect(x + w * clamp(hull, 0, 1), hy, w * (lag - clamp(hull, 0, 1)), h); }
   ctx.fillStyle = foe ? '#ff5b47' : hull > 0.5 ? '#7ddc6b' : hull > 0.25 ? '#ffc23e' : '#ff5b47';
-  ctx.fillRect(x, y + (e.shieldMax || e.give ? h + 1 / z : 0), w * clamp(hull, 0, 1), h);
+  ctx.fillRect(x, hy, w * clamp(hull, 0, 1), h);
   if (e.shieldMax || e.give) { const sm = (e.shieldMax || 0) + (e.givep || 0), sv = (e.shield || 0) + (e.give || 0); ctx.fillStyle = '#8fe3ff'; ctx.fillRect(x, y, w * clamp(sm ? sv / sm : 0, 0, 1), h); }
 }
 function drawChevrons(ctx, x, y, n, col) {
@@ -1067,8 +1078,10 @@ function bars3D(ctx, e, q, w) {
   const sc = Math.min(2, Math.max(0.6, q.s)), W = Math.max(18, Math.min(90, w * sc)), h = 3, x = q.x - W / 2, y = q.y - e.def.r * sc - 12;
   const hull = e.hull / e.hullMax, foe = isFoeV(e.owner), two = e.shieldMax || e.give;
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 1, y - 1, W + 2, h + 2 + (two ? h + 1 : 0));
+  const lag = hpLag(e), hy = y + (two ? h + 1 : 0);
+  if (lag > hull + 0.002) { ctx.fillStyle = 'rgba(255,236,190,0.9)'; ctx.fillRect(x + W * clamp(hull, 0, 1), hy, W * (lag - clamp(hull, 0, 1)), h); }
   ctx.fillStyle = foe ? '#ff5b47' : hull > 0.5 ? '#7ddc6b' : hull > 0.25 ? '#ffc23e' : '#ff5b47';
-  ctx.fillRect(x, y + (two ? h + 1 : 0), W * clamp(hull, 0, 1), h);
+  ctx.fillRect(x, hy, W * clamp(hull, 0, 1), h);
   if (two) { const sm = (e.shieldMax || 0) + (e.givep || 0), sv = (e.shield || 0) + (e.give || 0); ctx.fillStyle = '#8fe3ff'; ctx.fillRect(x, y, W * clamp(sm ? sv / sm : 0, 0, 1), h); }
 }
 /* Überlagerungen am Boden (3D): dieselben Inhalte wie drawOverlay2D, als Kreise/Linien für RA3D und HUD-Einträge */

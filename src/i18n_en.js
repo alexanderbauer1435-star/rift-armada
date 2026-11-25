@@ -2947,5 +2947,6 @@ const EN = {
   "Mit Schwung": "With momentum",
   "Direkt": "Direct",
   "Bildschirmwackeln": "Screen shake",
-  "{0} im Hangar": "{0} in the hangar"
+  "{0} im Hangar": "{0} in the hangar",
+  "Raumstaub": "Space dust"
 };

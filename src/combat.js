@@ -653,7 +653,7 @@ function fireArt(g, s, w, t) {
   const sp = (22 + tdist(s, t) * 0.03) * rankAcc(s), a0 = g.rng() * TAU, r0 = g.rng() * sp, tx = t.x + dcos(a0) * r0, ty = t.y + dsin(a0) * r0;
   const a = datan2(ty - s.y, tx - s.x), d = hyp(tx - s.x, ty - s.y);
   g.proj.push({ kind: 'art', x: s.x, y: s.y, ang: a, sp: w.speed, dmg: w.dmg * dmgMul(s) * (s.k === 1 ? shipMul22(g, s, w) : 1), owner: s.owner, sid: s.id, tid: t.id, tx, ty, d0: d, left: d, splash: w.splash, life: d / w.speed + 1, col: w.col, r: 5 });
-  ev(g, 'shot', { x: s.x, y: s.y, kind: 'kin', owner: s.owner, snd: w.snd, ang: a, big: true });
+  ev(g, 'shot', { x: s.x, y: s.y, kind: 'kin', owner: s.owner, snd: w.snd, ang: a, big: true, sid: s.id });
   /* Mündungsfeuer verrät die Stellung: der Beschossene sieht die Artillerie 5 s lang */
   if (t.owner >= 0) {
     if (!(g.reveals.length > 200)) g.reveals.push({ x: s.x, y: s.y, r: 140, owner: t.owner, until: g.time + 5, art: 1 });
@@ -674,7 +674,7 @@ function fireWeapon(g, s, i, w, t) {
     /* gebrochener Strahl: weitere Ziele im Schussfeld mit halbem Schaden */
     if (w.split > 1) { const ex = []; nearShips(g, s.x, s.y, w.range + 30, e => { if (e !== t && foes(g, s.owner, e.owner) && e.def.role !== 'fighter' && canSee(g, s.owner, e) && tdist(s, e) <= w.range && inArc(s, w, e)) ex.push(e); return ex.length >= w.split - 1; }); if (ex.length) rec.extra = ex.map(e => e.id); }
     s.beams[i] = rec;
-    if (!was) ev(g, 'shot', { x: s.x, y: s.y, kind: 'beam', owner: s.owner, snd: w.snd, ang: datan2(t.y - s.y, t.x - s.x), r: s.def.r * 0.85 });
+    if (!was) ev(g, 'shot', { x: s.x, y: s.y, kind: 'beam', owner: s.owner, snd: w.snd, ang: datan2(t.y - s.y, t.x - s.x), r: s.def.r * 0.85, sid: s.id });
     /* Fassung 22: ein feindlicher Schildwall auf der Strecke fängt den Strahl ab (der Strahl endet am Feld) */
     const wc = g.wallL.length ? wallCross(g, s.owner, s.x, s.y, t.x, t.y) : null;
     if (wc) { rec.wx = wc.x; rec.wy = wc.y; rec.extra = null; wallHit(g, wc.b, w.dmg * m2, 'beam', s.owner, wc.x, wc.y); return; }
@@ -686,7 +686,7 @@ function fireWeapon(g, s, i, w, t) {
   if (w.kind === 'torp') {
     const a = datan2(t.y - sy, t.x - sx);
     g.proj.push({ kind: 'torp', x: sx + dcos(a) * (s.k === 2 ? s.def.r : s.def.r * 0.8), y: sy + dsin(a) * (s.k === 2 ? s.def.r : s.def.r * 0.8), ang: a, sp: w.speed, dmg: w.dmg * mul, owner: s.owner, sid: s.id, tid: t.id, life: w.life, hp: w.hp * g.players[s.owner].tfx.torpHp, turn: w.turn, r: 4 });
-    ev(g, 'shot', { x: sx, y: sy, kind: 'torp', owner: s.owner, snd: w.snd, ang: a, r: s.def.r * 0.8 });
+    ev(g, 'shot', { x: sx, y: sy, kind: 'torp', owner: s.owner, snd: w.snd, ang: a, r: s.def.r * 0.8, sid: s.id });
     return;
   }
   /* Geschoss oder Railgun: auf die vorausberechnete Position zielen */
@@ -701,7 +701,7 @@ function fireWeapon(g, s, i, w, t) {
   if (w.bite && s.k === 1 && s.abT.lunge > 0) { dm *= 2; s.abT.lunge = 0; }
   const pk = rail ? 'rail' : w.acid ? 'acid' : w.bite ? 'bite' : 'kin';
   g.proj.push({ kind: pk, x: sx + dcos(a) * r0, y: sy + dsin(a) * r0, ang: a, sp: w.speed, dmg: dm, owner: s.owner, sid: s.id, tid: t.id, life: (w.range * 1.3 + 60) / w.speed, pierce, hit: null, r: rail ? 6 : w.acid ? 4 : 3, col: w.col, para: w.para ? 1 : 0, aS: w.antiS || 0, aL: w.antiL || 0 });   /* Fassung 22: Konter der Turmzweige */
-  ev(g, 'shot', { x: sx, y: sy, kind: pk, owner: s.owner, snd: w.snd, ang: a, big: w.dmg >= 20, r: r0 });
+  ev(g, 'shot', { x: sx, y: sy, kind: pk, owner: s.owner, snd: w.snd, ang: a, big: w.dmg >= 20, r: r0, sid: s.id });   /* Fassung 38: sid – Mündungsfeuer am Turm */
 }
 /* Punktverteidigung: nächster feindlicher Torpedo oder Jäger in Reichweite */
 function firePd(g, s, w, i) {
@@ -765,7 +765,7 @@ function updateProj(g, dt) {
     }
     if (q.kind === 'torp') {
       const t = g.byId.get(q.tid);
-      if (t && !t.dead) { const want = datan2(t.y - q.y, t.x - q.x); q.ang = turnTo(q.ang, want, q.turn * dt); if (hyp(t.x - q.x, t.y - q.y) < (t.k === 2 ? t.def.r * 0.9 : t.def.r * 0.8) + 6) { damage(g, t, q.dmg, 'torp', g.byId.get(q.sid), q.owner, q.x, q.y); ev(g, 'hit', { x: q.x, y: q.y, kind: 'torp', ang: q.ang }); continue; } }
+      if (t && !t.dead) { const want = datan2(t.y - q.y, t.x - q.x); q.ang = turnTo(q.ang, want, q.turn * dt); if (hyp(t.x - q.x, t.y - q.y) < (t.k === 2 ? t.def.r * 0.9 : t.def.r * 0.8) + 6) { damage(g, t, q.dmg, 'torp', g.byId.get(q.sid), q.owner, q.x, q.y); ev(g, 'hit', { x: q.x, y: q.y, kind: 'torp', ang: q.ang, tid: t.id }); continue; } }
       const tx0 = q.x, ty0 = q.y;
       q.x += dcos(q.ang) * q.sp * dt; q.y += dsin(q.ang) * q.sp * dt;
       /* Fassung 22: Torpedo prallt auf einen feindlichen Schildwall */
@@ -786,7 +786,7 @@ function updateProj(g, dt) {
         damage(g, e, q.dmg, q.kind, g.byId.get(q.sid), q.owner, x0, y0, q.aS || q.aL ? { antiS: q.aS, antiL: q.aL } : undefined);
         if (q.kind === 'acid' && !e.dead) acidOn(g, e, q.dmg * (e.k === 1 && (q.aS || q.aL) ? (e.def.cls === 'l' ? q.aL || 1 : e.def.cls === 's' || e.def.cls === 'f' ? q.aS || 1 : 1) : 1), q.owner);
         if (q.para && !e.dead) paraOn(g, e, q.owner);
-        ev(g, 'hit', { x: e.x + (x0 - e.x) * 0.5, y: e.y + (y0 - e.y) * 0.5, kind: q.kind, ang: q.ang, sh: e.shield > 0, own: q.owner });   /* Fassung 30: own nur für das Trefferbild der Fraktion */
+        ev(g, 'hit', { x: e.x + (x0 - e.x) * 0.5, y: e.y + (y0 - e.y) * 0.5, kind: q.kind, ang: q.ang, sh: e.shield > 0, own: q.owner, tid: e.id });   /* Fassung 38: tid für die Trefferwucht im Bild */   /* Fassung 30: own nur für das Trefferbild der Fraktion */
         if (q.kind === 'rail') { (q.hit || (q.hit = [])).push(e.id); q.pierce--; q.dmg *= 0.75; if (q.pierce <= 0) hitAny = true; return hitAny; }
         hitAny = true; return true;
       }

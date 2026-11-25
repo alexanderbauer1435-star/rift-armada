@@ -203,6 +203,11 @@ const HQ = [], TQ = [];
 export function engineHalo(x, h, y, size, c, a) { if (haloOn()) HQ.push(x, h, y, size, c[0], c[1], c[2], a); }
 export function ribbon(x0, h0, y0, x1, h1, y1, w, c, a) { if (GFX.trails && detail > 0) TQ.push(x0, h0, y0, x1, h1, y1, w, c[0], c[1], c[2], a); }
 export function trailsOn() { return GFX.trails && detail > 0; }
+/* Fassung 38: Rohrmündungen der Schiffstürme je Schiff (entities.js schreibt sie jedes Bild: p = [x, h, z, …], n, f = Bildzeit) */
+export const MUZ = new Map();
+/* Fassung 38: Dauer des Todeskampfs (s) nach Schiffsradius – gleich in entities.js für Wrack und Bruch */
+export function dieDelay(r) { return r >= 24 ? 1.5 : r >= 14 ? 1.0 : 0; }
+const muzOf = id => { const m = id !== undefined ? MUZ.get(id) : null; return m && m.f === now && m.n > 0 ? m : null; };
 /* Fassung 37: Steuerdüse – kurzer, heller Gasstoß (Kern + Wolke) mit eigener Geschwindigkeit, bremst schnell ab */
 export function rcs(x, h, y, vx, vy, s, hex) {
   if (detail <= 0) return; const c = col(hex);
@@ -357,7 +362,7 @@ function marsImpact(e) {
   if (Math.random() < 0.3) light(e.x, e.y, hh, '#ffb060', 0.9, 110, 0.2);
 }
 function marsMuzzle(e) {
-  const cx = Math.cos(e.ang), sy = Math.sin(e.ang), mx = e.x + cx * e.r, my = e.y + sy * e.r, rail = e.kind === 'rail', big = e.big || rail, L = rail ? 34 : big ? 24 : 13, h = H.proj;
+  const cx = Math.cos(e.ang), sy = Math.sin(e.ang), mx = e.x + cx * e.r, my = e.y + sy * e.r, rail = e.kind === 'rail', big = e.big || rail, L = rail ? 34 : big ? 24 : 13, h = e.h !== undefined ? e.h : H.proj;
   line(mx + cx * L * (big ? 1.7 : 1.2), my + sy * L * (big ? 1.7 : 1.2), mx, my, big ? 10 : 4.5, rail ? '#dff4ff' : '#ffd9a0', big ? 0.11 : 0.08, QMODE.tail, h, h, 1.7);
   if (!big) return;
   /* Fassung 31: Feuerball an der Mündung, Druckring, Pulverdampf, der als Wand stehen bleibt */
@@ -409,12 +414,22 @@ export function event(e, g, view) {
     if (view.visAt ? !view.visAt(e.x, e.y) : (view.seen && view.vp >= 0 && !view.seen(e.x, e.y))) return;
   }
   const pc = o => (view && view.pcol && o !== undefined && o >= 0) ? view.pcol(o) : '#ffffff';
-  const shake = k => { if (view && view.shake) view.shake(k); };
+  const shake = k => { if (typeof window !== 'undefined' && window.RA3D && typeof window.RA3D.shake === 'function') window.RA3D.shake(k); };   /* Fassung 38: view.shake war eine Zahl */
   switch (e.t) {
     /* Fassung 37: Hangar – Lichtblitz beim Start, kurzes Aufglühen nach der Landung */
     case 'launch': flash(e.x, e.y, 9, '#dff4ff', 0.22, H.proj, TILE.glow, 1.3); spark(e.x, e.y, 4, 60, '#bfe9ff', 0.3); break;
     case 'land': later.push({ at: now + 0.33, fn: () => glow(e.bx, e.by, H.proj, 6, 14, '#dff4ff', 0.3, 0.6) }); break;
-    case 'die': if (!e.quiet) { const r = e.r || 12; light(e.x, e.y, H.proj, '#ffa050', e.big ? 3.2 : 1.6, e.big ? 320 : 170, e.big ? 1.1 : 0.6); explode(e.x, e.y, r, e.big, pc(e.owner), H.proj + r * 0.25); if (haloOn()) glow(e.x, e.y, H.proj + r * 0.3, r * 4, r * 7, '#ffb060', e.big ? 0.9 : 0.5, 0.32); if (e.big && GFX.bigBoom && detail > 0) bigBoom(e.x, e.y, r, pc(e.owner), H.proj + r * 0.25); if (e.big) { shake(6); later.push({ at: now + rnd(0.5, 0.9), fn: () => { fire(e.x + rnd(-r, r) * 0.5, e.y + rnd(-r, r) * 0.5, r * 0.5, 0.6, 2, H.proj + r * 0.3); smoke(e.x, e.y, r, 3, 2.2, H.proj + r * 0.3); } }); } } break;
+    case 'die': if (!e.quiet) {
+      const r = e.r || 12, boom = () => { light(e.x, e.y, H.proj, '#ffa050', e.big ? 3.2 : 1.6, e.big ? 320 : 170, e.big ? 1.1 : 0.6); explode(e.x, e.y, r, e.big, pc(e.owner), H.proj + r * 0.25); if (haloOn()) glow(e.x, e.y, H.proj + r * 0.3, r * 4, r * 7, '#ffb060', e.big ? 0.9 : 0.5, 0.32); if (e.big && GFX.bigBoom && detail > 0) bigBoom(e.x, e.y, r, pc(e.owner), H.proj + r * 0.25); if (e.big) { shake(6); later.push({ at: now + rnd(0.5, 0.9), fn: () => { fire(e.x + rnd(-r, r) * 0.5, e.y + rnd(-r, r) * 0.5, r * 0.5, 0.6, 2, H.proj + r * 0.3); smoke(e.x, e.y, r, 3, 2.2, H.proj + r * 0.3); } }); } };
+      /* Fassung 38: Todeskampf großer Schiffe – erst Kettenexplosionen entlang des Rumpfs (das Schiff kippt, entities.js),
+         nach dieDelay die große Explosion; Bruch in zwei Hälften danach */
+      const sd = typeof SHIPS !== 'undefined' && e.type ? SHIPS[e.type] : null, DT = e.big && !(sd && sd.swarm) ? dieDelay(r) : 0;
+      if (DT > 0) {
+        const ca = Math.cos(e.ang || 0), sa = Math.sin(e.ang || 0), L = r * 1.35, n = r >= 24 ? 6 : 4;
+        for (let i = 0; i < n; i++) later.push({ at: now + 0.05 + (i + Math.random() * 0.6) * DT / n, fn: () => { const u = rnd(-1, 1), x = e.x + ca * L * u + rnd(-r, r) * 0.25, y = e.y + sa * L * u + rnd(-r, r) * 0.25; explode(x, y, r * rnd(0.2, 0.34), false, pc(e.owner), H.proj + r * 0.3, false); light(x, y, H.proj, '#ffa050', 1.2, 140, 0.3); spark(x, y, 6, 110, '#ffd27a', 0.5, H.proj + r * 0.3); if (detail > 0) fire(x, y, r * 0.3, 0.7, 2, H.proj + r * 0.3); shake(1.5); } });
+        later.push({ at: now + DT, fn: boom });
+      } else boom();
+    } break;
     case 'bdie': {
       const r = e.r || 40, pcol = pc(e.owner); light(e.x, e.y, H.proj, '#ff9a48', 4, 420, 1.6);
       explode(e.x, e.y, r * 0.8, true, pcol, H.proj + r * 0.2);
@@ -443,9 +458,14 @@ export function event(e, g, view) {
     case 'wallhit': flash(e.x, e.y, 12, '#dff4ff', 0.18, H.proj); spark(e.x, e.y, 3, 70, '#8fe3ff', 0.3, H.proj); break;
     case 'wallDown': ring(e.x, e.y, 110, '#8fe3ff', 0.8, 3); spark(e.x, e.y, 24, 180, '#bfe9ff', 0.7, H.proj); break;
     case 'shot': {
+      /* Fassung 38: Schiffe mit Türmen – Mündungsfeuer am Rohr (der Reihe nach je Schuss, bevorzugt zum Ziel gewandt) */
+      { const mz = e.ang !== undefined ? muzOf(e.sid) : null;
+        if (mz) { const ca = Math.cos(e.ang), sa = Math.sin(e.ang); let best = -1, bd = -1e9; for (let q = 0; q < mz.n; q++) { const j = (mz.k + q) % mz.n, d = (mz.p[j * 3] - e.x) * ca + (mz.p[j * 3 + 2] - e.y) * sa; if (d > bd + 2) { bd = d; best = j; } if (q >= 2 && best >= 0) break; }
+          mz.k = (best + 1) % mz.n; const r = e.r || 1; e = Object.assign({}, e, { x: mz.p[best * 3] - ca * r, y: mz.p[best * 3 + 2] - sa * r, r, h: mz.p[best * 3 + 1] }); } }
       /* Mündungsfeuer am Bug in Richtung des Schusses (Strahl, Geschoss, Torpedo, Säure) */
       if (e.ang !== undefined && e.r) { const c = e.kind === 'rail' ? '#dff4ff' : e.kind === 'acid' ? '#b4ff3c' : facCol(g, e.owner), mx = e.x + Math.cos(e.ang) * e.r, my = e.y + Math.sin(e.ang) * e.r, s0 = e.big || e.kind === 'torp' ? 9 : e.kind === 'beam' ? 7 : 5;
-        flash(mx, my, s0, c, 0.09, H.proj, TILE.glow, 1.5); if (haloOn()) glow(mx, my, H.proj, s0 * 3, s0 * 4.5, c, 0.16, 0.22); if (e.big || e.kind === 'torp' || e.kind === 'rail') light(mx, my, H.proj, c, 0.7, 120, 0.12); if (e.big || e.kind === 'torp') spark(mx, my, 3, 70, c, 0.25, H.proj, 1.4, 0.2); }
+        const mh = e.h !== undefined ? e.h : H.proj;
+        flash(mx, my, s0, c, 0.09, mh, TILE.glow, 1.5); if (haloOn()) glow(mx, my, mh, s0 * 3, s0 * 4.5, c, 0.16, 0.22); if (e.big || e.kind === 'torp' || e.kind === 'rail') light(mx, my, mh, c, 0.7, 120, 0.12); if (e.big || e.kind === 'torp') spark(mx, my, 3, 70, c, 0.25, mh, 1.4, 0.2); }
     }
       if (e.ang !== undefined && e.r && (e.kind === 'kin' || e.kind === 'rail') && facOf(g, e.owner) === 'mars') marsMuzzle(e);   /* Fassung 30 */
       if (e.kind === 'rail') { flash(e.x, e.y, 12, '#dff4ff', 0.15, H.proj, TILE.star, 1.4); glow(e.x, e.y, H.proj, 20, 36, '#9fd0ff', 0.25, 0.5); }
@@ -543,8 +563,9 @@ function beamsOf(list, g, dt, time, view) {
       if (view && view.vp >= 0 && !view.visible(s) && !view.visible(t)) continue;
       const wps = s.k === 2 ? (typeof lvOf === 'function' ? lvOf(s).wpn : s.def.lv && s.def.lv[s.lv - 1] ? s.def.lv[s.lv - 1].wpn : null) : s.def.wpn, wp = wps ? wps[i] : null;   /* Fassung 22: Turmzweige */
       const c = col(wpnColOf(g, s, wp)), bw = (wp && wp.w) || 2, a = Math.atan2(t.y - s.y, t.x - s.x);
-      const r0 = s.k === 2 ? s.def.r * 0.6 : s.def.r * 0.5, h0 = s.k === 2 ? H.beam + 6 : H.beam, h1 = H.beam + (t.k === 2 ? 4 : 0);
-      const sx = s.x + Math.cos(a) * r0, sy = s.y + Math.sin(a) * r0, tx = (bm.wx !== undefined ? bm.wx : t.x) + rnd(-1.5, 1.5), ty = (bm.wy !== undefined ? bm.wy : t.y) + rnd(-1.5, 1.5);   /* Fassung 22: am Schildwall endet der Strahl */
+      const r0 = s.k === 2 ? s.def.r * 0.6 : s.def.r * 0.5, h1 = H.beam + (t.k === 2 ? 4 : 0); let h0 = s.k === 2 ? H.beam + 6 : H.beam;
+      let sx = s.x + Math.cos(a) * r0, sy = s.y + Math.sin(a) * r0; const tx = (bm.wx !== undefined ? bm.wx : t.x) + rnd(-1.5, 1.5), ty = (bm.wy !== undefined ? bm.wy : t.y) + rnd(-1.5, 1.5);   /* Fassung 22: am Schildwall endet der Strahl */
+      if (s.k === 1) { const mz = muzOf(s.id); if (mz) { const j = i % mz.n; sx = mz.p[j * 3]; h0 = mz.p[j * 3 + 1]; sy = mz.p[j * 3 + 2]; } }   /* Fassung 38: Strahl aus dem Turmrohr */
       const pulse = 0.92 + 0.08 * Math.sin(time * 28 + s.id);
       if (bm.extra) for (const eid of bm.extra) { const e2 = g.byId.get(eid); if (!e2 || e2.dead) continue; B.quad.write(sx, h0, sy, e2.x, h1, e2.y, bw * 2.2, QMODE.flat, c[0], c[1], c[2], 0.35); B.quad.write(sx, h0, sy, e2.x, h1, e2.y, bw * 0.5, QMODE.flat, 1.5, 1.5, 1.5, 0.8); B.spr.write(e2.x, h1, e2.y, bw * 6, 0, TILE.glow, c[0], c[1], c[2], 0.6); }
       if (detail > 0 && facOf(g, s.owner) === 'nexus') { nexusBeam(sx, h0, sy, tx, h1, ty, bw, time, s.id * 7 + i, dt); continue; }   /* Fassung 30 */
@@ -566,6 +587,18 @@ function beams(g, dt, time, view) { if (g.ships) beamsOf(g.ships, g, dt, time, v
 function projectiles(g, dt, time, view) {
   const P_ = g.proj; if (!P_) return;
   const white = col('#fff6dc'), h = H.proj;
+  /* Fassung 38: frische Geschosse starten im Bild an der Rohrmündung ihres Schiffs und laufen in 0,15 s auf ihre Bahn */
+  PMUT.length = 0;
+  for (const q of P_) {
+    if (q.dead) continue;
+    let o = PO.get(q);
+    if (o === undefined) { o = null; const mz = muzOf(q.sid); if (mz) { let bj = 0, bd = 1e9; for (let j = 0; j < mz.n; j++) { const d = Math.hypot(mz.p[j * 3] - q.x, mz.p[j * 3 + 2] - q.y); if (d < bd) { bd = d; bj = j; } } if (bd < 60) o = { ox: mz.p[bj * 3] - q.x, oy: mz.p[bj * 3 + 2] - q.y, t0: now }; } PO.set(q, o); }
+    if (o) { const k = 1 - (now - o.t0) / 0.15; if (k > 0) { const dx = o.ox * k, dy = o.oy * k; q.x += dx; q.y += dy; PMUT.push(q, dx, dy); } }
+  }
+  try { projDraw(P_, g, dt, time, view, white, h); } finally { for (let i = 0; i < PMUT.length; i += 3) { const q = PMUT[i]; q.x -= PMUT[i + 1]; q.y -= PMUT[i + 2]; } PMUT.length = 0; }
+}
+const PO = new WeakMap(), PMUT = [];
+function projDraw(P_, g, dt, time, view, white, h) {
   for (const q of P_) {
     if (q.dead || !seenAt(view, q.x, q.y)) continue;
     const dx = Math.cos(q.ang), dy = Math.sin(q.ang), kind = q.kind;

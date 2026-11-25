@@ -47,6 +47,16 @@
   Rauch, Funken, Säure), Aufblitzen bei Hüllentreffern, große Schiffe brechen in zwei glühende Wrackhälften,
   Stationen explodieren in mehreren Schüben; Schadensbild im Schiffsbild zwischengespeichert. Balancing aus KI-Serien:
   Legion und Brood wirtschaften besser (Gleaner und Grazer laden mehr, Herald günstiger).
+- Fassung 38 (Version 1.0.38): Kampfgefühl und Lebendigkeit, nur Bild (3D, außer Balken auch 2D). (1) Strahlen, Mündungsfeuer
+  und frische Geschosse kommen aus den Rohren der Geschütztürme (bake: Rohrmündung je Turm, entities schreibt die Weltlagen in
+  effects.MUZ; Ereignisse 'shot' mit sid). (2) Aufladen: die letzte halbe Sekunde vor Railgun, Torpedo, Artillerie und schwerer
+  Kanone glüht die Mündung auf. (3) Trefferwucht: Railgun, Torpedo und Kanone stoßen das getroffene Schiff kurz in Schussrichtung
+  und lassen es rollen (kleine stärker; 'hit' mit tid). (4) Lebensbalken mit Schadensnachlauf (render.js hpLag). (5) Brood
+  schwimmt: Welle im Shader vom Kopf zum Schwanz (iWav), stärker in Fahrt, dazu Atmen. (6) Neue Schiffe gleiten aus dem
+  Bauplatz der Werft ('ready' mit yard). (7) Todeskampf großer Schiffe: 1–1,5 s Kettenexplosionen, das Schiff kippt und sackt
+  ab, dann die große Explosion und der Bruch; Klang dazu verzögert (sfx.js). (8) Raumstaub zwischen Kamera und Ebene in zwei
+  Lagen (src3d/dust.js), Einstellung »Raumstaub«. Nebenbei: effects-Wackeln lief ins Leere (view.shake war eine Zahl).
+  Prüfung tools/fx38.js.
 - Fassung 37 (Version 1.0.37): flüssigere Bewegung und lebendigere Schiffe. (1) Zwischenbilder: die Simulation rechnet 30 Runden
   je Sekunde; gezeichnet werden Schiffe und Geschosse mit dem Restanteil zwischen vorletzter und letzter Runde (main.js ipMark/
   ipApply/ipRestore, Lagen nur während R.frame vertauscht; Sprünge > 80 nicht überblendet). (2) Geschütztürme (userData.turret,

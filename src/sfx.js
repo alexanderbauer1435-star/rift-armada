@@ -52,8 +52,10 @@ function sfxEvents(g, me, evs) {
       /* Explosionen nach Größe */
       case 'die': {
         if (e.quiet) break;
-        const c = sfxCls(e.type);
-        if (vis || own) SND.play(c === 'l' ? 'bigboom' : c === 'm' ? 'boom' : 'sboom', e.x, e.y, c === 'f' ? 0.45 : 0.8);
+        const c = sfxCls(e.type), sd = SHIPS[e.type], dl = R.mode3d && (c === 'l' || c === 'm') && sd && !sd.swarm ? (sd.r >= 24 ? 1.5 : sd.r >= 14 ? 1 : 0) : 0;
+        /* Fassung 38: in 3D erst der Todeskampf (kleine Explosionen), die große Explosion nach dessen Dauer */
+        if ((vis || own) && dl) { SND.play('sboom', e.x, e.y, 0.5); const x = e.x, y = e.y; setTimeout(() => { if (UI.g === g) SND.play(c === 'l' ? 'bigboom' : 'boom', x, y, 0.8); }, dl * 1000); }
+        else if (vis || own) SND.play(c === 'l' ? 'bigboom' : c === 'm' ? 'boom' : 'sboom', e.x, e.y, c === 'f' ? 0.45 : 0.8);
         if (own) sfxFight(g, c === 'f' ? 0.5 : c === 'l' ? 4 : 3); else if (vis) sfxFight(g, c === 'f' ? 0.3 : 1.5);
         break;
       }

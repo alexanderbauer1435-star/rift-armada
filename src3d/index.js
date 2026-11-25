@@ -22,6 +22,7 @@ import { initEntities, updateEntities, clearEntities, disposeEntities, ghost, hi
 import { initOverlay, ring, line, disc, flushOverlay } from './overlay.js';
 import { initFog, updateFog, disposeFog } from './fog.js';
 import * as effects from './effects/index.js';
+import { updateDust, disposeDust } from './dust.js';   /* Fassung 38 */
 
 const FX = { ok: false, err: 0 };
 /* Vorlagen im Leerlauf vorbauen (entities.js prebuild): je Leerlauf-Rückruf so viele, wie Zeit bleibt */
@@ -96,7 +97,7 @@ const RA3D = {
   event(e, g) {
     if (!S.ok) return;
     /* Kamerawackeln wie in render.js; Effekte bekommen jedes Ereignis */
-    if (e.t === 'die' && e.big && !e.quiet) shake(6); else if (e.t === 'bdie') shake(9); else if (e.t === 'strike') shake(16); else if (e.t === 'gateLance') shake(12); else if (e.t === 'superfire' && e.kind !== 'exodus') shake(8); else if (e.t === 'lance') shake(5); else if (e.t === 'breach') shake(7); else if (e.t === 'wake') shake(8);
+    if (e.t === 'die' && e.big && !e.quiet) shake(2);   /* Fassung 38: die große Erschütterung kommt mit der Explosion nach dem Todeskampf (effects) */ else if (e.t === 'bdie') shake(9); else if (e.t === 'strike') shake(16); else if (e.t === 'gateLance') shake(12); else if (e.t === 'superfire' && e.kind !== 'exodus') shake(8); else if (e.t === 'lance') shake(5); else if (e.t === 'breach') shake(7); else if (e.t === 'wake') shake(8);
     try { shipEvent(e, g); } catch (err) { /* nur Optik */ }
     if (FX.ok && typeof effects.event === 'function') { try { effects.event(e, g, S.view); } catch (err) { console.warn('RA3D: effects.event', err); } }
   },
@@ -108,7 +109,7 @@ const RA3D = {
     adapt(t0);
     updateCamera(dt);
     updateWorld(g, dt, time, view); t1 = now(); P.world = t1 - t0; t0 = t1;
-    updateEntities(g, dt, time, view); t1 = now(); P.entities = t1 - t0; t0 = t1;
+    updateEntities(g, dt, time, view); updateDust(time, S.gfx.dust !== false && S.detail > 0); t1 = now(); P.entities = t1 - t0; t0 = t1;
     if (FX.ok && effects.state) effects.state({ bloom: Q.bloom });
     if (FX.ok) { try { effects.frame(g, dt, time, view, S.camera); FX.err = 0; } catch (err) { console.warn('RA3D: effects.frame', err); if (++FX.err > 3) FX.ok = false; } }
     t1 = now(); P.effects = t1 - t0; t0 = t1;
@@ -116,7 +117,7 @@ const RA3D = {
     render(); P.render = now() - t0;
     hideGhost();
   },
-  dispose() { disposeFog(); disposeWorld(); disposeEntities(); if (FX.ok && typeof effects.clear === 'function') effects.clear(); disposeScene(); },
+  dispose() { disposeFog(); disposeWorld(); disposeEntities(); disposeDust(); if (FX.ok && typeof effects.clear === 'function') effects.clear(); disposeScene(); },
   /* Messwerte und Zugriff für Tests (nicht Teil der Spec) */
   prof: PROF,
   setGfx(o) { Object.assign(S.gfx, o || {}); gfxApply(); if (FX.ok && typeof effects.setGfx === 'function') effects.setGfx(S.gfx); },

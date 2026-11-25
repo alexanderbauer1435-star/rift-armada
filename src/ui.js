@@ -1052,7 +1052,7 @@ function gfxGuess() { try { const c = document.createElement('canvas'); if (!(c.
 function savePrefs() { try { localStorage.setItem('ra.prefs', JSON.stringify({ set: SET, menu: MENU })); } catch (e) { /* Speicher gesperrt */ } }
 /* Fassung 25: erweiterte Grafik-Einstellungen → Renderer (Schatten bleiben aus: im All ohne Boden kaum sichtbar) */
 function gfxOpts() {
-  return { lod: SET.lod || 'auto', bloom: SET.bloom || 'auto', halos: SET.halos !== false, trails: SET.trails !== false, booms: SET.booms !== false, hold: !!SET.hold, shake: SET.shake !== false,
+  return { lod: SET.lod || 'auto', bloom: SET.bloom || 'auto', halos: SET.halos !== false, trails: SET.trails !== false, booms: SET.booms !== false, hold: !!SET.hold, shake: SET.shake !== false, dust: SET.dust !== false,
     shadows: false };
 }
 function applySet() {
@@ -1088,6 +1088,7 @@ function initSettings() {
     gs('sHalo', [[true, 'An'], [false, 'Aus']], 'halos', true);
     gs('sTrail', [[true, 'An'], [false, 'Aus']], 'trails', true);
     gs('sBoom', [[true, 'Groß'], [false, 'Einfach']], 'booms', true);
+    gs('sDust', [[true, 'An'], [false, 'Aus']], 'dust', true);   /* Fassung 38 */
     gs('sHold', [[false, 'Automatisch'], [true, 'Halten']], 'hold', false);
     segInit('sFps', [[false, 'Aus'], [true, 'Bildrate'], ['perf', 'Leistung']], () => SET.fps === 'perf' ? 'perf' : !!SET.fps, v => { SET.fps = v; applySet(); savePrefs(); });   /* Fassung 35: dritte Stufe mit Rechenzeiten */   /* Fassung 24: Bildratenanzeige */
     segInit('sHints', [[false, 'Aus'], [true, 'An'], ['again', 'Neu zeigen']], () => SET.hints !== false, v => { if (v === 'again') { SET.seenTips = {}; SET.hints = true; toast(L('Hinweise werden wieder gezeigt')); } else SET.hints = v; savePrefs(); });

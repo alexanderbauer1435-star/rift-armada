@@ -705,7 +705,7 @@ function spawnFrom(g, b, id) {
   if (p.ai && def.role === 'war' && def.cls === 'l') u.stance = 3;
   if (def.cargo) { const n = pickNode(g, b.owner, b.x, b.y, 1400) || nearestNode(g, b.x, b.y, null, 1800); if (n) { cmdHarvest(g, [u], n); u.o.auto = 1; } }
   else if (!grallyJoin(g, p, u) && b.rally) cmdMove(g, [u], b.rally.x, b.rally.y, def.wpn.length > 0);
-  ev(g, 'ready', { owner: b.owner, id: u.id, x: u.x, y: u.y, type: id });
+  ev(g, 'ready', { owner: b.owner, id: u.id, x: u.x, y: u.y, type: id, yard: b.id });   /* Fassung 38: yard – Start aus dem Dock im Bild */
   return u;
 }
 /* Fassung 22: Sammeln bei der aktiven Gruppe – ist p.grally gesetzt (Befehl 'grally'), tritt ein neues Kampfschiff der Gruppe

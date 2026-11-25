@@ -552,7 +552,11 @@ export function bake(root, opts = {}) {
     root.traverse(o => { if (!o.userData.turret || turs && turs.has(o)) return; for (let p = o.parent; p && p !== root; p = p.parent) if (p.userData.turret) return;
       tm.multiplyMatrices(iv, o.matrixWorld); const e = tm.elements, ux = e[4], uy = e[5], uz = e[6], ul = Math.hypot(ux, uy, uz) || 1;
       if (Math.abs(uy / ul) < 0.9) return;
-      (turs || (turs = new Map())).set(o, { x: e[12], z: e[14], rest: Math.atan2(e[8], e[10]) }); });
+      /* Fassung 38: Rohrmündung (Höhe, Länge entlang der Ruherichtung) für Mündungsfeuer und Strahlen */
+      const rest = Math.atan2(e[8], e[10]), dx = Math.sin(rest), dz = Math.cos(rest), bb = new THREE.Box3().setFromObject(o); let len = 0;
+      for (const cx of [bb.min.x, bb.max.x]) for (const cz of [bb.min.z, bb.max.z]) len = Math.max(len, (cx - e[12]) * dx + (cz - e[14]) * dz);
+      (turs || (turs = new Map())).set(o, { x: e[12], z: e[14], rest, y: bb.isEmpty() ? e[13] : bb.min.y * 0.35 + bb.max.y * 0.65, len: Math.max(0.5, len) }); });
+    if (turs) root.userData.turs = [...turs.values()];
   }
   /* Meshes mit Kindern: Körper abtrennen, Knoten wird Gruppe */
   const split = [];

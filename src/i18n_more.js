@@ -2948,7 +2948,8 @@ const LANGS = {
     "Mit Schwung": "Avec élan",
     "Direkt": "Direct",
     "Bildschirmwackeln": "Tremblement de l'écran",
-    "{0} im Hangar": "{0} dans le hangar"
+    "{0} im Hangar": "{0} dans le hangar",
+    "Raumstaub": "Poussière spatiale"
   },
   es: {
     "Ziele": "Objetivos",
@@ -5895,7 +5896,8 @@ const LANGS = {
     "Mit Schwung": "Con inercia",
     "Direkt": "Directo",
     "Bildschirmwackeln": "Temblor de pantalla",
-    "{0} im Hangar": "{0} en el hangar"
+    "{0} im Hangar": "{0} en el hangar",
+    "Raumstaub": "Polvo espacial"
   },
   it: {
     "Ziele": "Obiettivi",
@@ -8842,7 +8844,8 @@ const LANGS = {
     "Mit Schwung": "Con inerzia",
     "Direkt": "Diretto",
     "Bildschirmwackeln": "Scuotimento dello schermo",
-    "{0} im Hangar": "{0} nell'hangar"
+    "{0} im Hangar": "{0} nell'hangar",
+    "Raumstaub": "Polvere spaziale"
   },
   pt: {
     "Ziele": "Objetivos",
@@ -11789,7 +11792,8 @@ const LANGS = {
     "Mit Schwung": "Com inércia",
     "Direkt": "Direto",
     "Bildschirmwackeln": "Tremor do ecrã",
-    "{0} im Hangar": "{0} no hangar"
+    "{0} im Hangar": "{0} no hangar",
+    "Raumstaub": "Poeira espacial"
   },
   pl: {
     "Ziele": "Cele",
@@ -14736,6 +14740,7 @@ const LANGS = {
     "Mit Schwung": "Z bezwładnością",
     "Direkt": "Bezpośrednio",
     "Bildschirmwackeln": "Drganie ekranu",
-    "{0} im Hangar": "{0} w hangarze"
+    "{0} im Hangar": "{0} w hangarze",
+    "Raumstaub": "Pył kosmiczny"
   },
 };

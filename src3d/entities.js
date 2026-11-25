@@ -27,7 +27,7 @@ import { ring, disc, line } from './overlay.js';
 const FAR_SHIP = [1.6, 1.05, 0.8], FAR_STATION = [1.2, 0.85, 0.7];
 const TAU = Math.PI * 2;
 const PT = { x: 0, y: 0 }, GL = [0, 0, 0];
-const E = { born: new Map(), now: 0, tpl: new Map(), sets: new Map(), stations: new Map(), prev: new Map(), domes: [], domeN: 0, domeMat: null, ghost: new Map(), ghostCur: [], gin: [], gout: new Map(), lch: new Map(), land: [], ruins: new Map(), fx: null, pcol: null, root: null };
+const E = { born: new Map(), now: 0, tpl: new Map(), sets: new Map(), stations: new Map(), prev: new Map(), domes: [], domeN: 0, domeMat: null, ghost: new Map(), ghostCur: [], gin: [], gout: new Map(), lch: new Map(), land: [], yd: new Map(), jolt: new Map(), wdie: new Map(), ruins: new Map(), fx: null, pcol: null, root: null };
 const M4 = new THREE.Matrix4(), M4b = new THREE.Matrix4(), POS = new THREE.Vector3(), SCL = new THREE.Vector3(1, 1, 1), EUL = new THREE.Euler(0, 0, 0, 'YZX'), QUAT = new THREE.Quaternion(), COL = new THREE.Color();
 const WHITE = new THREE.Color(1, 1, 1), TINT = { ion: new THREE.Color(), acid: new THREE.Color(0.75, 1.05, 0.6), gold: new THREE.Color(1.15, 1.0, 0.7) };
 export function setEffects(fx) { E.fx = fx; }
@@ -80,8 +80,23 @@ function traffic(g, dt, seen, pcol) {
 }
 /* Fassung 24: Ereignisse für die Modelle (Einsprung frisch gebauter Schiffe) */
 export function shipEvent(e, g) {
+  /* Fassung 38: Trefferwucht – schwere Treffer stoßen das Schiff kurz in Schussrichtung und lassen es rollen */
+  if (e.t === 'hit') {
+    if (e.tid !== undefined && (e.kind === 'rail' || e.kind === 'torp' || e.kind === 'kin')) { const k = (e.kind === 'rail' ? 1 : e.kind === 'torp' ? 0.85 : 0.3) * (e.sh ? 0.5 : 1), j = E.jolt.get(e.tid); if (!j || E.now - j.t0 > 0.12 || k > j.k) E.jolt.set(e.tid, { t0: E.now, ax: Math.cos(e.ang || 0), ay: Math.sin(e.ang || 0), k }); }
+    return;
+  }
   if (e.id === undefined) return;
-  if (e.t === 'ready') { E.born.set(e.id, E.now); return; }
+  if (e.t === 'ready') {
+    /* Fassung 38: aus der Werft – das Schiff gleitet aus dem Bauplatz (Lage, Richtung und Größe des Modells im Dock) */
+    const st = e.yard !== undefined ? E.stations.get(e.yard) : null, def = shipDef(e.type);
+    if (st && st.berth && st.m && st.m.visible && st.berthM && def) {
+      st.berthM.updateMatrixWorld(true); st.berthM.getWorldPosition(V3); const bx = V3.x, bh = V3.y, by = V3.z;
+      V3.set(0, 0, 1).transformDirection(st.berthM.matrixWorld);
+      E.yd.set(e.id, { t0: E.now, bx, by, bh, ba: Math.atan2(V3.z, V3.x), k: Math.min(1, (st.berthLen || def.len) / def.len) });
+    } else E.born.set(e.id, E.now);
+    return;
+  }
+
   /* Fassung 37: Jäger starten aus dem Hangar (klein und hell aus dem Heck) und landen (fliegen hinein und schrumpfen) */
   if (e.t === 'launch') { E.lch.set(e.id, g ? g.time : 0); return; }
   if (e.t === 'land') { if (E.land.length < 30) E.land.push({ type: e.type, owner: e.owner, x: e.x, y: e.y, ang: e.ang || 0, bx: e.bx, by: e.by, par: e.par, t0: g ? g.time : 0 }); return; }
@@ -120,6 +135,7 @@ function rcsStep(pv, u, def, t, dt, va, hy) {
   }
   if (did) pv.rcsT = t;
 }
+const CHG = { rail: [0.75, 0.9, 1.3], torp: [1.3, 0.75, 0.35], art: [1.3, 0.75, 0.35], kin: [1.25, 0.95, 0.55] };   /* Farben fürs Aufladen */
 const GATE_CUT = { bridge: 2, lock: 3, lance: 4 }, GV = { k: 1, x: 0, y: 0, owner: 0, abT: null, ion: 0 };
 /* Schräglage je Klasse: [Stärke je rad/s Drehung, Höchstwert, Nachführung je s] */
 const RK_L = [0.32, 0.2, 2.2], RK_M = [0.26, 0.3, 3.5], RK_F = [0.12, 0.4, 6], RK_S = [0.22, 0.4, 6];
@@ -171,10 +187,10 @@ function dmgPatch(c) {
     if (prev !== PROTO_OBC) prev.call(this, sh, r);
     sh.uniforms.uT = DMG_T;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vDmg; varying vec4 vCut; varying vec3 vDP; varying vec2 vWP; varying float vPh;\n#ifdef USE_INSTANCING\nattribute float iDmg; attribute vec4 iCut; attribute vec4 tAim; attribute vec3 iAim;\nfloat tAimA() { if (iAim.z < 0.001 || tAim.x < 0.5) return 0.0; return (mod(iAim.x - tAim.w + 3.14159265, 6.2831853) - 3.14159265) * iAim.z; }\n#endif')
+      .replace('#include <common>', '#include <common>\nvarying float vDmg; varying vec4 vCut; varying vec3 vDP; varying vec2 vWP; varying float vPh;\n#ifdef USE_INSTANCING\nattribute float iDmg; attribute vec4 iCut; attribute vec4 tAim; attribute vec3 iAim; attribute vec3 iWav;\nfloat tAimA() { if (iAim.z < 0.001 || tAim.x < 0.5) return 0.0; return (mod(iAim.x - tAim.w + 3.14159265, 6.2831853) - 3.14159265) * iAim.z; }\n#endif')
       /* Fassung 37: Geschütztürme je Instanz zum Ziel drehen (um die senkrechte Achse durch ihren Drehpunkt), Rückstoß entlang des Rohrs */
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef USE_INSTANCING\n{ float tA = tAimA(); if (tA != 0.0) { float c = cos(tA), s = sin(tA); objectNormal = vec3(c * objectNormal.x + s * objectNormal.z, objectNormal.y, -s * objectNormal.x + c * objectNormal.z); } }\n#endif')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nif (tAim.x > 0.5 && iAim.z > 0.001) { float tA = tAimA(), c = cos(tA), s = sin(tA); vec2 d = transformed.xz - tAim.yz; transformed.xz = tAim.yz + vec2(c * d.x + s * d.y, -s * d.x + c * d.y); float ry = tAim.w + tA; transformed.xz -= vec2(sin(ry), cos(ry)) * iAim.y; }\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nif (tAim.x > 0.5 && iAim.z > 0.001) { float tA = tAimA(), c = cos(tA), s = sin(tA); vec2 d = transformed.xz - tAim.yz; transformed.xz = tAim.yz + vec2(c * d.x + s * d.y, -s * d.x + c * d.y); float ry = tAim.w + tA; transformed.xz -= vec2(sin(ry), cos(ry)) * iAim.y; }\nif (iWav.x > 0.0) { float wz = transformed.z * iWav.y, ws = clamp(0.5 - wz, 0.0, 1.0); transformed.x += sin(iWav.z - wz * 7.0) * iWav.x * (0.12 + ws * ws * 1.6); }\n#endif')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvDP = position; vDmg = 0.0; vCut = vec4(0.0); vWP = vec2(0.0); vPh = fract(float(gl_InstanceID) * 0.618034);\n#ifdef USE_INSTANCING\nvDmg = iDmg; vCut = iCut; vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;\n#endif');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vPh;\n' + DMG_GLSL)
@@ -239,7 +255,7 @@ function tplOf(def, color) {
     else if (o.isSprite || o.isPoints || o.isLine || o.isInstancedMesh) o.visible = false;
   });
   root.updateMatrixWorld(true);
-  t = { key, root, parts, def, color, t: -1, farParts: null, tur: parts.some(p => p.tur) }; E.tpl.set(key, t); return t;
+  t = { key, root, parts, def, color, t: -1, farParts: null, tur: parts.some(p => p.tur), turs: root.userData.turs || null }; E.tpl.set(key, t); return t;
 }
 /* Fassung 25: Triebwerkslage je Vorlage (Mitte und Spannweite der Flammen im Vorlagenraum) für Lichthof und Band */
 const ENG_COL = { alliance: '#7fd8ff', mars: '#ffb060', legion: '#ffd98a', nexus: '#d9b8ff', brood: '#b4ff3c', guardian: '#b8ffd8' };
@@ -331,10 +347,11 @@ function grow(s, cap) {
     geo.setAttribute('iCut', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
     /* Fassung 37: Zielwinkel, Rückstoß, Anteil – für jede Menge (der Shader liest es immer; ohne Turm bleibt es 0) */
     geo.setAttribute('iAim', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(p.tur ? THREE.DynamicDrawUsage : THREE.StaticDrawUsage));
+    geo.setAttribute('iWav', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage));   /* Fassung 38: Schwimmwelle (Brood) */
     const im = new THREE.InstancedMesh(geo, mat, cap); im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = p.order; im.count = 0;
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.setColorAt(0, WHITE); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
     /* schon in diesem Frame gesetzte Instanzen übernehmen */
-    if (old[j] && keep) { im.instanceMatrix.array.set(old[j].instanceMatrix.array.subarray(0, keep * 16)); if (old[j].instanceColor) im.instanceColor.array.set(old[j].instanceColor.array.subarray(0, keep * 3)); if (p.flame) geo.attributes.iFlame.array.set(old[j].geometry.attributes.iFlame.array.subarray(0, keep)); geo.attributes.iDmg.array.set(old[j].geometry.attributes.iDmg.array.subarray(0, keep)); geo.attributes.iCut.array.set(old[j].geometry.attributes.iCut.array.subarray(0, keep * 4)); if (p.tur) geo.attributes.iAim.array.set(old[j].geometry.attributes.iAim.array.subarray(0, keep * 3)); }
+    if (old[j] && keep) { im.instanceMatrix.array.set(old[j].instanceMatrix.array.subarray(0, keep * 16)); if (old[j].instanceColor) im.instanceColor.array.set(old[j].instanceColor.array.subarray(0, keep * 3)); if (p.flame) geo.attributes.iFlame.array.set(old[j].geometry.attributes.iFlame.array.subarray(0, keep)); geo.attributes.iDmg.array.set(old[j].geometry.attributes.iDmg.array.subarray(0, keep)); geo.attributes.iCut.array.set(old[j].geometry.attributes.iCut.array.subarray(0, keep * 4)); geo.attributes.iWav.array.set(old[j].geometry.attributes.iWav.array.subarray(0, keep * 3)); if (p.tur) geo.attributes.iAim.array.set(old[j].geometry.attributes.iAim.array.subarray(0, keep * 3)); }
     im.visible = false; im.name = 'ships:' + s.kind; im.userData.tur = !!p.tur; E.root.add(im);
     s.ims.push(im);
   });
@@ -346,7 +363,7 @@ function dropGeo(geo) {
   geo.dispose();
 }
 /* eine Instanz (Schiff oder Wrack) anfügen: Lage M4, Farbe COL, Flammenfaktor k (−1 = keine Flammen) */
-function push(s, k, tint, dmg = 0, cut = 0, cx = 0, cz = 0, ca = 0, aim = 0, rec = 0, aon = 0) {
+function push(s, k, tint, dmg = 0, cut = 0, cx = 0, cz = 0, ca = 0, aim = 0, rec = 0, aon = 0, w0 = 0, w1 = 0, w2 = 0) {
   if (s.n >= s.cap) grow(s, s.cap * 2);
   const i = s.n++, parts = s.parts;
   for (let j = 0; j < parts.length; j++) {
@@ -356,13 +373,14 @@ function push(s, k, tint, dmg = 0, cut = 0, cx = 0, cz = 0, ca = 0, aim = 0, rec
     if (p.flame) im.geometry.attributes.iFlame.setX(i, k < 0 ? 0 : 0.2 + k);
     const ga = im.geometry.attributes; ga.iDmg.array[i] = dmg; const cu = ga.iCut.array; cu[i * 4] = cut; cu[i * 4 + 1] = cx; cu[i * 4 + 2] = cz; cu[i * 4 + 3] = ca;
     if (p.tur) { const ai = ga.iAim.array; ai[i * 3] = aim; ai[i * 3 + 1] = rec; ai[i * 3 + 2] = aon; }
+    { const wv = ga.iWav.array; wv[i * 3] = w0; wv[i * 3 + 1] = w1; wv[i * 3 + 2] = w2; }
     im.setMatrixAt(i, M4b); im.setColorAt(i, tint);
   }
 }
 function finish() {
   for (const s of E.sets.values()) {
     const n = s.n; s.last = n;
-    for (const im of s.ims) { im.count = n; im.visible = n > 0; if (n) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; const ga = im.geometry.attributes; if (ga.iFlame) ga.iFlame.needsUpdate = true; ga.iDmg.needsUpdate = true; ga.iCut.needsUpdate = true; if (im.userData.tur) ga.iAim.needsUpdate = true; } }
+    for (const im of s.ims) { im.count = n; im.visible = n > 0; if (n) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; const ga = im.geometry.attributes; if (ga.iFlame) ga.iFlame.needsUpdate = true; ga.iDmg.needsUpdate = true; ga.iCut.needsUpdate = true; if (im.userData.tur) ga.iAim.needsUpdate = true; ga.iWav.needsUpdate = true; } }
     s.n = 0;
   }
 }
@@ -538,7 +556,7 @@ export function updateEntities(g, dt, t, view) {
   const fx = E.fx && typeof E.fx.spawn === 'object' ? E.fx.spawn : null, det = S.detail;
   const pcol = view.pcol, vis = view.visible, seen = view.vp < 0 ? () => true : view.seen, vp = view.vp, farSt = CAM.zoom < (S.ultra ? 0.45 : FAR_STATION[S.detail]);
   lodPrep();
-  E.domeN = 0; flameTime(t); DMG_T.value = t; E.now = t;
+  E.domeN = 0; flameTime(t); DMG_T.value = t; E.now = t; E.frame = (E.frame || 0) + 1;
   /* Vorlagen animieren (einmal je Typ und Farbe) */
   for (const tp of E.tpl.values()) { if (tp.t !== t) { animate(tp.root, t, dt); tp.root.updateMatrixWorld(true); tp.t = t; } }
   /* Schiffe */
@@ -569,6 +587,10 @@ export function updateEntities(g, dt, t, view) {
     if (born !== undefined) { const a = (t - born) / 0.55; if (a >= 1 || a < 0) E.born.delete(u.id); else { const e = 1 - Math.pow(1 - a, 3); js = 0.15 + 0.85 * e + Math.sin(a * Math.PI) * 0.12; const back = (1 - e) * Math.max(60, def.len * 1.5); jx = -Math.cos(u.ang) * back; jy = -Math.sin(u.ang) * back; } }
     const lc = E.lch.get(u.id);
     if (lc !== undefined) { const a = (g.time - lc) / 0.45; if (a >= 1 || a < 0) E.lch.delete(u.id); else { const e = 1 - Math.pow(1 - a, 2); js *= 0.3 + 0.7 * e; } }
+    let vy = va, yh = 0, ydk = 0; const yd = E.yd.get(u.id);
+    if (yd) { const dur = 1.1 + def.len * 0.004, a = (t - yd.t0) / dur;
+      if (a >= 1 || a < 0) E.yd.delete(u.id);
+      else { const e = a * a * (3 - 2 * a); jx = (yd.bx - u.x) * (1 - e); jy = (yd.by - u.y) * (1 - e); yh = (yd.bh - hover - yOff) * (1 - e); js *= yd.k + (1 - yd.k) * e; const pa = Math.atan2(u.y - yd.by, u.x - yd.bx); vy = a < 0.15 ? yd.ba + angDiff(pa, yd.ba) * (a / 0.15) : a < 0.75 ? pa : pa + angDiff(va, pa) * ((a - 0.75) / 0.25); ydk = 1 - a; } }   /* aus dem Dock drehen, vorwärts hinaus, dann auf Kurs */
     /* Fassung 36: Austritt aus dem Sprungtor – Bug voran aus der Torebene, schnell heraus, läuft auf Reisefahrt aus */
     let cut = 0, ccx = 0, ccz = 0, cca = 0, gk = 0, sz = 1, noFl = false; const go = E.gout.get(u.id);
     if (go) { const a = (g.time - go.t0) / (0.55 + def.len * 0.0075);
@@ -577,7 +599,14 @@ export function updateEntities(g, dt, t, view) {
         jx = (sx - u.x) * (1 - e); jy = (sy - u.y) * (1 - e); cut = GATE_CUT[go.mode] || 2; ccx = go.gx; ccz = go.gy; cca = go.ang; gk = 1 - a; sz = 1 + 0.3 * (1 - e) * (1 - e);
         noFl = ((u.x + jx - go.gx) * dx + (u.y + jy - go.gy) * dy) < def.len * 0.5; } }
     if (def.f === 'brood' || E.fx && E.fx.pose) { if (E.fx && E.fx.pose && E.fx.pose(u, t, FP)) { jx += FP[0]; jy += FP[1]; js *= FP[2]; } }   /* Fassung 31: Fressen und Gepacktsein */
-    POS.set(u.x + jx, hover + yOff, u.y + jy); EUL.set(pv.pitch, Math.PI / 2 - va, u.derelict ? Math.sin(u.id) * 0.25 : u.crip ? Math.sin(t * 0.7 + u.id) * 0.35 : pv.roll); QUAT.setFromEuler(EUL); SCL.set(js, js, js * sz);
+    let jr = 0; const jo = E.jolt.get(u.id);
+    if (jo) { const a = (t - jo.t0) / 0.42; if (a >= 1 || a < 0) E.jolt.delete(u.id); else {
+      const f = Math.sin(a * Math.PI) * (1 - a), m = def.cls === 'l' ? 1.1 : def.cls === 'm' ? 2 : 3.2, side = Math.cos(va) * jo.ay - Math.sin(va) * jo.ax;
+      jx += jo.ax * jo.k * m * f; jy += jo.ay * jo.k * m * f; jr = side * jo.k * (def.cls === 'l' ? 0.07 : def.cls === 'm' ? 0.13 : 0.24) * f; } }
+    /* Fassung 38: Brood – Atmen (Größe pulsiert) und Schwimmen (Welle läuft im Shader vom Kopf zum Schwanz) */
+    let w0 = 0, w1 = 0, w2 = 0;
+    if (def.f === 'brood' && !u.derelict) { const sp = Math.min(1, u.v / Math.max(1, def.speed)); pv.wph = (pv.wph || u.id) + dt * (2.4 + 5 * sp); w0 = def.len * (0.012 + 0.035 * sp); w1 = 1 / Math.max(4, def.len); w2 = pv.wph; js *= 1 + 0.025 * Math.sin(t * 2.1 + u.id) * (1 - sp * 0.6); }
+    POS.set(u.x + jx, hover + yOff + yh, u.y + jy); EUL.set(pv.pitch, Math.PI / 2 - vy, (u.derelict ? Math.sin(u.id) * 0.25 : u.crip ? Math.sin(t * 0.7 + u.id) * 0.35 : pv.roll) + jr); QUAT.setFromEuler(EUL); SCL.set(js, js, js * sz);
     M4.compose(POS, QUAT, SCL);
     /* Flammen: Fahrt, G-Rausch, Sprint; keine bei Wracks und Ruhenden */
     let k = -1;
@@ -592,7 +621,7 @@ export function updateEntities(g, dt, t, view) {
       pv.surge += (Math.max(0, Math.min(1, acc * 1.6)) - pv.surge) * Math.min(1, dt * (acc > 0 ? 8 : 3));
       k = Math.min(1.6, u.v / Math.max(1, def.speed)) * boost + pv.surge * 0.9;
       if (stage === 4 && Math.sin(t * 17 + u.id) + Math.sin(t * 5.3 + u.id * 2) > 1.1) k *= 0.15;
-      if (noFl) k = -1;   /* Heck noch hinter der Torebene */
+      if (noFl || ydk > 0.75) k = -1;   /* Heck noch hinter der Torebene / noch im Dock */
       if (hv && E.fx && E.fx.rcs && pv.lvl !== 2 && !go) rcsStep(pv, u, def, t, dt, va, POS.y);
     }
     pv.v = u.v;
@@ -618,7 +647,25 @@ export function updateEntities(g, dt, t, view) {
       aim = pv.ta || 0; aon = pv.ton < 0.005 ? 0 : pv.ton;
       const fa = g.time - (u.fireT === undefined ? -99 : u.fireT); if (fa >= 0 && fa < 0.25) rec = (1 - fa / 0.25) * (0.3 + def.len * 0.005);
     }
-    push(set, k, COL, u.derelict ? 0.55 : pv.dv, cut, ccx, ccz, cca, aim, rec, aon);
+    /* Fassung 38: Rohrmündungen der Türme in Weltlage (für Strahlen, Mündungsfeuer, Geschossstart und Aufladen) */
+    const TU = pv.tp.turs;
+    if (TU && E.fx && E.fx.MUZ && pv.lvl !== 2 && !u.derelict && !go && !yd) {
+      let mz = E.fx.MUZ.get(u.id); if (!mz || mz.p.length < TU.length * 3) { mz = { p: new Float32Array(TU.length * 3), n: TU.length, f: 0, k: 0 }; E.fx.MUZ.set(u.id, mz); }
+      for (let i = 0; i < TU.length; i++) { const q = TU[i], ph = q.rest + (((aim - q.rest + Math.PI) % TAU + TAU) % TAU - Math.PI) * aon; V3.set(q.x + Math.sin(ph) * q.len, q.y, q.z + Math.cos(ph) * q.len).applyMatrix4(M4); mz.p[i * 3] = V3.x; mz.p[i * 3 + 1] = V3.y; mz.p[i * 3 + 2] = V3.z; }
+      mz.n = TU.length; mz.f = t;   /* Bildzeit: effects prüft mz.f === now */
+    }
+    /* Fassung 38: Aufladen vor schweren Schüssen (Railgun, Torpedo, Artillerie, schwere Kanone) – die letzte halbe Sekunde
+       vor dem nächsten Schuss glüht die Mündung auf; nur im Gefecht (kurz zuvor gefeuert) */
+    if (E.fx && E.fx.engineHalo && u.wcd && pv.lvl !== 2 && !u.derelict && g.time - (u.fireT === undefined ? -99 : u.fireT) < 6) {
+      const W = def.wpn;
+      for (let i = 0; i < W.length; i++) { const w = W[i], cd = u.wcd[i], hk = w.kind === 'rail' ? CHG.rail : w.kind === 'torp' ? CHG.torp : w.art ? CHG.art : w.kind === 'kin' && w.dmg >= 40 ? CHG.kin : null;
+        if (!hk || !(cd > 0 && cd < 0.5)) continue;
+        const f = 1 - cd / 0.5, mz = TU && E.fx.MUZ ? E.fx.MUZ.get(u.id) : null;
+        let x, h, y; if (mz && mz.f === t) { const j = i % mz.n; x = mz.p[j * 3]; h = mz.p[j * 3 + 1]; y = mz.p[j * 3 + 2]; } else { const tg = u.aimId ? g.byId.get(u.aimId) : null, a = tg ? Math.atan2(tg.y - u.y, tg.x - u.x) : va; x = u.x + Math.cos(a) * def.r * 0.8; y = u.y + Math.sin(a) * def.r * 0.8; h = POS.y + 2; }
+        E.fx.engineHalo(x, h, y, (3 + def.r * 0.35) * (0.4 + f), hk, 0.25 + 0.7 * f * f);
+      }
+    }
+    push(set, k, COL, u.derelict ? 0.55 : pv.dv, cut, ccx, ccz, cca, aim, rec, aon, w0, w1, w2);
     /* Fassung 25: Lichthof am Triebwerk und Triebwerksband */
     if (E.fx && E.fx.engineHalo && k > 0.05 && !go) {
       const en = engOf(pv.tp);
@@ -672,7 +719,7 @@ export function updateEntities(g, dt, t, view) {
     POS.set(x, Math.sin(t * 1.1 + u.id * 0.7) * (def.len < 40 ? 0.5 : 0.9), y); EUL.set(0, Math.PI / 2 - q.ang, 0); QUAT.setFromEuler(EUL); SCL.set(1, 1, 1 + 0.35 * f * f); M4.compose(POS, QUAT, SCL);
     COL.setScalar(1 + 1.3 * f * f); push(set, f > 0.85 ? -1 : 1 - f * 0.6, COL, 0, -(GATE_CUT[q.mode] || 2), q.gx, q.gy, q.ang);
   }
-  if ((E.sweep = (E.sweep || 0) + 1) % 30 === 0) { for (const id of E.prev.keys()) { const u = g.byId.get(id); if (!u || u.dead) E.prev.delete(id); } for (const [id, q] of E.gout) if (g.time - q.t0 > 3 || g.time < q.t0) E.gout.delete(id); for (const [id, t0] of E.lch) if (g.time - t0 > 3 || g.time < t0) E.lch.delete(id); }
+  if ((E.sweep = (E.sweep || 0) + 1) % 30 === 0) { for (const id of E.prev.keys()) { const u = g.byId.get(id); if (!u || u.dead) E.prev.delete(id); } for (const [id, q] of E.gout) if (g.time - q.t0 > 3 || g.time < q.t0) E.gout.delete(id); for (const [id, t0] of E.lch) if (g.time - t0 > 3 || g.time < t0) E.lch.delete(id); for (const [id, q] of E.yd) if (t - q.t0 > 4 || t < q.t0) E.yd.delete(id); for (const [id, q] of E.jolt) if (t - q.t0 > 2 || t < q.t0) E.jolt.delete(id); for (const [id, t0] of E.wdie) if (t - t0 > 30 || t < t0) E.wdie.delete(id); if (E.fx && E.fx.MUZ) for (const id of E.fx.MUZ.keys()) { const u = g.byId.get(id); if (!u || u.dead) E.fx.MUZ.delete(id); } }
   /* Wracks */
   const ruinLive = new Set();
   for (const w of g.wrecks) {
@@ -680,9 +727,28 @@ export function updateEntities(g, dt, t, view) {
     if (!seen(w.x, w.y) || !inView(w.x, w.y, 60, 5)) continue;
     const u = g.byId.get(w.id), def = (u && u.def) || (typeof SHIPS !== 'undefined' && SHIPS[w.type]); if (!def) continue;
     const wl = lodPick(w.x, 0, w.y, def.len), set = setOf(tplOf(def, pcol(w.owner)), 'wreck', wl), left = w.until - g.time, kf = Math.max(0.05, Math.min(1, left / 20));
+    /* Fassung 38: Todeskampf – frische Wracks großer Schiffe bleiben erst ganz, kippen, sacken ab und brennen (Bildzeit,
+       passend zu den Kettenexplosionen in effects); danach brechen sie wie bisher */
+    let ageH = Math.max(0, 120 - left);
+    if ((def.cls === 'm' || def.cls === 'l') && !def.swarm && E.fx && E.fx.dieDelay) {
+      const DT = E.fx.dieDelay(def.r); let w0 = E.wdie.get(w.id);
+      if (w0 === undefined && 120 - left < DT * 1.5) { w0 = t; E.wdie.set(w.id, t); }
+      if (w0 !== undefined) {
+        const aR = t - w0;
+        if (aR < DT) {
+          const f = aR / DT, side = Math.sin(w.id * 1.7) >= 0 ? 1 : -1, jit = (1 - f) * 0.5;
+          const dset = setOf(tplOf(def, pcol(w.owner)), 'normal', wl);
+          POS.set(w.x + (Math.random() - 0.5) * jit, -1.6 * f * f + (Math.random() - 0.5) * jit, w.y + (Math.random() - 0.5) * jit);
+          EUL.set(0.08 * f, Math.PI / 2 - w.ang, side * 0.42 * f * f); QUAT.setFromEuler(EUL); SCL.set(1, 1, 1); M4.compose(POS, QUAT, SCL);
+          COL.setScalar(1.05 + 0.35 * Math.max(0, Math.sin(t * 23 + w.id))); push(dset, Math.random() < 0.5 ? 0.15 + Math.random() * 0.4 : -1, COL, 1);
+          continue;
+        }
+        ageH = aR - DT;
+      }
+    }
     /* Fassung 24: Kreuzer und Schlachtschiffe brechen in zwei Hälften, die auseinandertreiben und an der Bruchkante glühen */
     if ((def.cls === 'm' || def.cls === 'l') && !def.swarm && wl === 0) {
-      const age = Math.max(0, 120 - left), e = 1 - Math.pow(1 - Math.min(1, age / 4), 2), glowK = Math.max(0, 1 - age / 18);
+      const age = ageH, e = 1 - Math.pow(1 - Math.min(1, age / 4), 2), glowK = Math.max(0, 1 - age / 18);
       for (const side of [1, -1]) {
         const a = w.ang + Math.sin(w.id) * 0.3 + side * e * (0.18 + 0.1 * Math.sin(w.id * 3)), sep = e * Math.max(8, def.len * 0.22) * side;
         const cx = w.x + Math.cos(a) * sep, cz = w.y + Math.sin(a) * sep, roll = side * e * 0.35 + Math.sin(w.id) * 0.2;
@@ -769,7 +835,7 @@ export function updateEntities(g, dt, t, view) {
 export function clearEntities() {
   if (!E.root) return;
   for (const s of E.sets.values()) for (const im of s.ims) { E.root.remove(im); dropGeo(im.geometry); im.dispose(); }
-  E.sets.clear(); E.tpl.clear(); E.prev.clear(); E.born.clear(); E.gin.length = 0; E.gout.clear(); E.lch.clear(); E.land.length = 0; TR.list.length = 0; if (TR.body) { E.root.remove(TR.body); E.root.remove(TR.glow); } FARST.clear(); STPL.clear(); PRE.length = 0;
+  E.sets.clear(); E.tpl.clear(); E.prev.clear(); E.born.clear(); E.gin.length = 0; E.gout.clear(); E.lch.clear(); E.land.length = 0; E.yd.clear(); E.jolt.clear(); E.wdie.clear(); if (E.fx && E.fx.MUZ) E.fx.MUZ.clear(); TR.list.length = 0; if (TR.body) { E.root.remove(TR.body); E.root.remove(TR.glow); } FARST.clear(); STPL.clear(); PRE.length = 0;
   for (const e of E.stations.values()) dropStation(e); E.stations.clear();
   for (const m of E.ghost.values()) E.root.remove(m); E.ghost.clear(); E.ghostCur.length = 0;
   for (const m of E.ruins.values()) E.root.remove(m); E.ruins.clear();
