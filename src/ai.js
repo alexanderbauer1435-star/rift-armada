@@ -5,6 +5,8 @@
    Die KI benutzt dieselben Befehle wie der Spieler (cmdBuild, cmdTrain, cmdMove …) und sieht nur, was ihre Sensoren
    sehen; nur die Startplätze der Gegner kennt sie wie jeder Spieler aus der Kartenübersicht.
    ===================================================================== */
+/* Fassung 41: Persönlichkeit (AI_PERS in data.js), ohne Angabe ausgewogen */
+function aiPers(A) { return AI_PERS[A.pers] || AI_PERS.balanced; }
 function aiInit(level) { return { lvl: level, cfg: AI_LEVELS[level] || AI_LEVELS[2], next: 2 + level, atk: null, atkT: 0, tur: 0, lastB: -99, exp: 0, retreat: 0 }; }
 /* Freien Platz für eine Station um einen Ankerpunkt suchen (Ringe nach außen, deterministisch über g.rng) */
 function aiSpot(g, pi, role, ax, ay, r0, r1) {
@@ -148,7 +150,7 @@ function aiThink(g, pi) {
   }
   if (!built && !lab && yards.length && t > 120 && rich && !building.some(b => b.role === 'lab')) built = aiBuild(g, pi, 'lab', anchor.x - dcos(dirA) * 80, anchor.y - dsin(dirA) * 80, 150, 340);
   /* Verteidigung: Türme vor der Basis und an Raffinerien */
-  if (!built && t > 90 && turrets.length < cfg.def * 2 + Math.min(4, Math.floor(t / 300)) && rich && !building.some(b => b.role === 'turret' || b.role === 'flak' || b.role === 'spore')) {
+  if (!built && t > 90 && turrets.length < Math.max(0, cfg.def * 2 + Math.min(4, Math.floor(t / 300)) + aiPers(A).tur) && rich && !building.some(b => b.role === 'turret' || b.role === 'flak' || b.role === 'spore')) {
     const role = f === 'mars' && turrets.length % 3 === 2 ? 'flak' : f === 'brood' && turrets.length % 3 === 2 ? 'spore' : 'turret';
     const at = turrets.length % 2 === 0 || refs.length < 2 ? anchor : refs[turrets.length % refs.length];
     built = aiBuild(g, pi, role, at.x + dcos(dirA) * 120, at.y + dsin(dirA) * 120, 80, 260);
@@ -203,13 +205,13 @@ function aiThink(g, pi) {
     /* gewichtete Wahl: Unterstützer seltener (aiW) */
     const wpick = list => { const w = list.map(d => d.aiW * aiFit(A, d)); let tot = 0; for (const x of w) tot += x; let r = g.rng() * tot; for (let i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) return list[i]; } return list[list.length - 1]; };
     /* Gegenzusammenstellung: viele große Gegner → mehr Torpedoträger und größere Schiffe; Schwärme → mehr Kleine mit Strahlen */
-    const sh = A.seen || { s: 0.4, m: 0.4, l: 0.2 }, bigK = A.lvl >= 2 ? 0.22 + 0.15 * Math.max(0, sh.l - 0.25) : 0.22;
+    const PZ = aiPers(A), sh = A.seen || { s: 0.4, m: 0.4, l: 0.2 }, bigK = clamp((A.lvl >= 2 ? 0.22 + 0.15 * Math.max(0, sh.l - 0.25) : 0.22) + PZ.big, 0.04, 0.6), midK = clamp(0.55 + PZ.mid, 0.2, 0.8);
     const n = fleet.length, pick = () => {
       const r = g.rng();
       if (big.length && r < bigK && ore > 800) return wpick(big);
-      if (mid.length && r < 0.55 && ore > 450) return wpick(mid);
+      if (mid.length && r < midK && ore > 450) return wpick(mid);
       /* ab einer kleinen Flotte für größere Schiffe sparen statt nur Kleinzeug zu bauen */
-      if ((mid.length && n >= 6 && r < 0.55) || (big.length && n >= 10 && r < bigK)) return null;
+      if ((mid.length && n >= (PZ.mid > 0.1 ? 3 : 6) && r < midK) || (big.length && n >= (PZ.big > 0.1 ? 6 : 10) && r < bigK)) return null;
       /* Korvetten früh, später mehr Fregatten */
       const frig = cheap.filter(d => d.cp >= 2), corv = cheap.filter(d => d.cp < 2);
       if (frig.length && (n > 3 || g.rng() < 0.5)) return wpick(frig);
@@ -292,10 +294,10 @@ function aiThink(g, pi) {
     const weakFoe = t > 300 && g.players.some(q => q.alive && !q.neutral && !q.threat && q.team !== p.team && !g.bldgs.some(b => !b.dead && b.owner === q.id && (b.role === 'base' || b.role === 'yard')));
     /* Persönlichkeit je KI (einmal gewürfelt, deterministisch): erster Angriff früher oder später, Flottengröße, Pause
        zwischen Angriffen. So greift im selben Spiel die eine KI früh an, die andere baut erst in Ruhe auf. */
-    if (A.first === undefined) { const w = AI_FIRST[A.lvl] || AI_FIRST[2]; A.first = w[0] + g.rng() * (w[1] - w[0]); A.armyK = 1.2 + g.rng() * 0.6; A.gapK = 0.6 + g.rng() * 1.2; }
+    if (A.first === undefined) { const w = AI_FIRST[A.lvl] || AI_FIRST[2], PZ = aiPers(A); A.first = (w[0] + g.rng() * (w[1] - w[0])) * PZ.first; A.armyK = (1.2 + g.rng() * 0.6) * PZ.army; A.gapK = (0.6 + g.rng() * 1.2) * PZ.gap; }
     if (A.gap === undefined) A.gap = 40;
     const late = t > 1800 ? 0.45 : t > 1200 ? 0.6 : (aiFfaK(g, pi) && t > 840 ? 0.75 : 1);   /* Fassung 22: spät im Spiel entschlossener angreifen (gegen Pattsituationen); Alle gegen alle schon ab 14 Minuten etwas */
-    const ready = t > A.first && t - A.atkT > A.gap * late && (cpF >= Math.min((cfg.army * A.armyK + Math.min(16, Math.floor(t / 150) * 2)) * late, p.cpMax * 0.6) ||   /* Fassung 22: nie mehr verlangen, als die Kommandopunkte erlauben (sonst Patt) */ (weakFoe && cpF >= 4));
+    const ready = t > A.first && t - A.atkT > A.gap * late && (cpF >= Math.min((cfg.army * A.armyK + Math.min(16, Math.floor(t / 150) * 2) * aiPers(A).army) * late, p.cpMax * 0.6) ||   /* Fassung 22: nie mehr verlangen, als die Kommandopunkte erlauben (sonst Patt) */ (weakFoe && cpF >= 4));
     if (ready) {
       const tg = aiTarget(g, pi, anchor.x, anchor.y);
       if (tg) { cmdMove(g, fleet, tg.x, tg.y, true, 'roles'); A.atk = { ids: fleet.map(u => u.id), cp: cpF, t0: t, tid: tg.id || 0 }; A.gap = (40 + g.rng() * 140) * A.gapK; if (t > 1800) A.gap = Math.min(A.gap, 70);   /* Fassung 22: nach 30 Minuten pausenlos angreifen, Türme wachsen nur bis +4 (Messung ffadiag: Endspiele zu zweit gruben sich ein) */ ev(g, 'aiattack', { owner: pi }); }
@@ -391,7 +393,8 @@ function aiRaid(g, pi, fleet, anchor, rp) {
     if (!al.length || hurt || t - A.raid.t0 > 120) { if (al.length) cmdMove(g, al, rp.x, rp.y, false, 'wedge'); A.raid = null; A.raidT = t; }
     return;
   }
-  if (t < Math.max(170, A.first * 0.4) || t - (A.raidT || 0) < 100 + (pi * 37) % 60) return;   /* Fassung 24: Störtrupps ab etwa 3 Minuten */
+  const PZ = aiPers(A);
+  if (t < Math.max(PZ.raid > 1.5 ? 120 : 170, A.first * 0.4) || t - (A.raidT || 0) < (100 + (pi * 37) % 60) / PZ.raid) return;   /* Fassung 41: Plünderer öfter und früher */   /* Fassung 24: Störtrupps ab etwa 3 Minuten */
   let best = null, bd = 1e9;
   for (const b of g.bldgs) {
     if (b.dead || !foes(g, pi, b.owner) || g.players[b.owner].neutral || !(b.role === 'refinery' || b.role === 'relay' || (b.role === 'base' && b.lv < 2))) continue;
@@ -404,7 +407,7 @@ function aiRaid(g, pi, fleet, anchor, rp) {
   let prey = null;
   if (!best) { let pd = 1e9; for (const e of g.ships) { if (e.dead || !e.def.cargo || !foes(g, pi, e.owner) || g.players[e.owner].neutral) continue; const q = g.players[e.owner]; if (!canSee(g, pi, e) && !(q.start && hyp(e.x - q.start.x, e.y - q.start.y) < 1000)) continue; if (g.bldgs.some(o => !o.dead && o.owner === e.owner && (o.role === 'turret' || o.role === 'flak' || o.role === 'spore' || (o.role === 'base' && o.lv >= 2)) && hyp(o.x - e.x, o.y - e.y) < 500)) continue; const d = hyp(e.x - anchor.x, e.y - anchor.y); if (d < pd) { pd = d; prey = e; } } }
   if (!best && !prey) { A.raidT = t; return; }
-  const fast = fleet.filter(u => u.def.cls === 's' && u.o.t === 'idle' && armed(u)).sort((a, b) => b.def.speed - a.def.speed).slice(0, A.lvl >= 2 ? 3 : 2);
+  const fast = fleet.filter(u => u.def.cls === 's' && u.o.t === 'idle' && armed(u)).sort((a, b) => b.def.speed - a.def.speed).slice(0, (A.lvl >= 2 ? 3 : 2) + PZ.rs);
   if (fast.length < 2) return;
   /* Frachter: Angriffsmarsch in ihre Erntezone (unterwegs wird alles Gegnerische beschossen) */
   if (prey) { cmdMove(g, fast, prey.x, prey.y, true, 'wedge'); A.raid = { ids: fast.map(u => u.id), t0: t, tid: prey.id }; return; }

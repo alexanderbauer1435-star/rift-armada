@@ -64,7 +64,26 @@ const FACTIONS = {
 };
 const PLAYABLE = ['alliance', 'mars', 'legion', 'nexus', 'brood'];
 /* Namen der Heldenschiffe der Legion (Reihenfolge je Partie aus dem Zufall des Spiels) */
+/* Fassung 39: Namen der Großkampfschiffe (Klasse l) je Volk – Eigennamen, nicht übersetzt; je 24 (teilerfremd zu 7) */
+const SHIP_NAMES = {
+  alliance: ['Resolute', 'Concord', 'Steadfast', 'Charter', 'Lantern', 'Meridian', 'Covenant', 'Harbor Light', 'Unity', 'Vigilant', 'Kinship', 'Northstar', 'Accord', 'Haven Promise', 'Twelfth Colony', 'Bright Shore', 'Endurance', 'Sentinel', 'Long Watch', 'Clear Sky', 'Fairwind', 'Hopeful', 'Waymark', 'Tidewater'],
+  mars: ['Tharsis', 'Olympus Wall', 'Valles', 'Hellas', 'Arsia', 'Pavonis', 'Ascraeus', 'Noctis', 'Elysium', 'Cydonia', 'Acidalia', 'Syrtis', 'Argyre', 'Red Hollow', 'Iron Dust', 'Phobos Rage', 'Deimos Dread', 'Utopia', 'Isidis', 'Hesperia', 'Chryse', 'Amazonis', 'Tempe', 'Arcadia'],
+  legion: ['Gloria', 'Aeterna', 'Imperatrix', 'Vigilia', 'Lux Ultima', 'Fides', 'Triumphalis', 'Sacra', 'Invicta', 'Memoria', 'Victrix', 'Solemnis', 'Aquila', 'Honoria', 'Pax Aurea', 'Clementia', 'Fortitudo', 'Gravitas', 'Dignitas', 'Constantia', 'Pietas', 'Virtus', 'Concordia', 'Maiestas'],
+  nexus: ['Convergence', 'Coherence', 'Resonance', 'Symmetry', 'Confluence', 'Synthesis', 'Equilibrium', 'Continuum', 'Zenith', 'Totality', 'Oneness', 'Chorus', 'Lattice Prime', 'Harmonic', 'Singular', 'Integral', 'Refraction', 'Prism Mind', 'Aggregate', 'Union', 'Facet Nine', 'Clarity', 'Accretion', 'Wholeness'],
+  brood: ['Xhulka', 'Vrass', 'Ssyth', 'Kharzarr', 'Mawra', 'Ulthrix', 'Gnashka', 'Skarrow', 'Vileth', 'Zhorrg', 'Thraxis', 'Nyxa', 'Qhallor', 'Grevvik', 'Skiith', 'Ommox', 'Raazh', 'Hekketh', 'Varmok', 'Ysszith', 'Drool', 'Khitter', 'Moorgh', 'Tzaal']
+};
 const HERO_NAMES = ['Aurelian', 'Castor', 'Seraphine', 'Valdris', 'Octavia', 'Lucan', 'Theodric', 'Ismene', 'Cassian', 'Vesper', 'Halvard', 'Ophira', 'Tiberon', 'Maelis', 'Corvin', 'Elara', 'Dorian', 'Sabriel', 'Quintus', 'Nerida', 'Ferris', 'Ilsabet', 'Marcan', 'Thessaly'];
+/* Fassung 41: KI-Persönlichkeiten im freien Gefecht – Faktoren auf die Stufe: first Zeitpunkt des ersten Angriffs,
+   army nötige Flottenstärke, gap Pause zwischen Angriffen, tur zusätzliche Geschütze, big Anteil großer Schiffe,
+   mid Anteil mittlerer Schiffe, raid Häufigkeit der Störtrupps (rs: deren Größe). »balanced« ist das bisherige Verhalten. */
+const AI_PERS = {
+  balanced: { name: 'Ausgewogen', short: 'Ausgewogen', desc: 'Baut, verteidigt und greift an wie ein erfahrener Kommandant.', first: 1, army: 1, gap: 1, tur: 0, big: 0, mid: 0, raid: 1, rs: 0 },
+  rush: { name: 'Stürmer', short: 'Stürmer', desc: 'Greift früh und oft mit kleinen, schnellen Verbänden an, baut kaum Geschütze.', first: 0.5, army: 0.45, gap: 0.55, tur: -2, big: -0.14, mid: -0.25, raid: 1.4, rs: 1 },
+  turtle: { name: 'Festungsbauer', short: 'Festung', desc: 'Umgibt sich mit Geschützen und greift spät mit großer Flotte an.', first: 1.6, army: 1.45, gap: 1.4, tur: 4, big: 0.06, mid: 0.05, raid: 0.4, rs: 0 },
+  admiral: { name: 'Flottenkommandant', short: 'Flotte', desc: 'Setzt auf Großkampfschiffe und schlägt mit geschlossener Schlachtlinie zu.', first: 1.1, army: 1.15, gap: 1.1, tur: 0, big: 0.25, mid: 0.25, raid: 0.6, rs: 0 },
+  raider: { name: 'Plünderer', short: 'Plünderer', desc: 'Jagt Frachter und Außenposten mit schnellen Rotten und meidet offene Schlachten.', first: 1.1, army: 1, gap: 1.25, tur: 0, big: -0.1, mid: -0.05, raid: 2.6, rs: 2 }
+};
+const AI_PERS_IDS = ['balanced', 'rush', 'turtle', 'admiral', 'raider'];
 /* KI-Stufen: think Denkpause, inc Einkommensfaktor, aid Mindesteinkommen (Eis je Sekunde, das die Stufe immer bekommt),
    army Flottenstärke (Kommandopunkte) für den ersten Angriff, tankers Frachter je Raffinerie */
 const AI_LEVELS = {

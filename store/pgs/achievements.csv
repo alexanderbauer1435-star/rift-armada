@@ -1,0 +1,25 @@
+key;name_en;description_en;name_de;description_de;points;icon
+first;First Victory;Win a skirmish.;Erster Sieg;Gewinne ein Gefecht.;10;icons/ach_first.png
+f_alliance;Admiral of the Alliance;Win with The Alliance.;Admiral der Allianz;Gewinne mit The Alliance.;25;icons/ach_f_alliance.png
+f_mars;Red Marshal;Win with the Martian Republic.;Roter Marschall;Gewinne mit Martian Republic.;25;icons/ach_f_mars.png
+f_legion;Golden Lance;Win with the Golden Legion.;Goldene Lanze;Gewinne mit Golden Legion.;25;icons/ach_f_legion.png
+f_nexus;Unity of the Nexus;Win with The Nexus.;Einheit des Nexus;Gewinne mit The Nexus.;25;icons/ach_f_nexus.png
+f_brood;Brood Mother;Win with The Brood.;Mutter der Brut;Gewinne mit The Brood.;25;icons/ach_f_brood.png
+hard;Against the Best;Defeat a Hard AI.;Gegen die Besten;Besiege eine KI auf Schwer.;60;icons/ach_hard.png
+odds;Against the Odds;Win against three or more opponents.;Gegen die Übermacht;Gewinne gegen drei oder mehr Gegner.;50;icons/ach_odds.png
+blitz;Blitz Victory;Win in under 15 minutes.;Blitzsieg;Gewinne in unter 15 Minuten.;40;icons/ach_blitz.png
+fortress;Untouched;Win without losing a station.;Unberührt;Gewinne, ohne eine Station zu verlieren.;40;icons/ach_fortress.png
+ace;Fleet Terror;50 kills in one match.;Flottenschreck;50 Abschüsse in einer Partie.;50;icons/ach_ace.png
+flank;Rear Gunner;25 rear hits in one match.;Heckschütze;25 Treffer von hinten in einer Partie.;30;icons/ach_flank.png
+salvage;Scrap Collector;Salvage 1000 ore from wrecks in one match.;Schrottsammler;Berge 1000 Erz aus Wracks in einer Partie.;30;icons/ach_salvage.png
+super;Last Word;Use a superweapon.;Letztes Wort;Setze eine Superwaffe ein.;30;icons/ach_super.png
+keep;Pirate Bane;Capture or destroy the pirate fortress.;Piratenschreck;Erobere oder zerstöre die Piratenfestung.;40;icons/ach_keep.png
+team;Brothers in Arms;Win with an ally on your team.;Waffenbrüder;Gewinne mit einem Verbündeten im Team.;20;icons/ach_team.png
+waves20;The Seal Holds;Survive 20 waves.;Das Siegel hält;Überlebe 20 Wellen.;60;icons/ach_waves20.png
+daily;Day's Work;Complete a daily challenge.;Tagwerk;Schließe eine Tagesaufgabe ab.;15;icons/ach_daily.png
+daily7;Duty Roster;Complete seven daily challenges.;Dienstplan;Schließe sieben Tagesaufgaben ab.;40;icons/ach_daily7.png
+all5;Master of the Cauldron;Win with all five factions.;Herr des Kessels;Gewinne mit allen fünf Fraktionen.;100;icons/ach_all5.png
+sortie;On duty;Complete a daily sortie.;Im Einsatz;Schließe einen Tageseinsatz ab.;15;icons/ach_sortie.png
+streak3;Three in a row;Complete the daily sortie on three days in a row.;Drei am Stück;Schließe an drei Tagen in Folge den Tageseinsatz ab.;40;icons/ach_streak3.png
+streak7;A week on duty;Complete the daily sortie on seven days in a row.;Eine Woche im Dienst;Schließe an sieben Tagen in Folge den Tageseinsatz ab.;80;icons/ach_streak7.png
+stars;Star chart;Earn three stars in every sortie.;Sternenkarte;Hole in jedem Einsatz drei Sterne.;100;icons/ach_stars.png

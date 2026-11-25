@@ -17,7 +17,14 @@ import com.getcapacitor.BridgeActivity;
  */
 public class MainActivity extends BridgeActivity {
     @Override
+    @SuppressWarnings("unchecked")
     public void onCreate(Bundle savedInstanceState) {
+        /* Fassung 41: Brücke zu Google Play Spiele, nur vorhanden, wenn mit Projekt-ID gebaut (siehe build.gradle) */
+        try {
+            registerPlugin((Class<? extends com.getcapacitor.Plugin>) Class.forName("com.riftarmada.game.PlayGamesBridge"));
+        } catch (ClassNotFoundException e) {
+            /* ohne Google Play Spiele gebaut */
+        }
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         /* Bildschirme mit Aussparung (Notch): im Vollbild auch den Streifen neben der Aussparung nutzen */

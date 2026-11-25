@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { S, TILT, FOV, resize } from './scene.js';
 
-export const CAM = { cx: 0, cy: 0, zoom: 1, dist: 1000, shakeK: 0, shakeT: 0, frustum: new THREE.Frustum(), tanHalf: Math.tan(FOV / 2 * Math.PI / 180), sx: 0, sy: 0, sz: 0 };
+export const CAM = { orb: null, cx: 0, cy: 0, zoom: 1, dist: 1000, shakeK: 0, shakeT: 0, frustum: new THREE.Frustum(), tanHalf: Math.tan(FOV / 2 * Math.PI / 180), sx: 0, sy: 0, sz: 0 };
 const M = new THREE.Matrix4(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), SPH = new THREE.Sphere();
 const KEY_DIR = new THREE.Vector3(120, 160, 90).normalize(), RIM_DIR = new THREE.Vector3(-140, 60, -160).normalize(), FILL_DIR = new THREE.Vector3(-60, -40, 120).normalize();
 
@@ -27,7 +27,9 @@ export function setCam(cx, cy, zoom, cssW, cssH, dpr) {
 function place() {
   const c = S.camera; if (!c) return;
   const d = CAM.dist, ty = CAM.cy;
-  c.position.set(CAM.cx + CAM.sx, Math.sin(TILT) * d + CAM.sy, ty + Math.cos(TILT) * d + CAM.sz);
+  /* Fassung 40: Fotomodus und Kinomomente drehen die Kamera um den Zielpunkt (yaw) und ändern die Neigung (tilt) */
+  const O = CAM.orb, tl = O ? O.tilt : TILT, yw = O ? O.yaw : 0, hz = Math.cos(tl) * d;
+  c.position.set(CAM.cx + CAM.sx + Math.sin(yw) * hz, Math.sin(tl) * d + CAM.sy, ty + Math.cos(yw) * hz + CAM.sz);
   c.up.set(0, 1, 0); c.lookAt(CAM.cx + CAM.sx, CAM.sy, ty + CAM.sz);
   c.near = Math.max(1, d * 0.12); c.far = Math.max(12000, d * 6 + 30000);
   c.updateProjectionMatrix(); c.updateMatrixWorld(true);
@@ -50,6 +52,8 @@ export function updateCamera(dt) {
   }
   place();
 }
+/* Fassung 40: Umlaufkamera setzen ({ yaw, tilt } in rad) oder mit null zur Spielkamera zurück */
+export function orbit(o) { CAM.orb = o ? { yaw: +o.yaw || 0, tilt: Math.max(0.12, Math.min(1.45, o.tilt === undefined ? TILT : +o.tilt)) } : null; place(); }
 export function shake(k) { if (!(k > 0) || (S.gfx && S.gfx.shake === false)) return;   /* Fassung 37: abschaltbar */
   CAM.shakeK = Math.max(CAM.shakeK * (CAM.shakeT / 0.5), k); CAM.shakeT = 0.5; }
 

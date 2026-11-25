@@ -68,10 +68,12 @@ function progStartDaily() {
 function progTrack(evs) {
   const T = PROG.track, g = UI.g; if (!T || T.g !== g || UI.kind === 'replay') return;
   for (const e of evs) {
+    cxTrack(e, UI.me);   /* Fassung 40: Kodex zählt gebaute, verlorene und vernichtete Schiffe */
     if (e.t === 'flank' && e.owner === UI.me) T.flank++;
     else if (e.t === 'superfire' && e.owner === UI.me) T.super = 1;
     else if (e.t === 'deliver' && e.owner === UI.me && e.sal) T.sal += e.amt || 0;
   }
+  if (PROG.dirty && performance.now() - (PROG.savedT || 0) > 15000) { PROG.dirty = 0; PROG.savedT = performance.now(); progSave(); }
 }
 /* Serie: gilt, wenn der letzte Tageseinsatz heute oder gestern war */
 function progStreak() { const S = progLoad().streak, dn = dayNum(); return S.dn === dn || S.dn === dn - 1 ? S.n : 0; }
@@ -87,6 +89,7 @@ function progMis(g) {
         sdaily = true; const S = d.streak; S.n = S.dn === q.dn - 1 ? S.n + 1 : 1; S.dn = q.dn; S.best = Math.max(S.best || 0, S.n);
         xp += 150 + Math.min(100, (S.n - 1) * 20); give('sortie'); if (S.n >= 3) give('streak3'); if (S.n >= 7) give('streak7');
         d.sd = { day: q.day, stars: st };
+        setTimeout(() => { if (typeof remSync === 'function') remSync(); }, 0);   /* Fassung 39: heutige Erinnerung entfällt */
       } else d.sd.stars = Math.max(d.sd.stars || 0, st);
     }
     if (SORTIES.every(id => (CAMP.st[id] || 0) >= 3)) give('stars');

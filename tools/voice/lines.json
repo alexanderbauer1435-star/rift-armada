@@ -1,0 +1,80 @@
+{
+ "ann": {
+  "attack": "Basis wird angegriffen",
+  "bdie": "Station verloren",
+  "flareWarn": "Sonneneruption in 25 Sekunden",
+  "flareStart": "Sonneneruption! Sofort in Deckung",
+  "superfire": "Feindliche Superwaffe abgefeuert",
+  "supercharged": "Feindliche Superwaffe geladen",
+  "lowpower": "Energiemangel",
+  "gateWarn": "Torlanze lädt",
+  "wave": "Feindliche Welle im Anmarsch",
+  "research": "Forschung abgeschlossen",
+  "upgrade": "Ausbau abgeschlossen",
+  "voiceOn": "Sprachmeldungen an",
+  "vetLost": "Veteran verloren",
+  "capLost": "Großkampfschiff verloren",
+  "capKill": "Feindliches Großkampfschiff vernichtet",
+  "rank": "Beförderung",
+  "win": "Sieg! Das Feld gehört uns",
+  "lose": "Niederlage. Unsere Flotte ist geschlagen"
+ },
+ "bark": {
+  "alliance": {
+   "select": [
+    {"de": "Bereit.", "en": "Standing by.", "fr": "Paré.", "es": "Listos.", "it": "Pronti.", "pt": "Prontos.", "pl": "Gotowi."},
+    {"de": "Kommando?", "en": "Orders, Commander?", "fr": "Vos ordres ?", "es": "¿Órdenes?", "it": "Ordini?", "pt": "Ordens?", "pl": "Rozkazy?"}
+   ],
+   "move": [
+    {"de": "Kurs gesetzt.", "en": "Course laid in.", "fr": "Cap établi.", "es": "Rumbo fijado.", "it": "Rotta impostata.", "pt": "Curso definido.", "pl": "Kurs ustalony."},
+    {"de": "Verstanden, unterwegs.", "en": "Understood, moving out.", "fr": "Compris, en route.", "es": "Entendido, en marcha.", "it": "Ricevuto, in movimento.", "pt": "Entendido, a caminho.", "pl": "Zrozumiano, ruszamy."}
+   ],
+   "attack": [
+    {"de": "Ziel erfasst.", "en": "Target locked.", "fr": "Cible verrouillée.", "es": "Objetivo fijado.", "it": "Bersaglio agganciato.", "pt": "Alvo travado.", "pl": "Cel namierzony."},
+    {"de": "Feuer frei!", "en": "Weapons free!", "fr": "Feu à volonté !", "es": "¡Fuego a discreción!", "it": "Fuoco a volontà!", "pt": "Fogo à vontade!", "pl": "Ognia!"}
+   ]
+  },
+  "mars": {
+   "select": [
+    {"de": "Republik hört.", "en": "Republic here.", "fr": "La République écoute.", "es": "La República escucha.", "it": "La Repubblica ascolta.", "pt": "A República escuta.", "pl": "Republika słucha."},
+    {"de": "Was gibt's?", "en": "What is it?", "fr": "Qu'y a-t-il ?", "es": "¿Qué pasa?", "it": "Che c'è?", "pt": "O que foi?", "pl": "Co jest?"}
+   ],
+   "move": [
+    {"de": "Triebwerke an.", "en": "Engines hot.", "fr": "Moteurs à fond.", "es": "Motores en marcha.", "it": "Motori accesi.", "pt": "Motores ligados.", "pl": "Silniki odpalone."},
+    {"de": "Wird gemacht.", "en": "On it.", "fr": "C'est parti.", "es": "En ello.", "it": "Ci penso io.", "pt": "Deixa comigo.", "pl": "Robi się."}
+   ],
+   "attack": [
+    {"de": "Rohre laden!", "en": "Load the rails!", "fr": "Chargez les canons !", "es": "¡Cargad los cañones!", "it": "Caricate i cannoni!", "pt": "Carreguem os canhões!", "pl": "Ładować działa!"},
+    {"de": "Zerlegt sie!", "en": "Tear them apart!", "fr": "Mettez-les en pièces !", "es": "¡Hacedlos pedazos!", "it": "Fateli a pezzi!", "pt": "Façam-nos em pedaços!", "pl": "Rozerwać ich!"}
+   ]
+  },
+  "legion": {
+   "select": [
+    {"de": "Wir wachen.", "en": "We keep watch.", "fr": "Nous veillons.", "es": "Velamos.", "it": "Vegliamo.", "pt": "Nós vigiamos.", "pl": "Czuwamy."},
+    {"de": "Die Legion hört.", "en": "The Legion hears you.", "fr": "La Légion vous entend.", "es": "La Legión te escucha.", "it": "La Legione ti ascolta.", "pt": "A Legião te ouve.", "pl": "Legion słucha."}
+   ],
+   "move": [
+    {"de": "Wie befohlen.", "en": "As you command.", "fr": "À vos ordres.", "es": "Como ordenes.", "it": "Come comandi.", "pt": "Como ordenar.", "pl": "Jak rozkażesz."},
+    {"de": "Wir ziehen.", "en": "We march.", "fr": "Nous avançons.", "es": "Marchamos.", "it": "Avanziamo.", "pt": "Marchamos.", "pl": "Ruszamy."}
+   ],
+   "attack": [
+    {"de": "Für das Imperium!", "en": "For the Empire!", "fr": "Pour l'Empire !", "es": "¡Por el Imperio!", "it": "Per l'Impero!", "pt": "Pelo Império!", "pl": "Za Imperium!"},
+    {"de": "Ihr Ende naht.", "en": "Their end is near.", "fr": "Leur fin est proche.", "es": "Su fin se acerca.", "it": "La loro fine è vicina.", "pt": "O fim deles se aproxima.", "pl": "Ich koniec jest bliski."}
+   ]
+  },
+  "nexus": {
+   "select": [
+    {"de": "Verbunden.", "en": "Connected.", "fr": "Connectés.", "es": "Conectados.", "it": "Connessi.", "pt": "Conectados.", "pl": "Połączeni."},
+    {"de": "Wir hören.", "en": "We are listening.", "fr": "Nous écoutons.", "es": "Escuchamos.", "it": "Ascoltiamo.", "pt": "Estamos ouvindo.", "pl": "Słuchamy."}
+   ],
+   "move": [
+    {"de": "Neue Lage berechnet.", "en": "New position computed.", "fr": "Nouvelle position calculée.", "es": "Nueva posición calculada.", "it": "Nuova posizione calcolata.", "pt": "Nova posição calculada.", "pl": "Nowa pozycja obliczona."},
+    {"de": "Wir fließen.", "en": "We flow.", "fr": "Nous affluons.", "es": "Fluimos.", "it": "Fluiamo.", "pt": "Nós fluímos.", "pl": "Płyniemy."}
+   ],
+   "attack": [
+    {"de": "Trennung wird beendet.", "en": "Separation will end.", "fr": "La séparation prend fin.", "es": "La separación terminará.", "it": "La separazione finirà.", "pt": "A separação terminará.", "pl": "Rozłąka się skończy."},
+    {"de": "Eingliedern.", "en": "Integrate.", "fr": "Intégrer.", "es": "Integrar.", "it": "Integrare.", "pt": "Integrar.", "pl": "Zintegrować."}
+   ]
+  }
+ }
+}

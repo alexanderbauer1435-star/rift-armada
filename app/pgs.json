@@ -1,0 +1,9 @@
+{
+ "_info": "Fassung 41: Google Play Spiele. Erst mit eingetragener Projekt-ID (Play Console → Play Games-Dienste → Einrichtung) wird die Anbindung in die App gebaut. Erfolge und Ranglisten: IDs aus der Play Console (beginnen mit CgkI…). Leere Einträge werden übersprungen.",
+ "projectId": "",
+ "achievements": {
+  "first": "", "f_alliance": "", "f_mars": "", "f_legion": "", "f_nexus": "", "f_brood": "", "hard": "", "odds": "", "blitz": "", "fortress": "", "ace": "", "flank": "",
+  "salvage": "", "super": "", "keep": "", "team": "", "waves20": "", "daily": "", "daily7": "", "all5": "", "sortie": "", "streak3": "", "streak7": "", "stars": ""
+ },
+ "leaderboards": { "daily": "", "xp": "", "streak": "" }
+}

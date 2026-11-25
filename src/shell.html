@@ -288,6 +288,7 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border-radius: 
 .slot button.fac { flex: 1 1 6em; min-width: 0; text-align: left; }
 .slot button.lvl { flex: 0 0 5em; color: var(--dim); }
 .slot button.tm { flex: 0 0 5em; color: var(--acc2); }
+.slot button.prs { flex: 0 1 7em; min-width: 0; color: #ffd27a; font-weight: 500; }   /* Fassung 41: Charakter der KI */
 .slot.off { opacity: 0.5; } .slot.off button.fac { color: var(--dim); }
 .slot button.me { color: #fff; background: rgba(143,227,255,0.12); }
 /* Karte: Vorschau neben der Auswahl */
@@ -585,6 +586,34 @@ body.replay #mini { top: calc(0.5em + env(safe-area-inset-top)); }
 #pgStats { display: grid; grid-template-columns: 1.6fr repeat(4, 1fr); gap: 0.2em 0.6em; font-size: 0.85em; }
 #pgCols { display: flex; gap: 0.45em; flex-wrap: wrap; margin: 0.3em 0 0.6em; } .pgC { width: 2.3em; height: 2.3em; border-radius: 50%; border: 2px solid transparent; color: #04060b; font-weight: 700; cursor: pointer; } .pgC.on { border-color: #fff; box-shadow: 0 0 0 2px var(--acc); } .pgC:disabled { opacity: 0.3; cursor: default; } .pgC.fac { background: linear-gradient(135deg,#5fb8ff,#ff6a3d 50%,#b4ff3c); }
 #endProg { margin: 0.5em 0; }
+/* Fassung 40: Fotomodus und Kinomomente */
+body.photo #hud, body.photo #mini, body.photo #toasts { display: none !important; }
+#photo { position: absolute; inset: 0; z-index: 40; } #phLayer { position: absolute; inset: 0; touch-action: none; cursor: move; }
+#phBar { position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 0.6em; padding: 0.5em 0.8em; border-radius: 14px; background: rgba(6,10,20,0.72); border: 1px solid rgba(143,227,255,0.25); backdrop-filter: blur(6px); max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center; font-size: var(--ui); }
+#phOrbit { display: flex; gap: 0.8em; } #phOrbit label { display: flex; flex-direction: column; font-size: 0.78em; letter-spacing: 0.06em; color: var(--dim); } #phOrbit input { width: min(28vw, 11em); }
+#cineBars { position: absolute; inset: 0; pointer-events: none; z-index: 30; } #cineBars i { position: absolute; left: 0; right: 0; height: 0; background: #000; transition: height 0.45s ease; } #cineBars i:first-child { top: 0; } #cineBars i:last-child { bottom: 0; }
+body.cine #cineBars i { height: 9vh; } body.cine #hud { opacity: 0.25; transition: opacity 0.4s; }
+/* Fassung 40: Flottenkodex */
+.cxWin { width: min(96vw, 1100px); max-width: none; height: min(92vh, 760px); display: flex; flex-direction: column; padding: 0.8em 1em; }
+.cxHead { display: flex; align-items: center; gap: 0.8em; } .cxHead h2 { margin: 0; } .cxHead .fine { flex: 1; } .cxHead .key { min-height: 2.4em; }
+.cxTabs { display: flex; gap: 0.35em; flex-wrap: wrap; margin: 0.5em 0; }
+.cxTabs button { flex: 1 1 8em; padding: 0.45em 0.6em; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14); background: rgba(10,16,30,0.6); color: var(--fc); font: inherit; font-weight: 600; letter-spacing: 0.04em; cursor: pointer; }
+.cxTabs button.on { background: color-mix(in srgb, var(--fc) 22%, rgba(10,16,30,0.8)); border-color: var(--fc); }
+.cxBody { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(13em, 0.8fr) 2fr; gap: 0.8em; }
+.cxList { overflow-y: auto; display: flex; flex-direction: column; gap: 0.25em; padding-right: 0.2em; }
+.cxItem { display: flex; align-items: center; gap: 0.5em; padding: 0.25em 0.45em; border-radius: 8px; border: 1px solid transparent; background: rgba(255,255,255,0.03); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cxItem canvas { width: 40px; height: 40px; flex: none; } .cxItem span { display: flex; flex-direction: column; min-width: 0; } .cxItem small { opacity: 0.7; font-size: 0.8em; }
+.cxItem.on { border-color: var(--acc); background: rgba(143,227,255,0.1); } .cxItem.unk { opacity: 0.55; } .cxItem.unk b::after { content: ' ?'; opacity: 0.7; }
+.cxDet { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
+#cxViewWrap { position: relative; height: clamp(160px, 34vh, 300px); flex: none; border-radius: 12px; background: radial-gradient(ellipse at 50% 55%, rgba(60,90,160,0.28), rgba(4,8,18,0.2) 70%); touch-action: none; cursor: grab; }
+#cxViewWrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#cxInfo h3 { margin: 0.4em 0 0.1em; font-size: 1.4em; } .cxRole { opacity: 0.8; font-size: 0.9em; } #cxInfo p { margin: 0.45em 0; }
+.cxStats { display: grid; gap: 0.2em; margin: 0.4em 0; } .cxStat { display: grid; grid-template-columns: 7.5em 1fr 4.5em; align-items: center; gap: 0.5em; font-size: 0.9em; }
+.cxStat i { height: 0.45em; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; } .cxStat i b { display: block; height: 100%; background: linear-gradient(90deg, var(--acc2), var(--acc)); }
+.cxStat em { font-style: normal; text-align: right; opacity: 0.85; } .cxProg { margin-top: 0.4em; padding: 0.4em 0.6em; border-radius: 8px; background: rgba(0,0,0,0.3); font-size: 0.9em; }
+@media (max-width: 700px), (max-height: 480px) { .cxBody { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } .cxList { flex-direction: row; overflow-x: auto; overflow-y: hidden; max-height: 4.2em; } .cxItem { flex: none; } .cxItem small { display: none; } #cxViewWrap { height: clamp(130px, 30vh, 220px); } }
+#card { z-index: 60; } #clipWin { z-index: 62; } .clipWin { text-align: center; width: min(94vw, 760px); max-width: none; } #clipView { display: block; width: 100%; max-height: 62vh; border-radius: 10px; background: #000; margin: 0.4em 0; } #clipActs { display: contents; }
+body.clip #hud, body.clip #rpBar { visibility: hidden; } .cardWin { text-align: center; } #cardImg { display: block; margin: 0.4em auto; max-width: 100%; max-height: min(62vh, 70vw); border-radius: 10px; box-shadow: 0 6px 30px rgba(0,0,0,0.6); }
 /* Fassung 26 (Handy-Durchgang): Tippflächen kleiner Bedienelemente auf mindestens etwa 40 px vergrößern, ohne das Bild zu ändern
    (unsichtbarer Rand um die Taste). Obere Leiste: alle drei Tasten gleich hoch – die Reichweiten-Taste ragte oben aus dem Bild. */
 #top .key { min-height: 2em; }
@@ -625,6 +654,9 @@ body.replay #mini { top: calc(0.5em + env(safe-area-inset-top)); }
 <div id="app">
   <canvas id="view3d" hidden></canvas>
   <canvas id="view"></canvas>
+  <!-- Fassung 40: Fotomodus (photo.js) – eigene Eingabefläche und Regler; Kinomomente mit Balken -->
+  <div id="photo" hidden><div id="phLayer"></div><div id="phBar"><div id="phOrbit"><label><span>Drehen</span><input type="range" id="phYaw" min="-90" max="90" step="1" value="0"></label><label><span>Neigung</span><input type="range" id="phTilt" min="20" max="80" step="1" value="54"></label></div><button class="key arm" id="phShot">Aufnehmen</button><button class="key" id="phDone">Fertig</button></div></div>
+  <div id="cineBars"><i></i><i></i></div>
   <div id="hud" hidden>
     <div id="top">
       <div class="res" id="resIce"><span class="ico ice"></span><span id="rIce">0</span></div>
@@ -711,6 +743,7 @@ body.replay #mini { top: calc(0.5em + env(safe-area-inset-top)); }
           <button class="key" id="mSettings"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="#04060b"/><circle cx="15" cy="12" r="2" fill="#04060b"/><circle cx="8" cy="17" r="2" fill="#04060b"/></svg><span>Einstellungen</span></button>
           <button class="key" id="mHelp"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8"/><circle cx="12" cy="17" r="0.9" fill="currentColor" stroke="none"/></svg><span>Hilfe</span></button>
           <button class="key" id="mProfile"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/></svg><span>Profil</span></button>
+          <button class="key" id="mCodex"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/><path d="M9 7.5l3 1.8 3-1.8M12 9.3v2.7"/></svg><span>Kodex</span></button><!-- Fassung 40 -->
           <button class="key" id="mFeedback"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span>Rückmeldung</span></button>
         </div>
       </div>
@@ -905,9 +938,15 @@ body.replay #mini { top: calc(0.5em + env(safe-area-inset-top)); }
     <h2>Pause</h2>
     <p class="fine" id="pNote" hidden></p>
     <div id="pLog" hidden><div class="bSec">Funkprotokoll</div><ul id="pLogList"></ul></div>
-    <div class="row"><button class="key arm" id="pResume">Weiter</button><button class="key" id="pSettings">Einstellungen</button><button class="key" id="pHelp">Hilfe</button><button class="key" id="pFeedback">Rückmeldung</button></div>
+    <div class="row"><button class="key arm" id="pResume">Weiter</button><button class="key" id="pSettings">Einstellungen</button><button class="key" id="pHelp">Hilfe</button><button class="key" id="pFeedback">Rückmeldung</button><button class="key" id="pPhoto">Fotomodus</button></div>
     <div class="row" id="pSaveRow"><span class="lbl">Speichern</span><button class="key" id="pSave1">Platz 1</button><button class="key" id="pSave2">Platz 2</button><button class="key" id="pSave3">Platz 3</button></div>
     <div class="row"><button class="key" id="pRestart">Neustart</button><button class="key warn" id="pQuit">Hauptmenü</button><button class="key" id="pFull">Vollbild</button></div>
+  </div></div>
+  <!-- Fassung 40: Flottenkodex (codex.js) -->
+  <div class="ovl" id="codex" hidden><div class="win cxWin">
+    <div class="cxHead"><h2>Flottenkodex</h2><span id="cxCount" class="fine"></span><button class="key" id="cxClose">Schließen</button></div>
+    <div class="cxTabs" id="cxTabs"></div>
+    <div class="cxBody"><div class="cxList" id="cxList"></div><div class="cxDet"><div id="cxViewWrap"><canvas id="cxView"></canvas><canvas id="cxView2" hidden></canvas></div><div id="cxInfo"></div></div></div>
   </div></div>
   <div class="ovl" id="profWin" hidden><div class="win">
     <h2>Profil</h2>
@@ -922,6 +961,11 @@ body.replay #mini { top: calc(0.5em + env(safe-area-inset-top)); }
     <div id="pgStats"></div>
     <div class="bSec">Flottenfarbe</div>
     <div id="pgCols"></div>
+    <!-- Fassung 41: Google Play Spiele (pgs.js), nur in der App mit Projekt-ID -->
+    <div id="pgsBox" hidden><div class="bSec">Google Play Spiele</div>
+      <p class="fine">Freiwillig. Nach der Anmeldung gehen deine Erfolge, Ranglistenwerte und eine Sicherung deines Fortschritts an Google Play Spiele. Ohne Anmeldung verbindet sich das Spiel nicht.</p>
+      <div class="row"><span id="pgsState" class="fine"></span><button class="key arm" id="pgsIn">Anmelden</button><button class="key" id="pgsAch" hidden>Erfolge</button><button class="key" id="pgsLb" hidden>Ranglisten</button><button class="key" id="pgsOut" hidden>Trennen</button></div>
+    </div>
     <div class="row"><button class="key" id="pgClose">Schließen</button></div>
   </div></div>
   <div class="ovl" id="fbWin" hidden><div class="win">
@@ -946,7 +990,20 @@ body.replay #mini { top: calc(0.5em + env(safe-area-inset-top)); }
     <div id="endStats"></div>
     <div id="endProg" hidden></div>
     <div id="endCharts" hidden><canvas id="chFleet"></canvas><canvas id="chInc"></canvas></div>
-    <div class="row"><button class="key arm" id="eNext" hidden>Weiter</button><button class="key arm" id="eAgain">Noch einmal</button><button class="key" id="eReplay" hidden>Wiederholung</button><button class="key" id="eMenu">Hauptmenü</button></div>
+    <div class="row"><button class="key arm" id="eNext" hidden>Weiter</button><button class="key arm" id="eAgain">Noch einmal</button><button class="key" id="eReplay" hidden>Wiederholung</button><button class="key" id="eShare" hidden>Teilen</button><button class="key" id="eClip" hidden>Highlights</button><button class="key" id="eMenu">Hauptmenü</button></div>
+  </div></div>
+  <!-- Fassung 41: Gefechts-Highlights als Video (clip.js) -->
+  <div class="ovl" id="clipWin" hidden><div class="win clipWin">
+    <h2>Gefechts-Highlights</h2>
+    <div id="clipProg"><p class="fine" id="clipStat"></p><div class="bar prog"><i id="clipBar"></i></div><p class="fine">Die letzte Partie wird nachgespielt und an den spannendsten Stellen aufgenommen. Das dauert etwa eine Minute.</p></div>
+    <video id="clipView" controls playsinline hidden></video>
+    <div class="row"><span id="clipActs" hidden><button class="key arm" id="clipShare">Teilen</button><button class="key" id="clipSave">Speichern</button></span><button class="key" id="clipClose">Schließen</button></div>
+  </div></div>
+  <!-- Fassung 39: Siegkarte (card.js) -->
+  <div class="ovl" id="card" hidden><div class="win cardWin">
+    <h2 id="cardTitle">Siegkarte</h2>
+    <img id="cardImg" alt="">
+    <div class="row"><button class="key arm" id="cardShare">Teilen</button><button class="key" id="cardSave">Speichern</button><button class="key" id="cardClose">Schließen</button></div>
   </div></div>
   <div class="ovl" id="settings" hidden><div class="win">
     <h2>Einstellungen</h2>
@@ -955,6 +1012,8 @@ body.replay #mini { top: calc(0.5em + env(safe-area-inset-top)); }
     <div class="row"><span class="lbl">Geräusche</span><input type="range" id="sVol" min="0" max="100" step="5"><span id="sVolV"></span></div>
     <div class="row"><span class="lbl">Musik</span><input type="range" id="sMus" min="0" max="100" step="5"><span id="sMusV"></span></div>
     <div class="row"><span class="lbl">Sprachmeldungen</span><div class="seg" id="sVoice"></div></div><!-- Runde 18: Sprachmeldungen (sfx.js) -->
+    <div class="row"><span class="lbl">Funksprüche</span><div class="seg" id="sBarks"></div></div><!-- Fassung 39: Funksprüche der Völker -->
+    <div class="row" id="sRemindRow" hidden><span class="lbl">Erinnerung an den Tageseinsatz</span><div class="seg" id="sRemind"></div></div><!-- Fassung 39: nur App -->
     </div>
     <div class="setSec gfxSec"><h3>Grafik</h3>
     <div class="row"><span class="lbl">Darstellung</span><div class="seg" id="sGfx"></div></div>
@@ -976,6 +1035,7 @@ body.replay #mini { top: calc(0.5em + env(safe-area-inset-top)); }
     <div class="row"><span class="lbl">Farbenblind-Modus</span><div class="seg" id="sCb"></div></div>
     <div class="row"><span class="lbl">Kamera verschieben</span><div class="seg" id="sGlide"></div></div><!-- Fassung 37 -->
     <div class="row"><span class="lbl">Bildschirmwackeln</span><div class="seg" id="sShake"></div></div><!-- Fassung 37 -->
+    <div class="row"><span class="lbl">Kinomomente</span><div class="seg" id="sCine"></div></div><!-- Fassung 40: Kamerafahrt bei großen Momenten -->
     <div class="row"><span class="lbl">Einsteiger-Hinweise</span><div class="seg" id="sHints"></div></div><!-- Fassung 24 -->
     <div class="row"><span class="lbl">Sprache · Language</span><div class="seg" id="sLang"></div></div>
     </div>
@@ -1024,6 +1084,7 @@ body.replay #mini { top: calc(0.5em + env(safe-area-inset-top)); }
     <p><b>Superwaffe:</b> Mit Basis III und Labor II baubar (Reiter »Spezial«). Sie lädt lange. Exodus-Tor: versetzt alle Schiffe am Tor an einen Punkt der Karte. Massetreiber: schwerer Einschlag an einem Punkt, auch für eigene Schiffe gefährlich. Der Gegner wird gewarnt.</p>
     <p><b>Tastatur:</b> WASD/Pfeile verschieben, Rad zoomt, Rechtsklick befiehlt, Strg+Rechtsklick Angriffsmarsch, H Halt, G Stellung, X Erkunden, 1–5 Gruppen, Umschalt+Ziffer speichert, P Pause.</p>
     <p><b>Lizenzen:</b> Rift Armada verwendet three.js (MIT-Lizenz, © 2010–2024 three.js authors), die Schrift Barlow Condensed (SIL Open Font License 1.1, © 2017 The Barlow Project Authors) und für die Android-App Capacitor (MIT-Lizenz, © 2017–present Drifty Co.). Schiffe, Stationen, Karten, Bilder, Musik und Klänge sind eigens für das Spiel erzeugt. Alle Namen, Fraktionen und Figuren sind frei erfunden.</p>
+    <p>Stimmen: Sprachsynthese mit Kokoro (Apache-Lizenz 2.0) und den Piper-Stimmen »Thorsten« und »Kerstin« (CC0) sowie »MLS 6892« (CC BY 4.0, Multilingual LibriSpeech, OpenSLR 94).</p><!-- Fassung 39 -->
     <div class="row"><button class="key arm" id="helpClose">Schließen</button></div>
   </div></div>
   <div class="ovl" id="loading" hidden><div class="win"><h2>Lädt …</h2><p class="fine">Flotten und Stationen werden vorbereitet.</p><div class="loadTrack"><div id="loadBar"></div></div><p class="fine" id="loadPct">0 %</p></div></div>

@@ -19,7 +19,12 @@ function setText(el, s) { if (typeof el === 'string') el = $(el); s = String(s);
 function buzz(ms) { if (SET.vib === false) return; if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* nicht verfügbar */ } } }
 function clock(t) { return Math.floor(t / 60) + ':' + ('0' + Math.floor(t % 60)).slice(-2); }
 function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function issue(c) { c.p = UI.me; return issueCmd(UI.g, c); }
+function issue(c) {
+  c.p = UI.me; const r = issueCmd(UI.g, c);
+  /* Fassung 39: Funkspruch zum Bewegungs- oder Angriffsbefehl */
+  if (!r && c.u && c.u.length && (c.t === 'move' || c.t === 'attack' || c.t === 'artpos')) VOX.bark(c.t === 'attack' || c.am ? 'attack' : 'move', c.u.map(i => UI.g.byId.get(i)));
+  return r;
+}
 const ids = us => us.map(u => u.id);
 function isFoe(o) { return o >= 0 && UI.g.tm[o] !== UI.g.tm[UI.me]; }
 /* Farbenblind-Modus: gut unterscheidbare Farben (Okabe-Ito) je Partei statt der Fraktionsfarben */
@@ -40,6 +45,7 @@ function toast(msg, cls, ms) {
 const HINTS = {
   shields: ['Schilde', 'Schilde fangen Treffer ab und laden sich außerhalb des Kampfes wieder auf. Ist der Schild weg, trifft es den Rumpf. Beschädigte Schiffe zur Werft schicken: Sie repariert im Umkreis.'],
   crippled: ['Lahmlegen statt zerstören', 'Ein manövrierunfähiges Schiff treibt hilflos. Wähle Schiffe mit Marines und tippe es an, um es zu entern – erbeutete Schiffe gehören dann dir.'],
+  orient: ['Formation ausrichten', 'Nach einem Bewegungsbefehl vom Zielpunkt aus ziehen (mit der Maus: Rechtsklick ziehen), um die Formation in diese Richtung zu drehen. Die Schiffe schauen nach der Ankunft dorthin.'],
   wreck: ['Wracks', 'Zerstörte Schiffe hinterlassen Wracks. Frachter wählen und das Wrack antippen: Die Bergung bringt Rohstoffe.'],
   debris: ['Trümmerfeld', 'Schiffe im Trümmerfeld haben Deckung (−25 % Schaden) und sind schwer zu orten, fliegen aber langsamer. Jäger profitieren nicht davon.'],
   gate: ['Sprungtor', 'Fliege Schiffe durch die Mitte eines aktiven Tors, um zum verbundenen Tor zu springen. Tor antippen zeigt, wem es gehört.']
@@ -85,7 +91,7 @@ function bindHold(el, fn, tipHtml, altFn) {
 
 /* ------------------------------------------------------------------ Auswahl */
 function selShips() { const g = UI.g, out = []; for (const id of UI.sel) { const u = g.byId.get(id); if (u && !u.dead && u.k === 1) out.push(u); else UI.sel.delete(id); } return out; }
-function setSel(us) { UI.sel.clear(); for (const u of us) UI.sel.add(u.id); UI.selB = 0; UI.selS = 0; endMode(); hudSel(); }
+function setSel(us) { const fresh = us.some(u => !UI.sel.has(u.id)); UI.sel.clear(); for (const u of us) UI.sel.add(u.id); UI.selB = 0; UI.selS = 0; endMode(); hudSel(); if (fresh && us.length) VOX.bark('select', us); }   /* Fassung 39: Funkspruch bei neuer Auswahl */
 function selAdd(us) { for (const u of us) UI.sel.add(u.id); UI.selB = 0; hudSel(); }
 function selBldg(b) { UI.sel.clear(); UI.selB = b.id; UI.selS = 0; endMode(); hudSel(); }
 function selSite(o) { UI.sel.clear(); UI.selB = 0; UI.selS = o.id; endMode(); hudSel(); }
@@ -179,12 +185,18 @@ function order(us, hit, wx, wy) {
   }
   orderMove(us, wx, wy, false);
 }
-function orderMove(us, x, y, am) {
+function orderMove(us, x, y, am, fa) {
   if (!us.length) return;
-  const r = issue({ t: 'move', u: ids(us), x, y, am, form: UI.form });
+  const c = { t: 'move', u: ids(us), x, y, am, form: UI.form }; if (fa !== undefined) c.fa = fa;   /* Fassung 40: Blickrichtung */
+  const r = issue(c);
   if (r) { toast(L(r), 'warn'); SND.play('err'); return; }
   mark(x, y, am ? 'rgba(255,120,90,0.9)' : undefined); SND.play('order');
+  UI.lastMove = { x, y, am: !!am, ids: c.u, t: performance.now() };
+  if (us.length > 1 && fa === undefined) hint('orient');
 }
+/* Fassung 40: Ausrichten – Vorschau der Plätze und Blickrichtung beim Ziehen (UI.orient), Befehl beim Loslassen */
+function orientSet(o, sx, sy) { const w = R.s2w(sx, sy), d = Math.hypot(w.x - o.x, w.y - o.y); if (d * R.cam.z < 14) { UI.orient = null; return false; } UI.orient = { x: o.x, y: o.y, ang: Math.atan2(w.y - o.y, w.x - o.x), us: o.us, am: o.am }; return true; }
+function orientDone() { const o = UI.orient; UI.orient = null; if (!o) return false; const us = o.us.map(id => UI.g.byId.get(id)).filter(u => u && !u.dead && u.owner === UI.me); if (!us.length) return false; orderMove(us, o.x, o.y, o.am, o.ang); return true; }
 function finishBox(add) {
   const b = UI.box; UI.box = null;
   /* Fassung 24: winziger oder leerer Rahmen (Maus beim Klick leicht verrutscht) hebt die Auswahl auf wie ein Klick ins Leere */
@@ -309,7 +321,12 @@ function initInput() {
     PT.set(e.pointerId, { x, y, sx: x, sy: y, type: e.pointerType });
     if (mouse) {
       UI.hx = x; UI.hy = y;
-      if (e.button === 2) gest = { k: 'rpan', moved: false, ctrl: e.ctrlKey || e.metaKey };
+      if (e.button === 2) {
+        gest = { k: 'rpan', moved: false, ctrl: e.ctrlKey || e.metaKey };
+        /* Fassung 40: mit Auswahl auf freiem Raum: Ziehen richtet die Formation aus (sonst wie bisher Kamera ziehen) */
+        const us = selShips(), w = R.s2w(x, y);
+        if (us.length && UI.mode === 'normal' && !pickAt(w.x, w.y)) gest.ori = { x: w.x, y: w.y, us: ids(us), am: gest.ctrl };
+      }
       else if (e.button === 1) gest = { k: 'pan', moved: false };
       else if (UI.mode === 'place') { gest = { k: 'mplace' }; movePlace(x, y); }
       else if (UI.mode !== 'normal') gest = { k: 'mmode' };
@@ -317,7 +334,9 @@ function initInput() {
       return;
     }
     if (PT.size === 1) {
+      const lm = UI.lastMove, lq = lm && UI.mode === 'normal' && performance.now() - lm.t < 3500 ? R.w2s(lm.x, lm.y) : null;
       if (UI.mode === 'place') { gest = { k: 'ghost', moved: false }; movePlace(x, y); }
+      else if (lq && Math.hypot(lq.x - x, lq.y - y) < 44) gest = { k: 'oriT', moved: false, ori: { x: lm.x, y: lm.y, us: lm.ids, am: lm.am } };   /* Fassung 40: vom Zielpunkt aus ziehen richtet aus */
       else {
         gest = { k: 'pend', moved: false };
         /* Finger still halten: Angriffsmarsch dorthin (mit bewaffneter Auswahl), sonst Zielinfo */
@@ -327,7 +346,7 @@ function initInput() {
     } else if (PT.size === 2) {
       const [a, b] = [...PT.values()];
       if (gest && gest.tm) clearTimeout(gest.tm);
-      gest = { k: 'pinch', d0: ptDist(a, b), z0: R.cam.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+      gest = { k: 'pinch', d0: ptDist(a, b), z0: R.cam.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; UI.orient = null;
       UI.box = null;
     }
   });
@@ -346,7 +365,9 @@ function initInput() {
         break;
       case 'lpend': if (far) { UI.box = { x0: p.sx, y0: p.sy, x1: x, y1: y, add: gest.shift }; gest = { k: 'box' }; } break;
       case 'box': UI.box.x1 = x; UI.box.y1 = y; break;
-      case 'rpan': if (!gest.moved) { if (!far) break; gest.moved = true; }
+      case 'oriT': if (far || gest.moved) { gest.moved = true; orientSet(gest.ori, x, y); } break;
+      case 'orient': orientSet(gest.ori, x, y); break;
+      case 'rpan': if (!gest.moved) { if (!far) break; gest.moved = true; if (gest.ori) { gest.k = 'orient'; orientSet(gest.ori, x, y); break; } }
       // fällt durch
       case 'pan': {
         R.cam.x -= dx / R.cam.z; R.cam.y -= dy / R.cam.z; UI.camTravel += Math.hypot(dx, dy); R.clampCam();
@@ -376,7 +397,10 @@ function initInput() {
     }
     gest = null;
     if (e.type === 'pointercancel') { UI.box = null; return; }
+    if (e.type === 'pointercancel') UI.orient = null;
     switch (k) {
+      case 'orient': if (!orientDone()) { /* zu kurz gezogen: wie Rechtsklick */ const us = selShips(), w = R.s2w(p.sx, p.sy); if (us.length) orderMove(us, w.x, w.y, ctrl); } break;
+      case 'oriT': if (!moved || !orientDone()) { UI.orient = null; tap(p.x, p.y); } break;
       case 'pend': if (!held) tap(p.x, p.y); break;
       case 'lpend': {
         /* Maus: Linksklick ins Leere hebt die Auswahl auf (Befehle mit Rechtsklick); Wrack und Vorkommen bleiben anklickbar */
@@ -473,6 +497,8 @@ function cycleForm() { UI.form = UI.form === 'wedge' ? 'line' : UI.form === 'lin
 /* Fassung 22: Begleiten (dann Ziel antippen) und Rückzug bei Schaden je Schiff */
 function startEscort() { const us = selShips(); if (!us.length) return; if (UI.mode === 'escort') { endMode(); hudCmds(); return; } UI.mode = 'escort'; showInfo(L('Begleiten: eigenes Schiff oder eigene Station antippen'), 3000); hudCmds(); SND.play('click'); }
 function toggleAutoRet() { const us = selShips().filter(u => armed(u)); if (!us.length) return; const on = !us.every(u => u.autoRet); issue({ t: 'autoRet', u: ids(us), on }); toast(L(on ? 'Rückzug bei Schaden: an – unter 30 % Hülle zur Werft, repariert zurück' : 'Rückzug bei Schaden: aus')); SND.play('click'); hudCmds(); }
+/* Fassung 39: Schiff mit Namen (Großkampfschiffe, Helden der Legion) für Meldungen und Karten */
+function shipLabel(type, nm) { const d = SHIPS[type]; return (d ? L(d.name) : '') + (nm ? ' ' + qt(L(nm)) : ''); }
 /* Fassung 22: Rangboni als Text (Auswahlkarte und Hinweis) */
 function rankTxt(u, short) {
   if (!u.rank) { const nx = XP_RANKS[0]; return u.def.wpn.length && u.def.role !== 'fighter' ? L('Erfahrung {0}/{1} Abschüsse bis {2}', Math.floor(u.kills * 10) / 10, nx, L(RANK_NAMES[1])) : ''; }
@@ -719,7 +745,7 @@ function objTip(o) {
   const g = UI.g, who = o.owner >= 0 && g.players[o.owner] ? (o.owner === UI.me ? L('Du') : pname(o.owner) + (isFoe(o.owner) ? ' · ' + L('Feind') : ' · ' + L('Verbündet'))) : '';
   const col = o.owner >= 0 && g.players[o.owner] ? pcolor(g.players[o.owner]) : '#9ff0c0', hp = e => L('Hülle') + ' ' + Math.round(e.hull) + ' / ' + Math.round(e.hullMax) + (e.shieldMax ? ' · ' + L('Schild') + ' ' + Math.round(e.shield) + ' / ' + Math.round(e.shieldMax) : '');
   if (o.k === 2) { const lv = lvOf(o); return '<h4 style="color:' + col + '">' + esc(L(o.def.name)) + (o.spec ? ' · ' + esc(L(TSPEC[o.spec].name)) : '') + ' · ' + L('Stufe {0}', ROMAN[o.lv]) + '</h4><div class="cost">' + esc(who) + '</div><p>' + esc(L(o.def.desc)) + '</p><p class="fine">' + (o.done ? hp(o) : L('Im Bau') + ' ' + Math.round(o.prog * 100) + ' %') + (lv.energy ? ' · ' + L('Energie') + ' ' + (lv.energy > 0 ? '+' : '') + lv.energy : '') + (lv.wpn.length ? ' · ' + lv.wpn.length + ' ' + L(lv.wpn.length > 1 ? 'Waffen' : 'Waffe') : '') + '</p>'; }
-  if (o.k === 1) return '<h4 style="color:' + col + '">' + esc(L(o.def.name)) + (o.rank ? ' · ' + esc(L(RANK_NAMES[o.rank])) : '') + '</h4><div class="cost">' + esc(who) + '</div><p>' + esc(L(o.def.desc)) + '</p><p class="fine">' + hp(o) + (counterTxt(o.def) ? '<br>' + counterTxt(o.def) : '') + (o.rank ? '<br>' + esc(rankTxt(o)) : '') + '</p>';
+  if (o.k === 1) return '<h4 style="color:' + col + '">' + esc(shipLabel(o.type, o.nm || o.hero)) + (o.rank ? ' · ' + esc(L(RANK_NAMES[o.rank])) : '') + '</h4><div class="cost">' + esc(who) + '</div><p>' + esc(L(o.def.desc)) + '</p><p class="fine">' + hp(o) + (counterTxt(o.def) ? '<br>' + counterTxt(o.def) : '') + (o.rank ? '<br>' + esc(rankTxt(o)) : '') + '</p>';
   if (o.k === 3) return '<h4>' + L(o.kind === 'ice' ? 'Eis' : 'Erz') + '</h4><p>' + L('Vorrat') + ' ' + Math.round(o.amount) + ' / ' + Math.round(o.max) + '</p>';
   if (o.k === 6) return rockTip(o);   /* Fassung 22 */
   if (o.k === 5) return '<h4 style="color:#9ff0c0">' + L('Sprungtor') + '</h4><p>' + L({ dead: 'Erloschen – ein Bauschiff kann es mit Relikten wecken.', flicker: 'Flackert: öffnet sich alle 50 Sekunden kurz.', active: 'Aktiv' }[o.state] || '') + '</p>';
@@ -842,7 +868,7 @@ function hudSel() {
     const O = { escort: 'Begleitet', idle: 'Wartet', hold: 'Hält Stellung', move: 'Fliegt', amove: 'Angriffsmarsch', attack: 'Greift an', harvest: 'Baut ab', return: 'Liefert', build: 'Baut', board: 'Entert', explore: 'Erkundet', salvage: 'Birgt ein Wrack' };
     if (u.bq && u.bq.length) h += '<div class="sub" style="color:var(--acc2)">' + L('Bauliste: noch {0}', u.bq.length) + (u.bqW ? ' · ' + L('wartet auf Rohstoffe') : '') + '</div>'; /* Fassung 22 */
     if (d.cmdr) h += '<div class="cmdr">★ ' + esc(L(d.cmdr)) + '</div>';
-    else if (u.hero) h += '<div class="cmdr">' + esc(qt(L(u.hero))) + '</div>';
+    else if (u.hero || u.nm) h += '<div class="cmdr">' + esc(qt(L(u.hero || u.nm))) + (u.nk ? ' · ' + esc(L('{0} Abschüsse', u.nk)) : '') + '</div>';   /* Fassung 39: Name und Abschüsse */
     if (u.ion) h += '<div class="sub" style="color:var(--acc2)">' + L('Im Ionennebel: Schilde aus, Sicht nur im Nahbereich – für Feinde erst aus der Nähe zu sehen.') + '</div>';
     else if (inAsh(UI.g.map, u.x, u.y)) h += '<div class="sub" style="color:var(--bad)">' + L('Im Aschenebel: Schilde aus, die Hülle nimmt Schaden.') + '</div>';
     h += coverLine(u);   /* Fassung 22: In Deckung (Trümmerfeld) */
@@ -939,7 +965,12 @@ UI.consume = function (evs) {
   for (const e of evs) {
     const mine = e.owner === me;
     switch (e.t) {
-      case 'die': if (!e.quiet) { if (mine && e.type !== 'fighter') { UI.alertT = g.time; UI.alertPos = { x: e.x, y: e.y }; } } break;
+      case 'die': if (!e.quiet) {
+        if (mine && e.type !== 'fighter') { UI.alertT = g.time; UI.alertPos = { x: e.x, y: e.y }; }
+        /* Fassung 39: Verlust eines Veteranen oder Großkampfschiffs mit Namen; feindliches Großkampfschiff vernichtet */
+        if (mine && (e.rank || e.nm) && e.type !== 'fighter') { toast((e.rank ? L(RANK_NAMES[e.rank]) + ' ' : '') + L('{0} ist gefallen', shipLabel(e.type, e.nm)) + (e.nk ? ' · ' + L('{0} Abschüsse', e.nk) : ''), 'bad', 4500); R.ping(e.x, e.y, '#ffd27a'); VOX.say(e.rank ? 'vetLost' : 'capLost', e.rank ? 'Veteran verloren' : 'Großkampfschiff verloren', { prio: 2, wait: 0.3 }); }
+        else if (e.nm && isFoe(e.owner) && e.by >= 0 && g.tm[e.by] === g.tm[me] && visAt(g, me, e.x, e.y)) { toast(L('{0} vernichtet', shipLabel(e.type, e.nm)), 'good', 3500); VOX.say('capKill', 'Feindliches Großkampfschiff vernichtet', { prio: 2, wait: 0.3 }); }
+      } break;
       case 'bdie': if (mine) { toast(L('{0} verloren', L(BLDG[g.players[me].faction][e.role].name)), 'bad'); R.ping(e.x, e.y); UI.alertT = g.time; UI.alertPos = { x: e.x, y: e.y }; } break;
       case 'attack': if (mine && g.time - UI.alertT > 10) { UI.alertT = g.time; UI.alertPos = { x: e.x, y: e.y }; toast(L('Basis unter Beschuss! Leertaste oder Minikarte springt hin'), 'bad'); SND.play('alert'); buzz(40); } break;
       case 'built': if (mine) { SND.play('built'); toast(L('{0} fertig', L(BLDG[g.players[me].faction][e.role].name)), 'good', 2200); hudSel(); } break;
@@ -948,7 +979,7 @@ UI.consume = function (evs) {
       case 'wallDown': if (mine) toast(L('Ein Schildwall ist zusammengebrochen'), 'warn', 2500); break;   /* Fassung 22 */
       case 'research': if (mine) { SND.play('upgrade'); toast(L(e.free ? 'Geschenkt: {0}' : 'Erforscht: {0}', L(techDef(g.players[me].faction, e.id).name)), 'good', 4000); hudBuild(true); } break;
       case 'lowpower': if (mine) { SND.play('lowpower'); toast(L('Energiemangel: Reaktor bauen'), 'warn'); } break;
-      case 'rank': if (mine) SND.play('rank', e.x, e.y); break;
+      case 'rank': if (mine) { SND.play('rank', e.x, e.y); const d = SHIPS[e.type]; if (d && d.role !== 'fighter') { toast(L('{0} ist jetzt {1}', shipLabel(e.type, e.nm), L(RANK_NAMES[e.rank])) + ' ' + '★'.repeat(e.rank), 'good', 3500); VOX.say('rank', 'Beförderung', { prio: 1, wait: 0.5 }); } } break;   /* Fassung 39 */
       case 'elim': toast(L('{0} ist besiegt', pname(e.owner)), mine ? 'bad' : 'good', 5000); if (mine) SND.play('lose'); break;
       case 'aiattack': break;
       case 'over': showEnd(); break;
@@ -1021,7 +1052,8 @@ function showEnd() {
   else if (g.wave) { $('endText').textContent = won ? L('Das Siegel hält. {0} Wellen der Brood abgewehrt, Spielzeit {1}.', g.wave.n, clock(g.time)) : L('Das Siegel ist gefallen nach {0} Wellen. Die Brood strömt in den Kessel.', g.wave.cleared); }
   const st = $('endStats'); st.innerHTML = '<span></span><b>' + L('Abschüsse') + '</b><b>' + L('Verluste') + '</b>' + g.players.filter(p => !p.neutral).map(p => '<span style="color:' + pcolor(p) + '">' + esc(pname(p.id)) + '</span><span>' + p.stats.kills + ' / ' + p.stats.razed + '</span><span>' + p.stats.lost + ' / ' + p.stats.bLost + '</span>').join('');
   setText('eAgain', L(UI.kind === 'mp' ? 'Zur Lobby' : 'Noch einmal'));
-  setTimeout(() => { $('end').hidden = false; MUS.sting(won ? 'win' : 'lose'); SND.play(won ? 'win' : 'lose'); clearSave(); }, won ? 1200 : 1800);
+  setTimeout(() => { $('end').hidden = false; MUS.sting(won ? 'win' : 'lose'); SND.play(won ? 'win' : 'lose'); clearSave(); VOX.say(won ? 'win' : 'lose', won ? 'Sieg! Das Feld gehört uns' : 'Niederlage. Unsere Flotte ist geschlagen', { prio: 5, wait: 1.2 }); }, won ? 1200 : 1800);
+  cardSet(won, { sub: L(P.F.name) + ' · ' + (g.wave ? L('{0} Wellen überlebt', g.wave.cleared) : pname(UI.me)) });   /* Fassung 39: Siegkarte */
 }
 function setPaused(p, remote) {
   if (UI.attract || UI.endShown) return;
@@ -1052,7 +1084,7 @@ function gfxGuess() { try { const c = document.createElement('canvas'); if (!(c.
 function savePrefs() { try { localStorage.setItem('ra.prefs', JSON.stringify({ set: SET, menu: MENU })); } catch (e) { /* Speicher gesperrt */ } }
 /* Fassung 25: erweiterte Grafik-Einstellungen → Renderer (Schatten bleiben aus: im All ohne Boden kaum sichtbar) */
 function gfxOpts() {
-  return { lod: SET.lod || 'auto', bloom: SET.bloom || 'auto', halos: SET.halos !== false, trails: SET.trails !== false, booms: SET.booms !== false, hold: !!SET.hold, shake: SET.shake !== false, dust: SET.dust !== false,
+  return { lod: SET.lod || 'auto', bloom: SET.bloom || 'auto', halos: SET.halos !== false, trails: SET.trails !== false, booms: SET.booms !== false, hold: !!SET.hold, shake: SET.shake !== false, dust: SET.dust !== false && !UI.photo,
     shadows: false };
 }
 function applySet() {
@@ -1079,6 +1111,8 @@ function initSettings() {
     segInit('sSpeed', [[0.75, 'Langsam'], [1, 'Normal'], [1.5, 'Schnell'], [2, 'Sehr schnell']], () => SET.speed, v => { SET.speed = v; applySet(); savePrefs(); });
     segInit('sBars', [['auto', 'Bei Schaden'], ['all', 'Immer']], () => SET.bars, v => { SET.bars = v; applySet(); savePrefs(); });
     segInit('sVoice', [[true, 'An'], [false, 'Aus']], () => SET.voice !== false, v => { SET.voice = v; savePrefs(); if (v) VOX.test(); else VOX.stop(); });   /* Runde 18 */
+    segInit('sBarks', [[true, 'An'], [false, 'Aus']], () => SET.barks !== false, v => { SET.barks = v; savePrefs(); if (v) { VOX.bT = 0; VOX.bark('select', selShips && UI.g ? selShips() : []); } });   /* Fassung 39 */
+    if (typeof remSeg === 'function') remSeg();   /* Fassung 39: Erinnerung (nur App) */
     segInit('sGfx', [['3d', '3D'], ['2d', '2D']], () => SET.gfx || '3d', v => { SET.gfx = v; SET.gfxUser = true; applySet(); savePrefs(); if (v === '3d' && !R.mode3d) toast(L('3D ist auf diesem Gerät nicht verfügbar – es bleibt bei 2D.'), 'warn', 4000); });
     segInit('sQual', [['ultra', 'Ultra', L('starke Geräte')], ['auto', 'Hoch'], ['low', 'Sparsam']], () => SET.qual, v => { SET.qual = v; applySet(); savePrefs(); if (v === 'ultra') { const gi = R.mode3d && RA3D.gpu ? RA3D.gpu() : null; toast(gi && gi.low ? L('Diese Grafikkarte ist für Ultra zu schwach – empfohlen ist Hoch.') : L('Ultra: volle Auflösung, feinere Modelle und mehr Effekte – braucht mehr Akku. Fällt bei zu wenig Bildrate selbst auf Hoch zurück.'), gi && gi.low ? 'bad' : ''); } });
     /* Fassung 25: erweiterte Grafik */
@@ -1096,6 +1130,7 @@ function initSettings() {
     /* Fassung 37: Kamera mit Schwung (Wischen gleitet aus, Mausrad zoomt weich) und Bildschirmwackeln abschaltbar */
     segInit('sGlide', [[true, 'Mit Schwung'], [false, 'Direkt']], () => SET.glide !== false, v => { SET.glide = v; UI.glide = null; UI.zq = null; savePrefs(); });
     segInit('sShake', [[true, 'An'], [false, 'Aus']], () => SET.shake !== false, v => { SET.shake = v; applySet(); savePrefs(); });
+    segInit('sCine', [[true, 'An'], [false, 'Aus']], () => SET.cine !== false, v => { SET.cine = v; savePrefs(); if (!v && typeof cineStop === 'function') cineStop(); });   /* Fassung 40 */
     segInit('sCb', [[false, 'Aus'], [true, 'An']], () => !!SET.cb, v => { SET.cb = v; savePrefs(); if (R.drawMini) try { R.drawMini(); } catch (e) { /* nichts */ } });
     segInit('sVib', [[true, 'An'], [false, 'Aus']], () => SET.vib !== false, v => { SET.vib = v; savePrefs(); if (v) buzz(40); });
     segInit('sDmg', [[true, 'An'], [false, 'Aus']], () => SET.dmgIcons !== false, v => { SET.dmgIcons = v; savePrefs(); });   /* Fassung 22: Schadenssymbole */
@@ -1199,7 +1234,8 @@ function slotsFix() {
    nur einmal vorkommt, sonst feste Platzfarben */
 function slotPlayers() {
   const list = [{ faction: MENU.faction, human: true, team: MENU.team, slot: 0 }];
-  MENU.slots.forEach((q, i) => { if (q.f !== 'off') list.push({ faction: q.f, ai: q.lvl, team: q.team, slot: i + 1 }); });
+  /* Fassung 41: Persönlichkeit je KI-Platz; »Zufall« wird hier gezogen und steht damit in den Optionen (Wiederholung, Mehrspieler) */
+  MENU.slots.forEach((q, i) => { if (q.f !== 'off') list.push({ faction: q.f, ai: q.lvl, team: q.team, slot: i + 1, pers: q.pers && q.pers !== 'random' && AI_PERS[q.pers] ? q.pers : AI_PERS_IDS[(Math.random() * AI_PERS_IDS.length) | 0] }); });
   const facs = list.map(q => q.faction), dup = list.length > 4 || facs.some((f, i) => f === 'random' || facs.indexOf(f) !== i);
   list.forEach((q, i) => { if (dup) q.color = SLOT_COLS[i]; });
   return list;
@@ -1214,7 +1250,9 @@ function slotsRender() {
   MENU.slots.forEach((q, i) => {
     const el = row(L('KI') + ' ' + (i + 1)); if (q.f === 'off') el.classList.add('off');
     btn(el, 'fac', facName(q.f), () => { const order = ['off'].concat(SLOT_FACS); q.f = order[(order.indexOf(q.f) + 1) % order.length]; });
-    if (q.f !== 'off') { btn(el, 'lvl', L(['', 'Leicht', 'Mittel', 'Schwer'][q.lvl]), () => { q.lvl = q.lvl % 3 + 1; }); btn(el, 'tm', teamName(q.team), () => { q.team = (q.team + 1) % 5; }); }
+    if (q.f !== 'off') { btn(el, 'lvl', L(['', 'Leicht', 'Mittel', 'Schwer'][q.lvl]), () => { q.lvl = q.lvl % 3 + 1; });
+      const po = ['random'].concat(AI_PERS_IDS), pb = btn(el, 'prs', q.pers && AI_PERS[q.pers] ? '✦ ' + L(AI_PERS[q.pers].short) : '✦ ' + L('Zufall'), () => { q.pers = po[(po.indexOf(q.pers || 'random') + 1) % po.length]; }); pb.title = q.pers && AI_PERS[q.pers] ? L(AI_PERS[q.pers].desc) : L('Die KI bekommt einen zufälligen Charakter');   /* Fassung 41 */
+      btn(el, 'tm', teamName(q.team), () => { q.team = (q.team + 1) % 5; }); }
     box.appendChild(el);
   });
 }

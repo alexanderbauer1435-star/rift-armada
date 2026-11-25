@@ -6,6 +6,16 @@ apply plugin: 'com.android.application'
    eine unsignierte Release-Datei (nur zum Prüfen). */
 def envOr = { String k, String d -> def v = System.getenv(k); return (v != null && v.length() > 0) ? v : d }
 
+/* Fassung 41: Google Play Spiele nur, wenn app/pgs.json eine Projekt-ID enthält. Ohne ID bleibt die App wie bisher
+   (kein Google-SDK, keine Verbindung); mit ID wird src/pgs/java (Brücke RaGames) und play-services-games-v2 gebaut.
+   Das SDK startet auch dann erst, wenn der Spieler sich im Spiel anmeldet. */
+def pgsId = ''
+try {
+    def pf = rootProject.file('../pgs.json')
+    if (pf.exists()) { def pj = new groovy.json.JsonSlurper().parse(pf); pgsId = (pj.projectId ?: '').toString().trim() }
+} catch (Exception e) { pgsId = '' }
+def pgsOn = (pgsId ==~ /\d{6,}/)
+
 android {
     namespace = "com.riftarmada.game"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,6 +26,7 @@ android {
         versionCode Integer.parseInt(envOr('VERSION_CODE', '1'))
         versionName envOr('VERSION_NAME', '1.0.0')
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        resValue "string", "game_services_project_id", (pgsOn ? pgsId : "")
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -31,6 +42,12 @@ android {
                 keyAlias envOr('RA_KEY_ALIAS', 'riftarmada')
                 keyPassword envOr('RA_KEYSTORE_PASSWORD', '')  // PKCS12: Schlüssel- und Speicherpasswort sind gleich
             }
+        }
+    }
+    buildFeatures { resValues = true }
+    sourceSets {
+        main {
+            if (pgsOn) java.srcDirs += 'src/pgs/java'
         }
     }
     buildTypes {
@@ -58,6 +75,7 @@ dependencies {
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
     implementation project(':capacitor-cordova-android-plugins')
+    if (pgsOn) implementation "com.google.android.gms:play-services-games-v2:22.0.0"
 }
 
 apply from: 'capacitor.build.gradle'

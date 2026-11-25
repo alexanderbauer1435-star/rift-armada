@@ -1,0 +1,4 @@
+key;name_en;name_de;format;icon
+daily;Daily sortie – best time;Tageseinsatz – Bestzeit;Zeitformat, niedrigere Werte sind besser (Millisekunden);icons/lb_daily.png
+xp;Experience;Erfahrung;Zahl, höhere Werte sind besser;icons/lb_xp.png
+streak;Longest daily streak;Längste Serie;Zahl, höhere Werte sind besser;icons/lb_streak.png

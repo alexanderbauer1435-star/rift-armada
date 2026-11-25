@@ -27,7 +27,7 @@ SND.init = function () {
     SND.comp = comp;
     /* fünf Stereokanäle von links nach rechts; ohne StereoPanner alles in die Mitte */
     SND.bus = [-0.75, -0.38, 0, 0.38, 0.75].map(p => { if (!p || !c.createStereoPanner) return SND.master; const pn = c.createStereoPanner(); pn.pan.value = p; pn.connect(SND.master); return pn; });
-    SND.dst = SND.master; SND.loadSamples && setTimeout(() => SND.loadSamples(), 0);
+    SND.dst = SND.master; SND.loadSamples && setTimeout(() => { SND.loadSamples(); if (typeof VOX !== 'undefined' && VOX.preload) VOX.preload(); }, 0);
     sndReverb(c);
     MUS.init(c, comp);
     const len = Math.floor(c.sampleRate * 1.6), buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
