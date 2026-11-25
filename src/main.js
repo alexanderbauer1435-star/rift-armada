@@ -132,6 +132,38 @@ function toMenu() {
   menuRender();
   startAttract();
 }
+/* Fassung 37: Zwischenbilder. Die Simulation rechnet 30 Runden je Sekunde, der Bildschirm zeigt 60 oder mehr Bilder.
+   Vor jeder Runde merken wir Lage und Kurs aller Schiffe und Geschosse; gezeichnet wird mit dem Restanteil (_acc / STEP)
+   zwischen vorletzter und letzter Runde. Dazu werden die Lagen nur für die Dauer des Zeichnens vertauscht und danach
+   zurückgesetzt – Spielwerte, Speicherstände und Mehrspieler bleiben unberührt. Sprünge (Tor, Blinzeln, neue Schiffe)
+   und Runden ohne Merker werden nicht überblendet. */
+const IP = { g: null, s: new Map(), p: new WeakMap(), n: 0 }, IPS = [], IPP = [];
+function ipMark(g) {
+  if (IP.g !== g) { IP.g = g; IP.s.clear(); IP.p = new WeakMap(); }
+  const tk = g.tick;
+  for (const u of g.ships) { let a = IP.s.get(u.id); if (!a) IP.s.set(u.id, a = [0, 0, 0, 0]); a[0] = u.x; a[1] = u.y; a[2] = u.ang; a[3] = tk; }
+  for (const q of g.proj) { let a = IP.p.get(q); if (!a) IP.p.set(q, a = [0, 0, 0]); a[0] = q.x; a[1] = q.y; a[2] = tk; }
+  if (++IP.n % 300 === 0) for (const id of IP.s.keys()) { const u = g.byId.get(id); if (!u || u.dead) IP.s.delete(id); }
+}
+function ipApply(g, al) {
+  if (IP.g !== g || !(al < 0.999)) return;
+  const tk = g.tick - 1;
+  for (const u of g.ships) {
+    const a = IP.s.get(u.id); if (!a || a[3] !== tk) continue;
+    const dx = u.x - a[0], dy = u.y - a[1]; if (dx * dx + dy * dy > 6400) continue;
+    IPS.push(u, u.x, u.y, u.ang); u.x = a[0] + dx * al; u.y = a[1] + dy * al; u.ang = a[2] + angDiff(u.ang, a[2]) * al;
+  }
+  for (const q of g.proj) {
+    const a = IP.p.get(q); if (!a || a[2] !== tk) continue;
+    const dx = q.x - a[0], dy = q.y - a[1]; if (dx * dx + dy * dy > 6400) continue;
+    IPP.push(q, q.x, q.y); q.x = a[0] + dx * al; q.y = a[1] + dy * al;
+  }
+}
+function ipRestore() {
+  for (let i = 0; i < IPS.length; i += 4) { const u = IPS[i]; u.x = IPS[i + 1]; u.y = IPS[i + 2]; u.ang = IPS[i + 3]; }
+  for (let i = 0; i < IPP.length; i += 3) { const q = IPP[i]; q.x = IPP[i + 1]; q.y = IPP[i + 2]; }
+  IPS.length = 0; IPP.length = 0;
+}
 /* Mehrspieler: Runden rechnen, sobald die Befehle beider Geräte da sind. Wer zurückliegt, holt mit Extrarunden auf. */
 function mpFrame(g, dt) {
   _acc += dt;
@@ -140,7 +172,7 @@ function mpFrame(g, dt) {
   while (n < 8 && !g.over) {
     if (_acc < STEP && (mpBehind(g) < 2 || performance.now() - t0 > 8)) break;
     if (!mpReady(g)) { starved = true; if (_acc > STEP) _acc = STEP; break; }
-    mpStep(g); n++;
+    ipMark(g); mpStep(g); n++;
     _acc = Math.max(0, _acc - STEP);
     if (UI.g !== g) break;
     if (g.ev.length) { UI.consume(g.ev); R.consume(g.ev); g.ev.length = 0; }
@@ -228,7 +260,7 @@ function frame(t) {
     let n = 0;
     const maxN = UI.attract ? 8 : 4;
     while (_acc >= STEP && n < maxN) {
-      stepGame(g); n++; _acc -= STEP;
+      ipMark(g); stepGame(g); n++; _acc -= STEP;
       if (g.ev.length) { if (!UI.attract) UI.consume(g.ev); R.consume(g.ev); g.ev.length = 0; }
     }
     if (_acc > STEP * 2) _acc = 0;
@@ -249,11 +281,15 @@ function frame(t) {
       let mx = 0, my = 0;
       if (ks.KeyA || ks.ArrowLeft) mx -= 1; if (ks.KeyD || ks.ArrowRight) mx += 1;
       if (ks.KeyW || ks.ArrowUp) my -= 1; if (ks.KeyS || ks.ArrowDown) my += 1;
-      if (mx || my) { R.cam.x += mx * sp; R.cam.y += my * sp; R.clampCam(); }
+      if (mx || my) { R.cam.x += mx * sp; R.cam.y += my * sp; R.clampCam(); UI.glide = null; }
+      /* Fassung 37: Ausgleiten nach dem Wischen (Reibung ~4/s) und weicher Mausrad-Zoom (Rest je Bild zu einem Teil) */
+      if (UI.glide) { const gl = UI.glide, f = Math.exp(-dt * 4.2); R.cam.x += gl.vx * dt; R.cam.y += gl.vy * dt; gl.vx *= f; gl.vy *= f; R.clampCam(); if (Math.hypot(gl.vx, gl.vy) * R.cam.z < 14) UI.glide = null; }
+      if (UI.zq) { const q = UI.zq, st = Math.abs(q.rem) < 0.004 ? q.rem : q.rem * Math.min(1, dt * 14); R.zoomAt(q.x, q.y, Math.exp(st)); q.rem -= st; if (q.rem === 0 || Math.abs(q.rem) < 1e-4) UI.zq = null; }
     }
   }
   const pm1 = performance.now();
-  R.frame(run ? dt : 0.0001, run ? dt : 0);
+  ipApply(g, Math.max(0, Math.min(1, _acc / STEP)));
+  try { R.frame(run ? dt : 0.0001, run ? dt : 0); } finally { ipRestore(); }
   PM.sim += pm1 - pm0; PM.draw += performance.now() - pm1; PM.n++;
   misUiFrame(dt, run && !UI.attract);
   MUS.tick();

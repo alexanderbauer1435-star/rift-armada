@@ -1010,5 +1010,10 @@
  "Zeichnen": "Rendu",
  "längstes Bild": "image la plus longue",
  " FPS @": " FPS @",
- " ms · ": " ms · "
+ " ms · ": " ms · ",
+ "Kamera verschieben": "Déplacement de la caméra",
+ "Mit Schwung": "Avec élan",
+ "Direkt": "Direct",
+ "Bildschirmwackeln": "Tremblement de l'écran",
+ "{0} im Hangar": "{0} dans le hangar"
 }

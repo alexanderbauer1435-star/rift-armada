@@ -305,6 +305,7 @@ function initInput() {
     const [x, y] = evPos(e), mouse = e.pointerType === 'mouse';
     if (mouse && (PT.size || e.button > 2)) return;
     try { cv.setPointerCapture(e.pointerId); } catch (er) { /* ohne Capture weiter */ }
+    UI.glide = null;   /* Fassung 37: Finger aufs Bild hält die gleitende Kamera an */
     PT.set(e.pointerId, { x, y, sx: x, sy: y, type: e.pointerType });
     if (mouse) {
       UI.hx = x; UI.hy = y;
@@ -347,7 +348,13 @@ function initInput() {
       case 'box': UI.box.x1 = x; UI.box.y1 = y; break;
       case 'rpan': if (!gest.moved) { if (!far) break; gest.moved = true; }
       // fällt durch
-      case 'pan': R.cam.x -= dx / R.cam.z; R.cam.y -= dy / R.cam.z; UI.camTravel += Math.hypot(dx, dy); R.clampCam(); break;
+      case 'pan': {
+        R.cam.x -= dx / R.cam.z; R.cam.y -= dy / R.cam.z; UI.camTravel += Math.hypot(dx, dy); R.clampCam();
+        /* Fassung 37: Wischgeschwindigkeit (Bildpunkte je s, geglättet) für das Ausgleiten */
+        const now = performance.now(), ms = Math.max(4, now - (gest.lt || now - 16)); gest.lt = now;
+        const ivx = dx / ms * 1000, ivy = dy / ms * 1000; gest.vx = gest.vx === undefined ? ivx : gest.vx * 0.55 + ivx * 0.45; gest.vy = gest.vy === undefined ? ivy : gest.vy * 0.55 + ivy * 0.45;
+        break;
+      }
       case 'ghost': gest.moved = true; movePlace(x, y); break;
       case 'mplace': movePlace(x, y); break;
     }
@@ -362,6 +369,11 @@ function initInput() {
     if (gest.k === 'done') { gest = PT.size === 0 ? null : { k: 'done' }; return; }
     const k = gest.k, moved = gest.moved, held = gest.held, ctrl = gest.ctrl;
     clearTimeout(gest.tm);
+    /* Fassung 37: losgelassen während der Bewegung → Kamera gleitet mit dem Schwung aus */
+    if ((k === 'pan' || (k === 'rpan' && moved)) && SET.glide !== false && e.type === 'pointerup' && gest.lt && performance.now() - gest.lt < 100) {
+      let vx = gest.vx || 0, vy = gest.vy || 0; const sp = Math.hypot(vx, vy);
+      if (sp > 160) { const m = Math.min(1, 4200 / sp); vx *= m; vy *= m; UI.glide = { vx: -vx / R.cam.z, vy: -vy / R.cam.z }; }
+    }
     gest = null;
     if (e.type === 'pointercancel') { UI.box = null; return; }
     switch (k) {
@@ -390,6 +402,7 @@ function initInput() {
     e.preventDefault();
     const [x, y] = evPos(e);
     if (e.ctrlKey) R.zoomAt(x, y, Math.exp(-clamp(e.deltaY, -60, 60) * 0.01));
+    else if (SET.glide !== false) { const s = Math.log(e.deltaY < 0 ? 1.12 : 1 / 1.12); UI.zq = { x, y, rem: (UI.zq ? UI.zq.rem : 0) + s }; }   /* Fassung 37: weich zoomen */
     else R.zoomAt(x, y, e.deltaY < 0 ? 1.12 : 1 / 1.12);
   }, { passive: false });
   cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -845,7 +858,7 @@ function hudSel() {
     else h += '<div class="sub">' + L(O[u.o.t] || u.o.t) + (u.o.t === 'attack' && u.o.sub ? ' → ' + L(SUB_NAMES[u.o.sub]) : '') + (d.wpn.length ? ' · ' + L(STANCES[u.stance | 0]) : '') + (u.kills ? ' · ' + u.kills + ' ' + L('Abschüsse') : '') + '</div>';
     if (u.crewMax) h += '<div class="crew"><span>' + L('Crew') + ' <b>' + Math.round(u.crew) + '</b>/' + u.crewMax + '</span>' + (d.marines ? '<span>' + L('Marines') + ' <b>' + Math.round(u.marines) + '</b></span>' : '') + (u.boarding > 0 ? '<span style="color:var(--bad)">' + L('Geentert') + ' ' + Math.round(u.boarding) + '</span>' : '') + '</div>';
     if (u.crewMax) h += '<div class="subs">' + SUBS.map(k => { const v = u.sub[k]; return '<span class="' + (v < 0.35 ? 'low' : v < 0.7 ? 'mid' : '') + (UI.subAim === k ? ' aim' : '') + '" title="' + esc(L(SUB_NAMES[k])) + '">' + SUB_ICON[k] + '<i><b style="width:' + Math.round(v * 100) + '%"></b></i></span>'; }).join('') + '</div>';
-    if (u.hangar) h += '<div class="sub">' + L(d.drone === 'cherub' ? 'Begleitdrohnen' : 'Jäger') + ' ' + u.hangar.n + ' / ' + hangarMax(UI.g, u) + '</div>';
+    if (u.hangar) h += '<div class="sub">' + L(d.drone === 'cherub' ? 'Begleitdrohnen' : 'Jäger') + ' ' + (u.hangar.n + (u.hangar.dock || 0)) + ' / ' + hangarMax(UI.g, u) + (u.hangar.dock ? ' · ' + L('{0} im Hangar', u.hangar.dock) : '') + '</div>';   /* Fassung 37 */
     if (u.adapt && Object.keys(u.adapt).length) h += '<div class="sub">' + L('Anpassung') + ': ' + Object.keys(u.adapt).map(k => ({ beam: 'Strahl', kin: 'Kanone', rail: 'Railgun', torp: 'Torpedo', pd: 'Abwehr' }[k] || k) + ' −' + Math.round(Math.min(0.5, u.adapt[k] * 0.012) * 100) + ' %').join(', ') + '</div>';
     if (u.abT.overload > 0 || u.abT.grush > 0 || u.abT.flak > 0 || u.abT.broadside > 0 || u.abT.invuln > 0 || u.dome > 0 || u.sprint > 0) h += '<div class="sub" style="color:var(--acc2)">' + L('Fähigkeit aktiv') + '</div>';
     else if (u.dis > 0) h += '<div class="sub" style="color:var(--warn)">' + L('Waffen aus') + ' ' + Math.ceil(u.dis) + ' s</div>';
@@ -1039,7 +1052,7 @@ function gfxGuess() { try { const c = document.createElement('canvas'); if (!(c.
 function savePrefs() { try { localStorage.setItem('ra.prefs', JSON.stringify({ set: SET, menu: MENU })); } catch (e) { /* Speicher gesperrt */ } }
 /* Fassung 25: erweiterte Grafik-Einstellungen → Renderer (Schatten bleiben aus: im All ohne Boden kaum sichtbar) */
 function gfxOpts() {
-  return { lod: SET.lod || 'auto', bloom: SET.bloom || 'auto', halos: SET.halos !== false, trails: SET.trails !== false, booms: SET.booms !== false, hold: !!SET.hold,
+  return { lod: SET.lod || 'auto', bloom: SET.bloom || 'auto', halos: SET.halos !== false, trails: SET.trails !== false, booms: SET.booms !== false, hold: !!SET.hold, shake: SET.shake !== false,
     shadows: false };
 }
 function applySet() {
@@ -1079,6 +1092,9 @@ function initSettings() {
     segInit('sFps', [[false, 'Aus'], [true, 'Bildrate'], ['perf', 'Leistung']], () => SET.fps === 'perf' ? 'perf' : !!SET.fps, v => { SET.fps = v; applySet(); savePrefs(); });   /* Fassung 35: dritte Stufe mit Rechenzeiten */   /* Fassung 24: Bildratenanzeige */
     segInit('sHints', [[false, 'Aus'], [true, 'An'], ['again', 'Neu zeigen']], () => SET.hints !== false, v => { if (v === 'again') { SET.seenTips = {}; SET.hints = true; toast(L('Hinweise werden wieder gezeigt')); } else SET.hints = v; savePrefs(); });
     segInit('sPwr', [['auto', 'Flüssig'], ['save', 'Akku sparen']], () => SET.pwr, v => { SET.pwr = v; savePrefs(); });
+    /* Fassung 37: Kamera mit Schwung (Wischen gleitet aus, Mausrad zoomt weich) und Bildschirmwackeln abschaltbar */
+    segInit('sGlide', [[true, 'Mit Schwung'], [false, 'Direkt']], () => SET.glide !== false, v => { SET.glide = v; UI.glide = null; UI.zq = null; savePrefs(); });
+    segInit('sShake', [[true, 'An'], [false, 'Aus']], () => SET.shake !== false, v => { SET.shake = v; applySet(); savePrefs(); });
     segInit('sCb', [[false, 'Aus'], [true, 'An']], () => !!SET.cb, v => { SET.cb = v; savePrefs(); if (R.drawMini) try { R.drawMini(); } catch (e) { /* nichts */ } });
     segInit('sVib', [[true, 'An'], [false, 'Aus']], () => SET.vib !== false, v => { SET.vib = v; savePrefs(); if (v) buzz(40); });
     segInit('sDmg', [[true, 'An'], [false, 'Aus']], () => SET.dmgIcons !== false, v => { SET.dmgIcons = v; savePrefs(); });   /* Fassung 22: Schadenssymbole */

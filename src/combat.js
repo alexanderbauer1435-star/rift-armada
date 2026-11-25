@@ -76,7 +76,7 @@ function nextWp(g, u, tx, ty, skip) {
 /* Steuern: zum Punkt drehen und Schub geben. arrive: am Ziel bremsen. Rückgabe: Abstand zum Punkt */
 function steer(g, u, px, py, dt, arrive, spCap) {
   const def = u.def, tf = g.players[u.owner].tfx, dx = px - u.x, dy = py - u.y, d = hyp(dx, dy);
-  const want = d > 1 ? datan2(dy, dx) : u.ang;
+  const want0 = d > 1 ? datan2(dy, dx) : u.ang, want = want0 + avoidOff(g, u, want0, d);   /* Fassung 37: Ausweichen */
   turnSmooth(u, want, def.turn * tf.turn * (1 - Math.min(0.5, u.v / Math.max(1, def.speed) * 0.45)), dt);
   const diff = Math.abs(angDiff(want, u.ang));
   let top = def.speed * tf.speed * (u.cls === 0 && inField(g.map, u.x, u.y) ? 0.5 : 1) * (0.3 + 0.7 * u.sub.drive) * (u.abT.grush > 0 || u.abT.lunge > 0 ? 2 : 1) * (u.sprint > 0 ? 1.6 : 1) * (u.frenzy > 0 ? 1.4 : 1) * (u.crus > 0 ? 1.3 : 1) * (u.pull ? 0.5 : 1) * (u.rfS || 1) * fcMul(g, u, 'speed') * (u.cov ? COVER_SLOW : 1);   /* Fassung 22: Trümmerfeld bremst */
@@ -102,6 +102,28 @@ function turnSmooth(u, want, rate, dt) {
   const nv = av + clamp(tgt - av, -ia * dt, ia * dt), st = nv * dt;
   if ((st >= 0) === (d >= 0) && Math.abs(st) >= Math.abs(d)) { u.ang = want; u.av = dt > 0 ? d / dt : 0; return; }
   u.ang += st; u.av = nv;
+}
+/* Fassung 37: vorausschauendes Ausweichen. Liegt ein anderes, nicht viel kleineres Schiff vor dem Bug im Fahrweg (und
+   fährt es nicht ohnehin gleich schnell in dieselbe Richtung), lenkt das Schiff sanft zur freien Seite – je näher und
+   mittiger, desto stärker (höchstens 0,7 rad). Alle 3 Runden geprüft, dazwischen weich nachgeführt. Jäger und
+   Schwärme weichen nicht aus; kurz vor dem Ziel auch nicht (sonst kreisen sie um belegte Plätze). */
+function avoidOff(g, u, want, d) {
+  const def = u.def;
+  if (def.role === 'fighter' || def.swarm || d < def.r * 2 + 30 || u.v < 6) { u.avT = 0; u.avo = (u.avo || 0) * 0.7; if (Math.abs(u.avo) < 1e-3) u.avo = 0; return u.avo; }
+  if ((g.tick + u.id) % 3 === 0) {
+    const look = Math.min(d, def.r * 2.5 + u.v * 0.9), fx = dcos(want), fy = dsin(want); let best = 0, bd = 1e9;
+    nearShips(g, u.x + fx * look * 0.5, u.y + fy * look * 0.5, look * 0.5 + def.r + 30, v => {
+      if (v === u || v.def.role === 'fighter' || v.def.swarm || v.def.r < def.r * 0.45) return false;
+      const rx = v.x - u.x, ry = v.y - u.y, ahead = rx * fx + ry * fy; if (ahead <= 0 || ahead > look) return false;
+      const side = -rx * fy + ry * fx, clear = (def.r + v.def.r) * 1.05; if (Math.abs(side) >= clear) return false;
+      if (v.v > u.v * 0.85 && Math.cos(v.ang - want) > 0.7) return false;
+      if (ahead < bd) { bd = ahead; best = (side >= 0 ? -1 : 1) * (1 - Math.abs(side) / clear * 0.6) * (1 - ahead / look * 0.7); }
+      return false;
+    });
+    u.avT = clamp(best * 0.8, -0.7, 0.7);
+  }
+  u.avo = (u.avo || 0) + ((u.avT || 0) - (u.avo || 0)) * 0.3;
+  return u.avo;
 }
 function brake(u, dt) { u.v = Math.max(0, u.v - u.def.accel * 1.8 * dt); }
 function face(u, want, dt) { turnSmooth(u, want, u.def.turn, dt); }
@@ -416,13 +438,55 @@ function updateHangar(g, u, dt) {
   h.ids = h.ids.filter(id => { const f = g.byId.get(id); return f && !f.dead; });
   h.n = h.ids.length;
   const want = hangarMax(g, u);
-  if (h.n < want) { h.t += dt; if (h.t >= (u.def.drone === 'cherub' ? 14 : 6)) { h.t = 0; const a = u.ang + Math.PI; const f = addShip(g, u.def.drone || 'fighter', u.owner, u.x + dcos(a) * (u.def.r + 8), u.y + dsin(a) * (u.def.r + 8), u.ang); f.par = u.id; f.slot = h.ids.length; h.ids.push(f.id); } }
+  if (u.def.drone === 'cherub') {   /* Begleitdrohnen der Legion: wie bisher, nur mit Startbild */
+    if (h.n < want) { h.t += dt; if (h.t >= 14) { h.t = 0; const a = u.ang + Math.PI, x = u.x + dcos(a) * (u.def.r + 8), y = u.y + dsin(a) * (u.def.r + 8); const f = addShip(g, 'cherub', u.owner, x, y, u.ang); f.par = u.id; f.slot = h.ids.length; h.ids.push(f.id); ev(g, 'launch', { id: f.id, par: u.id, x, y, ang: u.ang, owner: u.owner }); } }
+    return;
+  }
+  /* Fassung 37: Jäger warten im Hangar (h.dock) und starten einzeln am Heck, sobald der Träger im Kampf ist; neu
+     gebaute kommen in den Hangar oder starten sofort. Nach dem Nachladen (h.rdy) erst wieder startklar. */
+  const dock = h.dock || 0, hot = carrierHot(g, u);
+  if (h.n + dock < want) { h.t += dt; if (h.t >= 6) { h.t = 0; if (hot) launchFighter(g, u, h); else h.dock = dock + 1; } }
+  if (hot && (h.dock || 0) > 0 && g.time >= (h.rdy || 0) && g.time >= (h.lt || 0)) { h.dock--; h.lt = g.time + 0.35; launchFighter(g, u, h); }
+}
+/* Fassung 37: Hangar am Heck, Kampflage des Trägers (Ziel, eigener Beschuss, Treffer oder Feind in 420; alle 15 Runden geprüft,
+   hält 5 s nach), Start und Landung. Ohne Gegner kehren Jäger nach 3 s heim, nach 45 s Einsatz zum Nachladen (3 s). */
+const DOCK_HOT = 5, SORTIE = 45, REARM = 3;
+function hangarBay(u) { const a = u.ang + Math.PI, d = u.def.r * 0.55; return [u.x + dcos(a) * d, u.y + dsin(a) * d]; }
+function carrierHot(g, u) {
+  if ((g.tick + u.id) % 15 === 0) { const t = u.tgt ? g.byId.get(u.tgt) : null; if ((t && !t.dead) || g.time - (u.fireT === undefined ? -99 : u.fireT) < 3 || g.time - (u.hitT === undefined ? -99 : u.hitT) < 3 || acquire(g, u, 420)) u.hotT = g.time; }
+  return isHot(g, u);
+}
+function isHot(g, u) { return g.time - (u.hotT === undefined ? -99 : u.hotT) < DOCK_HOT; }
+function launchFighter(g, u, h) {
+  const b = hangarBay(u), side = h.side = -(h.side || 1), a = u.ang + Math.PI + side * 0.55;
+  const f = addShip(g, 'fighter', u.owner, b[0], b[1], a); f.par = u.id; f.slot = h.ids.length; f.v = f.def.speed * 0.75; f.sortie = 0; h.ids.push(f.id); h.n = h.ids.length;
+  ev(g, 'launch', { id: f.id, par: u.id, x: b[0], y: b[1], ang: a, owner: u.owner });
+}
+function landFighter(g, u, par) {
+  const h = par.hangar, b = hangarBay(par);
+  ev(g, 'land', { id: u.id, par: par.id, x: u.x, y: u.y, ang: u.ang, v: u.v, bx: b[0], by: b[1], owner: u.owner, type: u.type });
+  h.ids = h.ids.filter(i => i !== u.id); h.n = h.ids.length; h.dock = (h.dock || 0) + 1;
+  if (u.ret === 2) h.rdy = Math.max(h.rdy || 0, g.time + REARM);
+  removeShip(g, u);
 }
 function fighterStep(g, u, dt) {
   const par = g.byId.get(u.par), def = u.def, m = g.map;
   if (!par || par.dead) { u.hull -= u.hullMax * dt / 12; if (u.hull <= 0) { kill(g, u, null, -1); return; } }
   let t = u.tgt ? g.byId.get(u.tgt) : null;
   if (lostTgt(g, u, t) || (par && hyp(t.x - par.x, t.y - par.y) > 420)) { t = null; u.tgt = 0; }
+  /* Fassung 37: Heimflug und Landung (nur Jäger mit Hangar, nicht die Begleitdrohnen) */
+  if (par && !par.dead && par.hangar && def.id !== 'cherub') {
+    u.sortie = (u.sortie || 0) + dt;
+    if (!u.ret) { u.idleT = t ? 0 : (u.idleT || 0) + dt; if ((u.idleT > 3 && !isHot(g, par)) || u.sortie > SORTIE) { u.ret = u.sortie > SORTIE ? 2 : 1; u.tgt = 0; t = null; } }
+    else if (u.ret === 1 && isHot(g, par)) { u.ret = 0; u.idleT = 0; }
+    if (u.ret) {
+      const b = hangarBay(par), d = hyp(b[0] - u.x, b[1] - u.y);
+      if (d < par.def.r * 0.6 + 8 + par.v * 0.08) { landFighter(g, u, par); return; }   /* Trennkraft hält Jäger am Rumpfrand – dort ist das Hangartor */
+      steer(g, u, b[0], b[1], dt, d < 140, d < 90 ? par.v + 30 + d * 0.8 : 0);
+      if (u.v > 0.01) { u.x = clamp(u.x + dcos(u.ang) * u.v * dt, 8, m.w - 8); u.y = clamp(u.y + dsin(u.ang) * u.v * dt, 8, m.h - 8); }
+      return;
+    }
+  }
   if (!t && (g.tick + u.id) % 6 === 0) {
     const pt = par && par.tgt ? g.byId.get(par.tgt) : null;
     if (pt && !lostTgt(g, u, pt) && hyp(pt.x - u.x, pt.y - u.y) < 500) t = pt;
@@ -446,6 +510,8 @@ function fighterStep(g, u, dt) {
 
 /* ------------------------------------------------------------------ Auseinanderschieben
    Überlappende Schiffe stoßen einander ab; Stationen und Felsen schieben Schiffe hinaus. */
+/* Fassung 37: Überlappung je Runde nur zu 55 % auflösen – weicher, ohne Zappeln in dichten Pulks (Ausweichen hält Abstand) */
+const SEP_K = 0.55;
 function separate(g) {
   const cells = g.cells, used = g.cellsUsed, gw = g.gw2, gh = g.gh2;
   const pairs = (a, b) => {
@@ -454,7 +520,7 @@ function separate(g) {
       for (let j = (a === b ? i + 1 : 0); j < b.length; j++) {
         const v = b[j], dx = v.x - u.x, dy = v.y - u.y, rr = (u.def.r + v.def.r) * 0.9, d2 = dx * dx + dy * dy;
         if (d2 >= rr * rr || d2 === 0) continue;
-        const d = Math.sqrt(d2), push = (rr - d) * 0.5, nx = dx / d, ny = dy / d, wu = v.def.r / (u.def.r + v.def.r), wv = 1 - wu;
+        const d = Math.sqrt(d2), push = (rr - d) * 0.5 * SEP_K, nx = dx / d, ny = dy / d, wu = v.def.r / (u.def.r + v.def.r), wv = 1 - wu;
         u.x -= nx * push * wu * 2; u.y -= ny * push * wu * 2; v.x += nx * push * wv * 2; v.y += ny * push * wv * 2;
       }
     }
@@ -583,7 +649,7 @@ function artMove(g, u, t, dt) {
 }
 function fireArt(g, s, w, t) {
   if (s.abT.cloak > 0) { s.abT.cloak = 0; ev(g, 'decloak', { x: s.x, y: s.y, owner: s.owner, id: s.id }); }
-  s.fireT = g.time;
+  s.fireT = g.time; if (s.k === 1) s.aimId = t.id;   /* Fassung 37: Ziel für die Geschütztürme im Bild */
   const sp = (22 + tdist(s, t) * 0.03) * rankAcc(s), a0 = g.rng() * TAU, r0 = g.rng() * sp, tx = t.x + dcos(a0) * r0, ty = t.y + dsin(a0) * r0;
   const a = datan2(ty - s.y, tx - s.x), d = hyp(tx - s.x, ty - s.y);
   g.proj.push({ kind: 'art', x: s.x, y: s.y, ang: a, sp: w.speed, dmg: w.dmg * dmgMul(s) * (s.k === 1 ? shipMul22(g, s, w) : 1), owner: s.owner, sid: s.id, tid: t.id, tx, ty, d0: d, left: d, splash: w.splash, life: d / w.speed + 1, col: w.col, r: 5 });
@@ -596,7 +662,7 @@ function fireArt(g, s, w, t) {
 }
 function fireWeapon(g, s, i, w, t) {
   if (s.k === 1 && s.abT.cloak > 0) { s.abT.cloak = 0; ev(g, 'decloak', { x: s.x, y: s.y, owner: s.owner, id: s.id }); }
-  if (s.k === 1) s.fireT = g.time;
+  if (s.k === 1) { s.fireT = g.time; s.aimId = t.id; }   /* Fassung 37: Ziel für die Geschütztürme im Bild */
   const mul = dmgMul(s) * techMul(g, s, w) * (s.k === 1 && s.abT.overload > 0 && w.kind === 'beam' ? 1.4 : 1) * (s.k === 1 ? shipMul22(g, s, w) : 1);
   if (w.kind === 'beam') {
     if (!s.beams) s.beams = [];
@@ -948,7 +1014,7 @@ function abilityUse(g, u, id, t) {
     case 'reveal': g.reveals.push({ x: g.map.w / 2, y: g.map.h / 2, r: Math.max(g.map.w, g.map.h), owner: u.owner, until: g.time + A.dur }); break;
     case 'overload': u.abT.overload = A.dur; break;
     case 'surge': { const al = nearAllies(g, u, A.r); for (const e of al) if (e.shieldMax) e.shield = Math.min(e.shieldMax, e.shield + e.shieldMax * 0.25); for (const b of g.bldgs) if (!b.dead && b.owner === u.owner && b.shieldMax && hyp(b.x - u.x, b.y - u.y) <= A.r + b.def.r) b.shield = Math.min(b.shieldMax, b.shield + b.shieldMax * 0.25); break; }
-    case 'resupply': { if (!u.hangar) return false; const h = u.hangar; if (h.n >= u.def.hangar) return false; while (h.ids.length < u.def.hangar) { const a = u.ang + Math.PI + (h.ids.length - 3) * 0.3; const f = addShip(g, 'fighter', u.owner, u.x + dcos(a) * (u.def.r + 8), u.y + dsin(a) * (u.def.r + 8), u.ang); f.par = u.id; f.slot = h.ids.length; h.ids.push(f.id); } h.n = h.ids.length; break; }
+    case 'resupply': { if (!u.hangar) return false; const h = u.hangar; if (h.n + (h.dock || 0) >= u.def.hangar) return false; h.rdy = 0; while (h.ids.length + (h.dock || 0) < u.def.hangar) { const a = u.ang + Math.PI + (h.ids.length - 3) * 0.3; const f = addShip(g, 'fighter', u.owner, u.x + dcos(a) * (u.def.r + 8), u.y + dsin(a) * (u.def.r + 8), u.ang); f.par = u.id; f.slot = h.ids.length; h.ids.push(f.id); } h.n = h.ids.length; break; }
     case 'repair': { let best = null, bf = 0.999; const cand = nearAllies(g, u, A.r, e => e.owner === u.owner); cand.push(u); for (const e of cand) { const f = hurtFrac(e); if (f < bf) { bf = f; best = e; } } for (const b of g.bldgs) if (!b.dead && b.done && b.owner === u.owner && hyp(b.x - u.x, b.y - u.y) <= A.r + b.def.r) { const f = hurtFrac(b); if (f < bf) { bf = f; best = b; } } if (!best) return false; u.abx = best.id; u.abT.repair = A.dur; break; }
     case 'grush': { u.abT.grush = A.dur; if (u.def.flag) for (const e of nearAllies(g, u, 260)) if (e !== u) { e.abT.grush = A.dur; } break; }
     case 'flak': u.abT.flak = A.dur; break;
@@ -1040,7 +1106,7 @@ function abilityAuto(g, u) {
       case 'overload': case 'pierce': case 'lance': case 'barrage': case 'mark': go = fighting; break;
       case 'broadside': go = fighting && near < 300; break;
       case 'surge': go = u.shield < u.shieldMax * 0.4 || nearAllies(g, u, ABIL.surge.r, e => e.shieldMax && e.shield < e.shieldMax * 0.3).length > 0; break;
-      case 'resupply': go = !!u.hangar && u.hangar.n <= u.def.hangar / 2; break;
+      case 'resupply': go = !!u.hangar && u.hangar.n + (u.hangar.dock || 0) <= u.def.hangar / 2; break;
       case 'repair': go = hurtFrac(u) < 0.6 || nearAllies(g, u, ABIL.repair.r, e => hurtFrac(e) < 0.5).length > 0; break;
       case 'grush': go = o.t === 'attack' && near > 300 && near < 900 && (u.crew > u.crewMax * 0.6 || g.players[u.owner].tfx.grushFree); break;
       case 'sprint': go = (o.t === 'attack' || o.t === 'amove') && near > 350; break;

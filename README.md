@@ -47,6 +47,17 @@
   Rauch, Funken, Säure), Aufblitzen bei Hüllentreffern, große Schiffe brechen in zwei glühende Wrackhälften,
   Stationen explodieren in mehreren Schüben; Schadensbild im Schiffsbild zwischengespeichert. Balancing aus KI-Serien:
   Legion und Brood wirtschaften besser (Gleaner und Grazer laden mehr, Herald günstiger).
+- Fassung 37 (Version 1.0.37): flüssigere Bewegung und lebendigere Schiffe. (1) Zwischenbilder: die Simulation rechnet 30 Runden
+  je Sekunde; gezeichnet werden Schiffe und Geschosse mit dem Restanteil zwischen vorletzter und letzter Runde (main.js ipMark/
+  ipApply/ipRestore, Lagen nur während R.frame vertauscht; Sprünge > 80 nicht überblendet). (2) Geschütztürme (userData.turret,
+  senkrechte Achse) drehen je Schiff zum Ziel (bake shipAim: Ecken-Attribut tAim, Instanz-Attribut iAim; s.aimId beim Feuern),
+  Schwenkrate je Klasse, ohne Ziel zurück in Ruhelage, Rückstoß nach jedem Schuss. (3) Steuerdüsen mittlerer und großer Schiffe
+  beim Einleiten/Abfangen von Drehungen, Gegenschub vorn beim Bremsen, stärkeres Aufleuchten beim Anfahren (nicht Brood).
+  (4) Jäger des Haven warten im Hangar, starten einzeln am Heck, sobald der Träger im Kampf ist, fliegen ohne Gegner nach 3 s
+  heim und landen, nach 45 s Einsatz zum Nachladen (3 s); Start- und Landebild in 3D, Blitz in 2D; Hangaranzeige mit Zahl im
+  Hangar. Begleitdrohnen der Legion wie bisher. (5) Kamera gleitet nach dem Wischen aus, Mausrad zoomt weich; Einstellungen
+  »Kamera verschieben« (Mit Schwung/Direkt) und »Bildschirmwackeln« (An/Aus). (6) Vorausschauendes Ausweichen um Schiffe im
+  Fahrweg (avoidOff), Trennkraft löst Überlappung je Runde nur zu 55 %. Prüfungen tests/move37.js, tools/smooth37.js.
 - Fassung 36 (Version 1.0.36): weicher Tordurchflug und trägere große Schiffe. Tor: ein Abbild des Schiffs fliegt am Eintrittstor
   weiter und verschwindet Bug voran in der Torebene (Schnittkante in der Torfarbe), am Gegentor schiebt sich das Schiff Bug voran
   aus der Ebene und läuft auf seinen Platz aus; Zeit = Spielzeit, Triebwerksspur beginnt neu (keine Linie quer über die Karte);

@@ -157,7 +157,7 @@ function addShip(g, defId, owner, x, y, ang) {
     beams: null, dead: false, mine: 0, kills: 0, par: 0, born: g.time, cls: CLS_IDX[def.cls] || 0, wait: 0, pt: 0, fr: 0,
     sub: { drive: 1, wpn: 1, shield: 1, sensor: 1, life: 1 }, crew: def.crew, crewMax: def.crew, marines: def.marines ? Math.round(def.marines * p.tfx.marines) : 0, boarding: 0, boardBy: -1, derelict: false,
     abcd: {}, abT: {}, abx: 0, dis: 0, truce: 0, marked: 0, markT: -1, sprint: 0, dome: 0, auto: true, derT: 0, crus: 0, blessT: 0, pull: null, snapH: 0, snapS: 0, rampT: 0, rampTid: 0, resUsed: 0, adapt: null, acid: null, para: null, cocoon: null, frenzy: 0, until: 0, nocp: 0, hmul: 1,
-    autoRet: 0, hitT: -99, fireT: -99, av: 0   /* Fassung 22: Rückzug bei Schaden je Schiff, zuletzt getroffen / gefeuert (Rang-Reparatur außer Gefecht) */
+    autoRet: 0, hitT: -99, fireT: -99, av: 0, aimId: 0   /* Fassung 22: Rückzug bei Schaden je Schiff, zuletzt getroffen / gefeuert (Rang-Reparatur außer Gefecht) */
   };
   if (def.swarm && p.tfx.swarm) { u.hmul = (def.swarm + p.tfx.swarm) / def.swarm; u.hull *= u.hmul; u.hullMax *= u.hmul; }
   if (def.hero) { u.hero = HERO_NAMES[(p.heroIdx * 7 + owner * 3) % HERO_NAMES.length]; p.heroIdx++; }
@@ -1204,7 +1204,7 @@ function captureEntity(g, t, from, to) {
     t.owner = to; t.o = { t: 'idle' }; t.hx = t.x; t.hy = t.y; t.path = null; t.tgt = 0; t.grp = 0; t.derelict = false; t.marked = 0; t.truce = 0;
     if (t.mine) { const n = g.byId.get(t.mine); if (n) n.miners = Math.max(0, n.miners - 1); t.mine = 0; }
     if (t.dk) { const ref = g.byId.get(t.dk); if (ref) ref.docks = Math.max(0, ref.docks - 1); t.dk = 0; }
-    if (t.hangar) { for (const id of t.hangar.ids) { const f = g.byId.get(id); if (f && !f.dead) removeShip(g, f); } t.hangar.ids = []; t.hangar.n = 0; }
+    if (t.hangar) { for (const id of t.hangar.ids) { const f = g.byId.get(id); if (f && !f.dead) removeShip(g, f); } t.hangar.ids = []; t.hangar.n = 0; t.hangar.dock = 0; }
     g.players[to].stats.kills++;
     if (wasCrip) limpHome(g, t);
   } else {

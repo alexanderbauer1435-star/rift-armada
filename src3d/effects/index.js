@@ -203,6 +203,12 @@ const HQ = [], TQ = [];
 export function engineHalo(x, h, y, size, c, a) { if (haloOn()) HQ.push(x, h, y, size, c[0], c[1], c[2], a); }
 export function ribbon(x0, h0, y0, x1, h1, y1, w, c, a) { if (GFX.trails && detail > 0) TQ.push(x0, h0, y0, x1, h1, y1, w, c[0], c[1], c[2], a); }
 export function trailsOn() { return GFX.trails && detail > 0; }
+/* Fassung 37: Steuerdüse – kurzer, heller Gasstoß (Kern + Wolke) mit eigener Geschwindigkeit, bremst schnell ab */
+export function rcs(x, h, y, vx, vy, s, hex) {
+  if (detail <= 0) return; const c = col(hex);
+  spr(P.spr, x, h, y, vx, 0, vy, 0.18, s * 0.7, s * 1.4, c, 1, TILE.glow, CM.fixed, 6, 2.2);
+  spr(P.spr, x, h, y, vx * 1.25, 0, vy * 1.25, 0.5, s * 0.9, s * 2.8, c, 0.65, TILE.puff, CM.fixed, 4, 1.4, (Math.random() - 0.5) * 3);
+}
 export function rgb(hex) { return col(hex); }
 function flushQueues() {
   for (let i = 0; i < HQ.length; i += 8) B.halo.write(HQ[i], HQ[i + 1], HQ[i + 2], HQ[i + 3], 0, TILE.glow, HQ[i + 4], HQ[i + 5], HQ[i + 6], HQ[i + 7]);
@@ -405,6 +411,9 @@ export function event(e, g, view) {
   const pc = o => (view && view.pcol && o !== undefined && o >= 0) ? view.pcol(o) : '#ffffff';
   const shake = k => { if (view && view.shake) view.shake(k); };
   switch (e.t) {
+    /* Fassung 37: Hangar – Lichtblitz beim Start, kurzes Aufglühen nach der Landung */
+    case 'launch': flash(e.x, e.y, 9, '#dff4ff', 0.22, H.proj, TILE.glow, 1.3); spark(e.x, e.y, 4, 60, '#bfe9ff', 0.3); break;
+    case 'land': later.push({ at: now + 0.33, fn: () => glow(e.bx, e.by, H.proj, 6, 14, '#dff4ff', 0.3, 0.6) }); break;
     case 'die': if (!e.quiet) { const r = e.r || 12; light(e.x, e.y, H.proj, '#ffa050', e.big ? 3.2 : 1.6, e.big ? 320 : 170, e.big ? 1.1 : 0.6); explode(e.x, e.y, r, e.big, pc(e.owner), H.proj + r * 0.25); if (haloOn()) glow(e.x, e.y, H.proj + r * 0.3, r * 4, r * 7, '#ffb060', e.big ? 0.9 : 0.5, 0.32); if (e.big && GFX.bigBoom && detail > 0) bigBoom(e.x, e.y, r, pc(e.owner), H.proj + r * 0.25); if (e.big) { shake(6); later.push({ at: now + rnd(0.5, 0.9), fn: () => { fire(e.x + rnd(-r, r) * 0.5, e.y + rnd(-r, r) * 0.5, r * 0.5, 0.6, 2, H.proj + r * 0.3); smoke(e.x, e.y, r, 3, 2.2, H.proj + r * 0.3); } }); } } break;
     case 'bdie': {
       const r = e.r || 40, pcol = pc(e.owner); light(e.x, e.y, H.proj, '#ff9a48', 4, 420, 1.6);

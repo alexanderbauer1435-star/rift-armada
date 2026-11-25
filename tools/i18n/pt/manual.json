@@ -1010,5 +1010,10 @@
  "Zeichnen": "Desenho",
  "längstes Bild": "quadro mais longo",
  " FPS @": " FPS @",
- " ms · ": " ms · "
+ " ms · ": " ms · ",
+ "Kamera verschieben": "Mover a câmara",
+ "Mit Schwung": "Com inércia",
+ "Direkt": "Direto",
+ "Bildschirmwackeln": "Tremor do ecrã",
+ "{0} im Hangar": "{0} no hangar"
 }

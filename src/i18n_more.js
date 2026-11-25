@@ -2943,7 +2943,12 @@ const LANGS = {
     "Zeichnen": "Rendu",
     "längstes Bild": "image la plus longue",
     " FPS @": " FPS @",
-    " ms · ": " ms · "
+    " ms · ": " ms · ",
+    "Kamera verschieben": "Déplacement de la caméra",
+    "Mit Schwung": "Avec élan",
+    "Direkt": "Direct",
+    "Bildschirmwackeln": "Tremblement de l'écran",
+    "{0} im Hangar": "{0} dans le hangar"
   },
   es: {
     "Ziele": "Objetivos",
@@ -5885,7 +5890,12 @@ const LANGS = {
     "Zeichnen": "Dibujo",
     "längstes Bild": "fotograma más largo",
     " FPS @": " FPS @",
-    " ms · ": " ms · "
+    " ms · ": " ms · ",
+    "Kamera verschieben": "Desplazar la cámara",
+    "Mit Schwung": "Con inercia",
+    "Direkt": "Directo",
+    "Bildschirmwackeln": "Temblor de pantalla",
+    "{0} im Hangar": "{0} en el hangar"
   },
   it: {
     "Ziele": "Obiettivi",
@@ -8827,7 +8837,12 @@ const LANGS = {
     "Zeichnen": "Disegno",
     "längstes Bild": "frame più lungo",
     " FPS @": " FPS @",
-    " ms · ": " ms · "
+    " ms · ": " ms · ",
+    "Kamera verschieben": "Spostamento della visuale",
+    "Mit Schwung": "Con inerzia",
+    "Direkt": "Diretto",
+    "Bildschirmwackeln": "Scuotimento dello schermo",
+    "{0} im Hangar": "{0} nell'hangar"
   },
   pt: {
     "Ziele": "Objetivos",
@@ -11769,7 +11784,12 @@ const LANGS = {
     "Zeichnen": "Desenho",
     "längstes Bild": "quadro mais longo",
     " FPS @": " FPS @",
-    " ms · ": " ms · "
+    " ms · ": " ms · ",
+    "Kamera verschieben": "Mover a câmara",
+    "Mit Schwung": "Com inércia",
+    "Direkt": "Direto",
+    "Bildschirmwackeln": "Tremor do ecrã",
+    "{0} im Hangar": "{0} no hangar"
   },
   pl: {
     "Ziele": "Cele",
@@ -14711,6 +14731,11 @@ const LANGS = {
     "Zeichnen": "Rysowanie",
     "längstes Bild": "najdłuższa klatka",
     " FPS @": " FPS @",
-    " ms · ": " ms · "
+    " ms · ": " ms · ",
+    "Kamera verschieben": "Przesuwanie kamery",
+    "Mit Schwung": "Z bezwładnością",
+    "Direkt": "Bezpośrednio",
+    "Bildschirmwackeln": "Drganie ekranu",
+    "{0} im Hangar": "{0} w hangarze"
   },
 };

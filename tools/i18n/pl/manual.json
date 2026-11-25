@@ -1010,5 +1010,10 @@
  "Zeichnen": "Rysowanie",
  "längstes Bild": "najdłuższa klatka",
  " FPS @": " FPS @",
- " ms · ": " ms · "
+ " ms · ": " ms · ",
+ "Kamera verschieben": "Przesuwanie kamery",
+ "Mit Schwung": "Z bezwładnością",
+ "Direkt": "Bezpośrednio",
+ "Bildschirmwackeln": "Drganie ekranu",
+ "{0} im Hangar": "{0} w hangarze"
 }

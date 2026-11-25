@@ -50,7 +50,8 @@ export function updateCamera(dt) {
   }
   place();
 }
-export function shake(k) { if (!(k > 0)) return; CAM.shakeK = Math.max(CAM.shakeK * (CAM.shakeT / 0.5), k); CAM.shakeT = 0.5; }
+export function shake(k) { if (!(k > 0) || (S.gfx && S.gfx.shake === false)) return;   /* Fassung 37: abschaltbar */
+  CAM.shakeK = Math.max(CAM.shakeK * (CAM.shakeT / 0.5), k); CAM.shakeT = 0.5; }
 
 /* Welt (x, y) → Bildschirm; s = Pixel je Einheit an dieser Stelle; null hinter der Kamera */
 export function project(x, y, h = 0) {

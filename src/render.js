@@ -59,7 +59,7 @@ R.clampCam = function () {
   cam.x = vw >= ew + pad * 2 ? (ew - vw) / 2 : clamp(cam.x, -pad, ew - vw + pad);
   cam.y = vh >= eh + pad * 2 + pb + pt ? (eh - vh) / 2 : clamp(cam.y, -pad - pt, eh - vh + pad + pb);
 };
-R.center = function (x, y) { R.cam.x = x - R.cssW / R.cam.z / 2; R.cam.y = y - (R.cssH - R.padB * 0.5 + R.padT * 0.5) / R.cam.z / 2; R.clampCam(); };
+R.center = function (x, y) { UI.glide = null; R.cam.x = x - R.cssW / R.cam.z / 2; R.cam.y = y - (R.cssH - R.padB * 0.5 + R.padT * 0.5) / R.cam.z / 2; R.clampCam(); };
 R.s2w = function (sx, sy) { if (R.mode3d) { R.cam3(); const w = RA3D.unproject(sx, sy); if (w) return w; } return { x: R.cam.x + sx / R.cam.z, y: R.cam.y + sy / R.cam.z }; };
 R.w2s = function (x, y) { if (R.mode3d) { R.cam3(); const q = RA3D.project(x, y); if (q) return q; } return { x: (x - R.cam.x) * R.cam.z, y: (y - R.cam.y) * R.cam.z, s: R.cam.z }; };
 /* 3D-Kamera aus der 2D-Kamera ableiten: Weltpunkt in der Bildschirmmitte und Zoom */
@@ -355,6 +355,8 @@ R.consume = function (evs) {
     if (R.mode3d && e.x !== undefined && (R.vp < 0 || visAt(g, R.vp, e.x, e.y) || e.t === 'bdie' || e.t === 'strike' || e.t === 'superfire' || e.t === 'gateLance' || e.t === 'gateStorm' || e.t === 'wake' || e.t === 'breach' || e.t === 'gateDark' || e.t === 'gateOn')) { try { RA3D.event(e, g); } catch (err) { /* Effekt fehlt */ } }
     if (e.x !== undefined && R.vp >= 0 && !visAt(g, R.vp, e.x, e.y) && e.t !== 'bdie' && e.t !== 'attack' && e.t !== 'strike' && e.t !== 'superfire' && e.t !== 'supercharged' && !(e.t === 'captured' && (e.from === R.vp || e.to === R.vp)) && e.t !== 'gateLance' && e.t !== 'gateStorm' && e.t !== 'wake' && e.t !== 'siteWon' && e.t !== 'fortFall' && e.t !== 'gateOn' && e.t !== 'breach' && e.t !== 'gateDark') continue;
     switch (e.t) {
+      case 'launch': fxFlash(e.x, e.y, 10, 0.2, '#dff4ff'); break;   /* Fassung 37: Hangar */
+      case 'land': fxFlash(e.bx, e.by, 8, 0.25, '#dff4ff'); break;
       case 'die': if (!e.quiet) { fxExplode(e.x, e.y, e.r, e.big, pcol(e.owner)); if (e.big && R.detail > 0 && SHIPS[e.type] && !SHIPS[e.type].swarm) { const s = sprScale(), sc = shipSprite(e.type, SHIPS[e.type].f, 'wreck', s); fxHulk(e.x, e.y, e.ang || 0, sc, sc.width / s, e.vx, e.vy); } if (e.big && R.inView(e.x, e.y, 300)) R.shake = Math.max(R.shake, 6); } R.lastAct = { x: e.x, y: e.y, t: R.time }; break;
       case 'bdie': fxExplode(e.x, e.y, e.r * 0.8, true, pcol(e.owner)); fxSmoke(e.x, e.y, 14, e.r, 2.5); for (let i = 0; i < 3; i++) { const a = Math.random() * TAU, d = e.r * (0.3 + Math.random() * 0.5); fxLater(e.x + Math.cos(a) * d, e.y + Math.sin(a) * d, e.r * (0.35 + 0.15 * i), 0.22 + i * 0.28, i === 2); } if (R.inView(e.x, e.y, 400)) R.shake = Math.max(R.shake, 9); R.lastAct = { x: e.x, y: e.y, t: R.time }; break;
       case 'hit':
@@ -746,7 +748,7 @@ function frame2D(alpha, dt) {
   if (R.shake > 0) R.shake = Math.max(0, R.shake - dt * 14);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawBackground(ctx);
-  const sh = R.shake ? [(Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake] : [0, 0];
+  const sh = R.shake && SET.shake !== false ? [(Math.random() - 0.5) * R.shake, (Math.random() - 0.5) * R.shake] : [0, 0];   /* Fassung 37: abschaltbar */
   const S = R.dpr * cam.z;
   ctx.setTransform(S, 0, 0, S, (-cam.x + sh[0]) * S, (-cam.y + sh[1]) * S);
   const vw = R.cssW / cam.z, vh = R.cssH / cam.z, x0 = cam.x - 100, y0 = cam.y - 100, x1 = cam.x + vw + 100, y1 = cam.y + vh + 100;

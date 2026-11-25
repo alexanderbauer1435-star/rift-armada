@@ -543,6 +543,17 @@ export function bake(root, opts = {}) {
     root.userData.u = U; root.userData.heads = heads;
   }
   if (opts.drop) root.traverse(o => { for (const k of opts.drop) delete o.userData[k]; });
+  /* Fassung 37: Schiffe – Geschütztürme (userData.turret) mit senkrechter Achse bekommen je Ecke Drehpunkt und
+     Ruherichtung (Attribut tAim: an, Drehpunkt x, z, Ruhewinkel um Y); der Shader dreht sie je Instanz zum Ziel.
+     Seitlich oder schräg montierte Türme bleiben fest. */
+  let turs = null;
+  if (opts.shipAim) {
+    root.updateMatrixWorld(true); const iv = new THREE.Matrix4().copy(root.matrixWorld).invert(), tm = new THREE.Matrix4();
+    root.traverse(o => { if (!o.userData.turret || turs && turs.has(o)) return; for (let p = o.parent; p && p !== root; p = p.parent) if (p.userData.turret) return;
+      tm.multiplyMatrices(iv, o.matrixWorld); const e = tm.elements, ux = e[4], uy = e[5], uz = e[6], ul = Math.hypot(ux, uy, uz) || 1;
+      if (Math.abs(uy / ul) < 0.9) return;
+      (turs || (turs = new Map())).set(o, { x: e[12], z: e[14], rest: Math.atan2(e[8], e[10]) }); });
+  }
   /* Meshes mit Kindern: Körper abtrennen, Knoten wird Gruppe */
   const split = [];
   root.traverse(o => { if ((o.isMesh || o.isSprite) && o.children.length && !o.isInstancedMesh) split.push(o); });
@@ -591,14 +602,16 @@ export function bake(root, opts = {}) {
     const b = owner(o); if (!buckets.has(b)) buckets.set(b, new Map());
     const mm = buckets.get(b); if (!mm.has(key)) mm.set(key, { mat: c.mat, items: [], points: o.isPoints, shadow: false, recv: false, order: o.renderOrder, flame: !!fl, station: st });
     const e = mm.get(key); const hd = st ? upTo(o, 'aim') : null, ca = st ? upTo(o, 'chargeAt') : null;
-    e.items.push({ o, color: c.color, tile: c.tile, fl, head: hd ? heads.findIndex(h => h.node === hd) : -1, cat: ca ? ca.userData.chargeAt : -1 }); e.shadow ||= o.castShadow && !c.mat.isMeshBasicMaterial; e.recv ||= o.receiveShadow;
+    let tu = null; if (turs && !fl && !o.isPoints) for (let p = o; p && p !== root; p = p.parent) if (turs.has(p)) { tu = turs.get(p); break; }
+    if (tu) e.tur = true;
+    e.items.push({ o, color: c.color, tile: c.tile, fl, head: hd ? heads.findIndex(h => h.node === hd) : -1, cat: ca ? ca.userData.chargeAt : -1, tu }); e.shadow ||= o.castShadow && !c.mat.isMeshBasicMaterial; e.recv ||= o.receiveShadow;
   });
   for (const o of rm) o.parent.remove(o);
   const inv = new THREE.Matrix4(), rel = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3();
   for (const [b, mm] of buckets) {
     inv.copy(b.matrixWorld).invert();
     for (const e of mm.values()) {
-      const one = e.items.length === 1 && !e.items[0].color && !e.items[0].tile && !e.flame && !e.station && e.items[0].o.parent === b;
+      const one = e.items.length === 1 && !e.items[0].color && !e.items[0].tile && !e.flame && !e.station && !e.tur && e.items[0].o.parent === b;
       if (one) continue; /* schon ein einzelnes Mesh direkt am Besitzer */
       /* Attribute des Ergebnisses: alle gemeinsamen (position, normal, uv, color, vein, …); nicht indiziert */
       const first = e.items[0].o.geometry, names = Object.keys(first.attributes).filter(k => k !== 'color' || !e.items[0].color).sort((a, b) => (a === 'position' ? -1 : b === 'position' ? 1 : 0));
@@ -607,6 +620,7 @@ export function bake(root, opts = {}) {
       const needNormal = !e.points && !names.includes('normal'); if (needNormal) { names.push('normal'); sizes.normal = 3; }
       if (e.flame) { names.push('fdir', 'fphase'); sizes.fdir = 3; sizes.fphase = 1; }
       if (e.station) { names.push('aimIdx', 'aimPivot', 'cAt'); sizes.aimIdx = 1; sizes.aimPivot = 3; sizes.cAt = 1; }
+      if (e.tur) { names.push('tAim'); sizes.tAim = 4; }
       const fb = new THREE.Vector3(), fa = new THREE.Vector3(), fm = new THREE.Matrix4(), pv = new THREE.Vector3();
       let total = 0; for (const it of e.items) { const g = it.o.geometry; total += g.index ? g.index.count : g.attributes.position.count; }
       const out = {}; for (const k of names) out[k] = new Float32Array(total * sizes[k]);
@@ -632,6 +646,7 @@ export function bake(root, opts = {}) {
             else if (k === 'aimIdx') dst[base] = it.head >= 0 ? it.head : AIM_N - 1;
             else if (k === 'aimPivot') { if (it.head >= 0) { dst[base] = pv.x; dst[base + 1] = pv.y; dst[base + 2] = pv.z; } }
             else if (k === 'cAt') dst[base] = it.cat;
+            else if (k === 'tAim') { if (it.tu) { dst[base] = 1; dst[base + 1] = it.tu.x; dst[base + 2] = it.tu.z; dst[base + 3] = it.tu.rest; } }
             else if (a) { for (let c = 0; c < s; c++) dst[base + c] = a.array[vi * a.itemSize + c]; }
           }
           w++;

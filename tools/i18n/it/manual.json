@@ -1010,5 +1010,10 @@
  "Zeichnen": "Disegno",
  "längstes Bild": "frame più lungo",
  " FPS @": " FPS @",
- " ms · ": " ms · "
+ " ms · ": " ms · ",
+ "Kamera verschieben": "Spostamento della visuale",
+ "Mit Schwung": "Con inerzia",
+ "Direkt": "Diretto",
+ "Bildschirmwackeln": "Scuotimento dello schermo",
+ "{0} im Hangar": "{0} nell'hangar"
 }

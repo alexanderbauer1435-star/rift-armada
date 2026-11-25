@@ -2942,5 +2942,10 @@ const EN = {
   "Zeichnen": "Draw",
   "längstes Bild": "longest frame",
   " FPS @": " FPS @",
-  " ms · ": " ms · "
+  " ms · ": " ms · ",
+  "Kamera verschieben": "Camera panning",
+  "Mit Schwung": "With momentum",
+  "Direkt": "Direct",
+  "Bildschirmwackeln": "Screen shake",
+  "{0} im Hangar": "{0} in the hangar"
 };

@@ -27,7 +27,7 @@ import { ring, disc, line } from './overlay.js';
 const FAR_SHIP = [1.6, 1.05, 0.8], FAR_STATION = [1.2, 0.85, 0.7];
 const TAU = Math.PI * 2;
 const PT = { x: 0, y: 0 }, GL = [0, 0, 0];
-const E = { born: new Map(), now: 0, tpl: new Map(), sets: new Map(), stations: new Map(), prev: new Map(), domes: [], domeN: 0, domeMat: null, ghost: new Map(), ghostCur: [], gin: [], gout: new Map(), ruins: new Map(), fx: null, pcol: null, root: null };
+const E = { born: new Map(), now: 0, tpl: new Map(), sets: new Map(), stations: new Map(), prev: new Map(), domes: [], domeN: 0, domeMat: null, ghost: new Map(), ghostCur: [], gin: [], gout: new Map(), lch: new Map(), land: [], ruins: new Map(), fx: null, pcol: null, root: null };
 const M4 = new THREE.Matrix4(), M4b = new THREE.Matrix4(), POS = new THREE.Vector3(), SCL = new THREE.Vector3(1, 1, 1), EUL = new THREE.Euler(0, 0, 0, 'YZX'), QUAT = new THREE.Quaternion(), COL = new THREE.Color();
 const WHITE = new THREE.Color(1, 1, 1), TINT = { ion: new THREE.Color(), acid: new THREE.Color(0.75, 1.05, 0.6), gold: new THREE.Color(1.15, 1.0, 0.7) };
 export function setEffects(fx) { E.fx = fx; }
@@ -82,6 +82,9 @@ function traffic(g, dt, seen, pcol) {
 export function shipEvent(e, g) {
   if (e.id === undefined) return;
   if (e.t === 'ready') { E.born.set(e.id, E.now); return; }
+  /* Fassung 37: Jäger starten aus dem Hangar (klein und hell aus dem Heck) und landen (fliegen hinein und schrumpfen) */
+  if (e.t === 'launch') { E.lch.set(e.id, g ? g.time : 0); return; }
+  if (e.t === 'land') { if (E.land.length < 30) E.land.push({ type: e.type, owner: e.owner, x: e.x, y: e.y, ang: e.ang || 0, bx: e.bx, by: e.by, par: e.par, t0: g ? g.time : 0 }); return; }
   /* Fassung 36: Tordurchflug. Eintritt: ein Abbild fliegt am alten Ort weiter und taucht Bug voran durch die Torebene ein
      (der Teil hinter der Ebene wird verworfen, die Kante glüht in der Torfarbe). Austritt: das Schiff schiebt sich Bug voran
      aus der Ebene des Gegentors und läuft auf seinen Platz aus. Die Triebwerksspur beginnt neu. Zeit = Spielzeit (Pause
@@ -91,6 +94,31 @@ export function shipEvent(e, g) {
     if (e.from) { if (E.gin.length < 40) E.gin.push({ id: e.id, x: e.x, y: e.y, ang: e.ang || 0, v: e.v || 0, gx: e.gx, gy: e.gy, mode: e.mode, t0: gt }); }
     else E.gout.set(e.id, { t0: gt, gx: e.gx, gy: e.gy, ang: e.ang || 0, mode: e.mode });
   }
+}
+/* Fassung 37: Steuerdüsen mittlerer und großer Schiffe. Ändert sich die Drehrate (Drehung einleiten oder abfangen),
+   stoßen Bug und Heck kurz Gas zu entgegengesetzten Seiten aus; beim Bremsen arbeiten die Bugdüsen nach vorn.
+   Farbe je Volk, die Brood (Lebewesen) hat keine. Takt aus der Spielzeit der Simulation (u.av, u.v je Runde). */
+const RCS_COL = { alliance: '#e6f6ff', mars: '#fff0dc', legion: '#fff6dc', nexus: '#ead6ff', guardian: '#dcfff0' };
+function rcsStep(pv, u, def, t, dt, va, hy) {
+  const hex = RCS_COL[def.f]; if (!hex) return;
+  const av = u.av || 0, dAv = av - (pv.avL === undefined ? av : pv.avL); pv.avL = av;
+  if (Math.abs(dAv) > 0.012) { if (!pv.rcsA) pv.rcsA = { s: 0, until: 0 }; pv.rcsA.s = Math.sign(dAv); pv.rcsA.until = t + 0.22; }   /* Drehrate hat sich in dieser Runde spürbar geändert */
+  const dv = u.v - (pv.vL === undefined ? u.v : pv.vL); pv.vL = u.v;
+  if (dv < -def.accel * 0.02) pv.rcsB = t + 0.2;
+  if (t - (pv.rcsT || 0) < 0.075) return;
+  const fx = Math.cos(va), fy = Math.sin(va), px = -fy, py = fx, L = def.len, w = Math.max(def.r * 0.42, L * 0.12), s = 1.8 + L * 0.04, ve = 26 + L * 0.25, ux = fx * u.v, uy = fy * u.v;
+  let did = false;
+  if (pv.rcsA && t < pv.rcsA.until) {
+    const sg = pv.rcsA.s, bx = u.x + fx * L * 0.4, by = u.y + fy * L * 0.4, sx = u.x - fx * L * 0.38, sy = u.y - fy * L * 0.38;
+    E.fx.rcs(bx - px * sg * w, hy + 0.6, by - py * sg * w, ux - px * sg * ve, uy - py * sg * ve, s, hex);   /* Bug: Ausstoß gegen die Drehrichtung */
+    E.fx.rcs(sx + px * sg * w, hy + 0.6, sy + py * sg * w, ux + px * sg * ve, uy + py * sg * ve, s, hex);   /* Heck: zur anderen Seite */
+    did = true;
+  }
+  if (pv.rcsB && t < pv.rcsB) {
+    for (const k of [-1, 1]) { const bx = u.x + fx * L * 0.44 + px * k * w * 0.6, by = u.y + fy * L * 0.44 + py * k * w * 0.6; E.fx.rcs(bx, hy + 0.4, by, ux + (fx * 0.85 + px * k * 0.35) * ve, uy + (fy * 0.85 + py * k * 0.35) * ve, s * 0.9, hex); }
+    did = true;
+  }
+  if (did) pv.rcsT = t;
 }
 const GATE_CUT = { bridge: 2, lock: 3, lance: 4 }, GV = { k: 1, x: 0, y: 0, owner: 0, abT: null, ion: 0 };
 /* Schräglage je Klasse: [Stärke je rad/s Drehung, Höchstwert, Nachführung je s] */
@@ -143,7 +171,10 @@ function dmgPatch(c) {
     if (prev !== PROTO_OBC) prev.call(this, sh, r);
     sh.uniforms.uT = DMG_T;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vDmg; varying vec4 vCut; varying vec3 vDP; varying vec2 vWP; varying float vPh;\n#ifdef USE_INSTANCING\nattribute float iDmg; attribute vec4 iCut;\n#endif')
+      .replace('#include <common>', '#include <common>\nvarying float vDmg; varying vec4 vCut; varying vec3 vDP; varying vec2 vWP; varying float vPh;\n#ifdef USE_INSTANCING\nattribute float iDmg; attribute vec4 iCut; attribute vec4 tAim; attribute vec3 iAim;\nfloat tAimA() { if (iAim.z < 0.001 || tAim.x < 0.5) return 0.0; return (mod(iAim.x - tAim.w + 3.14159265, 6.2831853) - 3.14159265) * iAim.z; }\n#endif')
+      /* Fassung 37: Geschütztürme je Instanz zum Ziel drehen (um die senkrechte Achse durch ihren Drehpunkt), Rückstoß entlang des Rohrs */
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef USE_INSTANCING\n{ float tA = tAimA(); if (tA != 0.0) { float c = cos(tA), s = sin(tA); objectNormal = vec3(c * objectNormal.x + s * objectNormal.z, objectNormal.y, -s * objectNormal.x + c * objectNormal.z); } }\n#endif')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nif (tAim.x > 0.5 && iAim.z > 0.001) { float tA = tAimA(), c = cos(tA), s = sin(tA); vec2 d = transformed.xz - tAim.yz; transformed.xz = tAim.yz + vec2(c * d.x + s * d.y, -s * d.x + c * d.y); float ry = tAim.w + tA; transformed.xz -= vec2(sin(ry), cos(ry)) * iAim.y; }\n#endif')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvDP = position; vDmg = 0.0; vCut = vec4(0.0); vWP = vec2(0.0); vPh = fract(float(gl_InstanceID) * 0.618034);\n#ifdef USE_INSTANCING\nvDmg = iDmg; vCut = iCut; vWP = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xz;\n#endif');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vPh;\n' + DMG_GLSL)
@@ -201,14 +232,14 @@ function buildShip(def, color) {
 function tplOf(def, color) {
   const key = def.id + '|' + (color || '');
   let t = E.tpl.get(key); if (t) return t;
-  const root = bake(buildShip(def, color), { face: 'up', keep: keepFor('ship', S.detail), flames: true });
+  const root = bake(buildShip(def, color), { face: 'up', keep: keepFor('ship', S.detail), flames: true, shipAim: true });   /* Fassung 37: Türme drehbar */
   const parts = [];
   root.traverse(o => {
-    if (o.isMesh && !o.isInstancedMesh) parts.push({ node: o, geo: o.geometry, mat: o.material, flame: !!(o.material.userData && o.material.userData.isFlame), shadow: o.castShadow !== false && !o.material.transparent, order: o.renderOrder });
+    if (o.isMesh && !o.isInstancedMesh) parts.push({ node: o, geo: o.geometry, mat: o.material, flame: !!(o.material.userData && o.material.userData.isFlame), shadow: o.castShadow !== false && !o.material.transparent, order: o.renderOrder, tur: !!o.geometry.attributes.tAim });
     else if (o.isSprite || o.isPoints || o.isLine || o.isInstancedMesh) o.visible = false;
   });
   root.updateMatrixWorld(true);
-  t = { key, root, parts, def, color, t: -1, farParts: null }; E.tpl.set(key, t); return t;
+  t = { key, root, parts, def, color, t: -1, farParts: null, tur: parts.some(p => p.tur) }; E.tpl.set(key, t); return t;
 }
 /* Fassung 25: Triebwerkslage je Vorlage (Mitte und Spannweite der Flammen im Vorlagenraum) für Lichthof und Band */
 const ENG_COL = { alliance: '#7fd8ff', mars: '#ffb060', legion: '#ffd98a', nexus: '#d9b8ff', brood: '#b4ff3c', guardian: '#b8ffd8' };
@@ -298,11 +329,13 @@ function grow(s, cap) {
     if (p.flame) geo.setAttribute('iFlame', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('iDmg', new THREE.InstancedBufferAttribute(new Float32Array(cap), 1).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('iCut', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    /* Fassung 37: Zielwinkel, Rückstoß, Anteil – für jede Menge (der Shader liest es immer; ohne Turm bleibt es 0) */
+    geo.setAttribute('iAim', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(p.tur ? THREE.DynamicDrawUsage : THREE.StaticDrawUsage));
     const im = new THREE.InstancedMesh(geo, mat, cap); im.frustumCulled = false; im.castShadow = false; im.receiveShadow = false; im.renderOrder = p.order; im.count = 0;
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.setColorAt(0, WHITE); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
     /* schon in diesem Frame gesetzte Instanzen übernehmen */
-    if (old[j] && keep) { im.instanceMatrix.array.set(old[j].instanceMatrix.array.subarray(0, keep * 16)); if (old[j].instanceColor) im.instanceColor.array.set(old[j].instanceColor.array.subarray(0, keep * 3)); if (p.flame) geo.attributes.iFlame.array.set(old[j].geometry.attributes.iFlame.array.subarray(0, keep)); geo.attributes.iDmg.array.set(old[j].geometry.attributes.iDmg.array.subarray(0, keep)); geo.attributes.iCut.array.set(old[j].geometry.attributes.iCut.array.subarray(0, keep * 4)); }
-    im.visible = false; im.name = 'ships:' + s.kind; E.root.add(im);
+    if (old[j] && keep) { im.instanceMatrix.array.set(old[j].instanceMatrix.array.subarray(0, keep * 16)); if (old[j].instanceColor) im.instanceColor.array.set(old[j].instanceColor.array.subarray(0, keep * 3)); if (p.flame) geo.attributes.iFlame.array.set(old[j].geometry.attributes.iFlame.array.subarray(0, keep)); geo.attributes.iDmg.array.set(old[j].geometry.attributes.iDmg.array.subarray(0, keep)); geo.attributes.iCut.array.set(old[j].geometry.attributes.iCut.array.subarray(0, keep * 4)); if (p.tur) geo.attributes.iAim.array.set(old[j].geometry.attributes.iAim.array.subarray(0, keep * 3)); }
+    im.visible = false; im.name = 'ships:' + s.kind; im.userData.tur = !!p.tur; E.root.add(im);
     s.ims.push(im);
   });
   for (const im of old) { E.root.remove(im); dropGeo(im.geometry); im.dispose(); }
@@ -313,7 +346,7 @@ function dropGeo(geo) {
   geo.dispose();
 }
 /* eine Instanz (Schiff oder Wrack) anfügen: Lage M4, Farbe COL, Flammenfaktor k (−1 = keine Flammen) */
-function push(s, k, tint, dmg = 0, cut = 0, cx = 0, cz = 0, ca = 0) {
+function push(s, k, tint, dmg = 0, cut = 0, cx = 0, cz = 0, ca = 0, aim = 0, rec = 0, aon = 0) {
   if (s.n >= s.cap) grow(s, s.cap * 2);
   const i = s.n++, parts = s.parts;
   for (let j = 0; j < parts.length; j++) {
@@ -322,13 +355,14 @@ function push(s, k, tint, dmg = 0, cut = 0, cx = 0, cz = 0, ca = 0) {
     M4b.multiplyMatrices(M4, p.node.matrixWorld);
     if (p.flame) im.geometry.attributes.iFlame.setX(i, k < 0 ? 0 : 0.2 + k);
     const ga = im.geometry.attributes; ga.iDmg.array[i] = dmg; const cu = ga.iCut.array; cu[i * 4] = cut; cu[i * 4 + 1] = cx; cu[i * 4 + 2] = cz; cu[i * 4 + 3] = ca;
+    if (p.tur) { const ai = ga.iAim.array; ai[i * 3] = aim; ai[i * 3 + 1] = rec; ai[i * 3 + 2] = aon; }
     im.setMatrixAt(i, M4b); im.setColorAt(i, tint);
   }
 }
 function finish() {
   for (const s of E.sets.values()) {
     const n = s.n; s.last = n;
-    for (const im of s.ims) { im.count = n; im.visible = n > 0; if (n) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; const ga = im.geometry.attributes; if (ga.iFlame) ga.iFlame.needsUpdate = true; ga.iDmg.needsUpdate = true; ga.iCut.needsUpdate = true; } }
+    for (const im of s.ims) { im.count = n; im.visible = n > 0; if (n) { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; const ga = im.geometry.attributes; if (ga.iFlame) ga.iFlame.needsUpdate = true; ga.iDmg.needsUpdate = true; ga.iCut.needsUpdate = true; if (im.userData.tur) ga.iAim.needsUpdate = true; } }
     s.n = 0;
   }
 }
@@ -533,6 +567,8 @@ export function updateEntities(g, dt, t, view) {
     /* Fassung 24: Einsprung frisch gebauter Schiffe – kommt von hinten heran, wächst mit leichtem Überschwingen */
     let jx = 0, jy = 0, js = 1; const born = E.born.get(u.id);
     if (born !== undefined) { const a = (t - born) / 0.55; if (a >= 1 || a < 0) E.born.delete(u.id); else { const e = 1 - Math.pow(1 - a, 3); js = 0.15 + 0.85 * e + Math.sin(a * Math.PI) * 0.12; const back = (1 - e) * Math.max(60, def.len * 1.5); jx = -Math.cos(u.ang) * back; jy = -Math.sin(u.ang) * back; } }
+    const lc = E.lch.get(u.id);
+    if (lc !== undefined) { const a = (g.time - lc) / 0.45; if (a >= 1 || a < 0) E.lch.delete(u.id); else { const e = 1 - Math.pow(1 - a, 2); js *= 0.3 + 0.7 * e; } }
     /* Fassung 36: Austritt aus dem Sprungtor – Bug voran aus der Torebene, schnell heraus, läuft auf Reisefahrt aus */
     let cut = 0, ccx = 0, ccz = 0, cca = 0, gk = 0, sz = 1, noFl = false; const go = E.gout.get(u.id);
     if (go) { const a = (g.time - go.t0) / (0.55 + def.len * 0.0075);
@@ -552,11 +588,12 @@ export function updateEntities(g, dt, t, view) {
     if (!u.derelict && !u.dormant && !u.crip) {
       const boost = u.abT && u.abT.grush > 0 ? 1.8 : u.sprint > 0 ? 1.4 : 1;
       /* Fassung 24: Schub folgt der Beschleunigung (Stoß beim Anfahren), Stand = kleine Restflamme, Stufe 4 stottert */
-      const acc = dt > 0 ? (u.v - pv.v) / dt / Math.max(1, def.speed) : 0;
+      const acc = dt > 0 ? (u.v - pv.v) / dt / Math.max(1, hv ? def.accel * 1.4 : def.speed) : 0;   /* Fassung 37: schwere Schiffe gemessen an ihrem eigenen Schub */
       pv.surge += (Math.max(0, Math.min(1, acc * 1.6)) - pv.surge) * Math.min(1, dt * (acc > 0 ? 8 : 3));
       k = Math.min(1.6, u.v / Math.max(1, def.speed)) * boost + pv.surge * 0.9;
       if (stage === 4 && Math.sin(t * 17 + u.id) + Math.sin(t * 5.3 + u.id * 2) > 1.1) k *= 0.15;
       if (noFl) k = -1;   /* Heck noch hinter der Torebene */
+      if (hv && E.fx && E.fx.rcs && pv.lvl !== 2 && !go) rcsStep(pv, u, def, t, dt, va, POS.y);
     }
     pv.v = u.v;
     /* Farbe je Instanz */
@@ -569,7 +606,19 @@ export function updateEntities(g, dt, t, view) {
     if (S.ultra && E.fx && E.fx.glowAt) { GL[0] = GL[1] = GL[2] = 0; if (E.fx.glowAt(u.x, u.y, GL)) { COL.r += GL[0]; COL.g += GL[1]; COL.b += GL[2]; } }
     if (u.cloak || (u.abT && u.abT.cloak > 0)) { const f = 0.3 + 0.12 * Math.sin(t * 7 + u.id); COL.multiply(TINT.ion.setRGB(f * 0.8, f * 1.1, f * 1.6)); }
     if (gk > 0) COL.multiplyScalar(1 + 1.1 * gk * gk);
-    push(set, k, COL, u.derelict ? 0.55 : pv.dv, cut, ccx, ccz, cca);
+    if (lc !== undefined && g.time - lc < 0.45) COL.multiplyScalar(1 + 1.6 * (1 - (g.time - lc) / 0.45));
+    /* Fassung 37: Geschütztürme folgen dem Ziel (zuletzt beschossen, sonst Angriffsziel) mit begrenzter Schwenkrate je
+       Klasse; ohne Ziel schwenken sie in Ruhelage zurück. Rückstoß 0,25 s nach jedem Schuss. Winkel im Modellraum. */
+    let aim = 0, rec = 0, aon = 0;
+    if (pv.tp.tur && pv.lvl !== 2 && !u.derelict) {
+      let tg = u.aimId && g.time - (u.fireT || -99) < 3 ? g.byId.get(u.aimId) : null; if (!tg && u.tgt) tg = g.byId.get(u.tgt);
+      const has = !!(tg && !tg.dead), want = has ? va - Math.atan2(tg.y - u.y, tg.x - u.x) : 0;
+      if (has) { if (pv.ta === undefined || pv.ton < 0.02) pv.ta = want; else { const st = (def.cls === 'l' ? 1.3 : def.cls === 'm' ? 2.1 : 3.4) * dt, d = angDiff(want, pv.ta); pv.ta += Math.abs(d) <= st ? d : Math.sign(d) * st; } }
+      pv.ton = (pv.ton || 0) + ((has ? 1 : 0) - (pv.ton || 0)) * Math.min(1, dt * (has ? 2.6 : 0.9));
+      aim = pv.ta || 0; aon = pv.ton < 0.005 ? 0 : pv.ton;
+      const fa = g.time - (u.fireT === undefined ? -99 : u.fireT); if (fa >= 0 && fa < 0.25) rec = (1 - fa / 0.25) * (0.3 + def.len * 0.005);
+    }
+    push(set, k, COL, u.derelict ? 0.55 : pv.dv, cut, ccx, ccz, cca, aim, rec, aon);
     /* Fassung 25: Lichthof am Triebwerk und Triebwerksband */
     if (E.fx && E.fx.engineHalo && k > 0.05 && !go) {
       const en = engOf(pv.tp);
@@ -603,6 +652,15 @@ export function updateEntities(g, dt, t, view) {
     if (u.boarding > 0) { const n = Math.min(8, Math.ceil(u.boarding / 12)), c = pcol(u.boardBy); for (let i = 0; i < n; i++) { const a = t * 3 + i * TAU / n; ring(u.x, u.y, def.r * 0.7, c, 2.5, { a0: a - 0.1, a1: a + 0.1 }); } }
     if (u.cocoon) { const kk = 1 - u.cocoon.t / u.cocoon.t0, r = def.r * 1.3 + 4; disc(u.x, u.y, r * 1.1, '#6f4d85', 0.6); ring(u.x, u.y, r * 0.7, '#d6ff6a', 2, { a0: -Math.PI / 2, a1: -Math.PI / 2 + TAU * kk }); }
   }
+  /* Fassung 37: Landung – Abbild fliegt in 0,35 s in den Hangar (Heck des Trägers, folgt ihm) und schrumpft */
+  for (let i = E.land.length - 1; i >= 0; i--) {
+    const q = E.land[i], age = g.time - q.t0, a = age / 0.35, def = shipDef(q.type); if (!def || a >= 1 || a < 0) { E.land.splice(i, 1); continue; }
+    const par = g.byId.get(q.par); let bx = q.bx, by = q.by; if (par && !par.dead) { const pa = par.ang + Math.PI, d = par.def.r * 0.55; bx = par.x + Math.cos(pa) * d; by = par.y + Math.sin(pa) * d; }
+    GV.x = bx; GV.y = by; GV.owner = q.owner; GV.abT = null; GV.ion = 0; if (!vis(GV) || !inView(bx, by, 80, 10)) continue;
+    const e = a * a, x = q.x + (bx - q.x) * e, y = q.y + (by - q.y) * e, set = setOf(tplOf(def, pcol(q.owner)), 'normal', lodPick(x, 0, y, def.len));
+    POS.set(x, 1.2 - a * 1.5, y); EUL.set(0, Math.PI / 2 - q.ang, 0); QUAT.setFromEuler(EUL); SCL.setScalar(1 - 0.75 * a); M4.compose(POS, QUAT, SCL);
+    COL.setScalar(1 + 1.4 * a); push(set, 0.5 * (1 - a), COL, 0);
+  }
   /* Fassung 36: Eintritt ins Sprungtor – Abbild fliegt weiter und verschwindet Bug voran in der Torebene */
   for (let i = E.gin.length - 1; i >= 0; i--) {
     const q = E.gin[i], u = g.byId.get(q.id), def = u && !u.dead ? u.def : null; if (!def) { E.gin.splice(i, 1); continue; }
@@ -614,7 +672,7 @@ export function updateEntities(g, dt, t, view) {
     POS.set(x, Math.sin(t * 1.1 + u.id * 0.7) * (def.len < 40 ? 0.5 : 0.9), y); EUL.set(0, Math.PI / 2 - q.ang, 0); QUAT.setFromEuler(EUL); SCL.set(1, 1, 1 + 0.35 * f * f); M4.compose(POS, QUAT, SCL);
     COL.setScalar(1 + 1.3 * f * f); push(set, f > 0.85 ? -1 : 1 - f * 0.6, COL, 0, -(GATE_CUT[q.mode] || 2), q.gx, q.gy, q.ang);
   }
-  if ((E.sweep = (E.sweep || 0) + 1) % 30 === 0) { for (const id of E.prev.keys()) { const u = g.byId.get(id); if (!u || u.dead) E.prev.delete(id); } for (const [id, q] of E.gout) if (g.time - q.t0 > 3 || g.time < q.t0) E.gout.delete(id); }
+  if ((E.sweep = (E.sweep || 0) + 1) % 30 === 0) { for (const id of E.prev.keys()) { const u = g.byId.get(id); if (!u || u.dead) E.prev.delete(id); } for (const [id, q] of E.gout) if (g.time - q.t0 > 3 || g.time < q.t0) E.gout.delete(id); for (const [id, t0] of E.lch) if (g.time - t0 > 3 || g.time < t0) E.lch.delete(id); }
   /* Wracks */
   const ruinLive = new Set();
   for (const w of g.wrecks) {
@@ -711,7 +769,7 @@ export function updateEntities(g, dt, t, view) {
 export function clearEntities() {
   if (!E.root) return;
   for (const s of E.sets.values()) for (const im of s.ims) { E.root.remove(im); dropGeo(im.geometry); im.dispose(); }
-  E.sets.clear(); E.tpl.clear(); E.prev.clear(); E.born.clear(); E.gin.length = 0; E.gout.clear(); TR.list.length = 0; if (TR.body) { E.root.remove(TR.body); E.root.remove(TR.glow); } FARST.clear(); STPL.clear(); PRE.length = 0;
+  E.sets.clear(); E.tpl.clear(); E.prev.clear(); E.born.clear(); E.gin.length = 0; E.gout.clear(); E.lch.clear(); E.land.length = 0; TR.list.length = 0; if (TR.body) { E.root.remove(TR.body); E.root.remove(TR.glow); } FARST.clear(); STPL.clear(); PRE.length = 0;
   for (const e of E.stations.values()) dropStation(e); E.stations.clear();
   for (const m of E.ghost.values()) E.root.remove(m); E.ghost.clear(); E.ghostCur.length = 0;
   for (const m of E.ruins.values()) E.root.remove(m); E.ruins.clear();
