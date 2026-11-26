@@ -113,12 +113,14 @@ def seg_clip(out, F, scene, start, dur, overlays):
     have = len([x for x in os.listdir(src) if x.endswith('.jpg')]); assert s0 + n <= have, (scene, s0, n, have)
     a = ['ffmpeg', '-loglevel', 'error', '-y', '-framerate', str(FPS), '-start_number', str(s0), '-i', os.path.join(src, '%04d.jpg')]
     fc = [vlook(F)]; cur = 'g'; k = 1
+    # Overlay länger als der Clip und ohne shortest=1: das Ende des Overlays darf den Clip nicht um ein Bild kürzen
+    # (die Bildzahl begrenzt -frames:v; sonst verschiebt sich das Bild gegen den durchgehenden Ton)
     for (png, t0, t1) in overlays:
         if t1 <= 0.02 or t0 >= dur - 0.02: continue
         a += ['-i', png]
         fi = f",fade=t=in:st={max(0.0, t0)}:d=0.15:alpha=1" if t0 > 0.02 else ''
         fo = f",fade=t=out:st={max(0.0, t0 + 0.15, t1 - 0.25)}:d=0.25:alpha=1" if t1 < dur - 0.05 else ''
-        fc.append(f"[{k}:v]format=rgba,loop=-1:1,trim=duration={dur}{fi}{fo}[s{k}];[{cur}][s{k}]overlay=shortest=1[o{k}]")
+        fc.append(f"[{k}:v]format=rgba,loop=-1:1,trim=duration={dur + 0.2:.3f}{fi}{fo}[s{k}];[{cur}][s{k}]overlay=eof_action=pass[o{k}]")
         cur = 'o%d' % k; k += 1
     fc.append(f"[{cur}]format=yuv420p[v]")
     P.run(a + ['-filter_complex', ';'.join(fc), '-map', '[v]', '-frames:v', str(n)] + ENC + [out + '.tmp.mp4'])

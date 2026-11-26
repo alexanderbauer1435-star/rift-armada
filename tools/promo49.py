@@ -138,11 +138,13 @@ def seg_clip(out, idx, tl, subs):
         a0 = at - t0; a1 = min(at + d + 0.3, subs[i + 1][0] - 0.05 if i + 1 < len(subs) else 1e9) - t0
         if a1 <= 0.03 or a0 >= dur - 0.03: continue
         ov.append((C.sub_png(out + '.sub%d.png' % i, txt, radio), a0, a1, 0.15, 0.2))
+    # Overlay länger als der Clip und ohne shortest=1: das Ende des Overlays darf den Clip nicht um ein Bild kürzen
+    # (die Bildzahl begrenzt -frames:v; sonst verschiebt sich das Bild gegen den durchgehenden Ton)
     for (png, a0, a1, fin, fout) in ov:
         a += ['-i', png]
         fi = f",fade=t=in:st={a0:.3f}:d={fin}:alpha=1" if a0 > 0.02 else ''
         fo = f",fade=t=out:st={max(0.0, a0 + fin, a1 - fout):.3f}:d={fout}:alpha=1" if a1 < dur - 0.05 else ''
-        fc.append(f"[{k}:v]format=rgba,loop=-1:1,trim=duration={dur}{fi}{fo}[s{k}];[{cur}][s{k}]overlay=shortest=1[o{k}]")
+        fc.append(f"[{k}:v]format=rgba,loop=-1:1,trim=duration={dur + 0.2:.3f}{fi}{fo}[s{k}];[{cur}][s{k}]overlay=eof_action=pass[o{k}]")
         cur = 'o%d' % k; k += 1
     fl = f"[{cur}]format=yuv420p"
     if o.get('fin'): fl += f",fade=t=in:st=0:d={o['fin']}:color=black"

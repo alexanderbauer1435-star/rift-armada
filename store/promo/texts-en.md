@@ -673,7 +673,7 @@ rift armada, alliance, rift armada alliance, alliance fleet, story trailer, fact
 
 "Hold the line." – Rift Armada is free on Google Play, with no ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – All five faction stories are out now: which side are you on – Alliance, Mars, Legion, Nexus or Brood?
 
-## 12. YouTube Shorts: the five factions (`rift-armada-short-<faction>.mp4`, 1080×1920, 31–35 s each)
+## 12. YouTube Shorts: the five factions (`rift-armada-short-<faction>.mp4`, 1080×1920, 31–37 s each)
 
 Five vertical Shorts, one per faction, each cut from that faction's story video (sections 7–11) and re-rendered in
 portrait. Captions are burned in for muted playback, so no caption file is needed. They also work as Instagram Reels and
