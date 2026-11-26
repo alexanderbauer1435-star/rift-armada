@@ -31,6 +31,8 @@ function pageInit() {
     const g1 = x.createLinearGradient(0, 0, 0, 512); g1.addColorStop(0, o.c2); g1.addColorStop(0.5, o.c1); g1.addColorStop(1, o.c2); x.fillStyle = g1; x.fillRect(0, 0, 1024, 512);
     let s = 7; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
     for (let i = 0; i < (o.band || 60); i++) { const y = rnd() * 512, h = 2 + rnd() * 22; x.globalAlpha = 0.08 + rnd() * 0.18; x.fillStyle = rnd() < 0.5 ? o.c2 : '#ffffff'; x.fillRect(0, y, 1024, h); }
+    /* Flecken statt Bänder (felsige Planeten wie der Mars): unregelmäßige dunkle und helle Flächen */
+    for (let i = 0; i < (o.spots || 0); i++) { const cx = rnd() * 1024, cy = 60 + rnd() * 392, rx = 10 + rnd() * 90, ry = rx * (0.3 + rnd() * 0.5); x.globalAlpha = 0.06 + rnd() * 0.16; x.fillStyle = rnd() < 0.65 ? o.c2 : (o.c3 || '#ffffff'); x.beginPath(); x.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); x.fill(); }
     x.globalAlpha = 1;
     const tex = new T.CanvasTexture(cv); if (T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
     const sph = new T.Mesh(new T.SphereGeometry(o.r, 64, 48), new T.MeshBasicMaterial({ map: tex, fog: false }));

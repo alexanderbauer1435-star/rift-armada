@@ -450,3 +450,76 @@ rift armada, the brood, rift armada brood, swarm faction, story trailer, faction
 **Pinned comment**
 
 "Everything is biomass." – Rift Armada is new on Google Play, free and without ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – Legion or Brood: whose side are you on?
+
+---
+
+## 9. Story video "The Martian Republic" (`rift-armada-mars.mp4`, 1920×1080, about 69 s)
+
+Upload files: `rift-armada-mars.mp4` (video), `thumbnail-mars-1280x720.jpg` (thumbnail), `rift-armada-mars.en.srt`
+(optional English captions). The story of the Martian Republic, told as the log of an old admiral over the radio.
+
+Built by `python3 tools/promo45.py` (scenes `tools/promo45_scenes.js` via `tools/promo29.js`, narration `tools/promo45_vo.py`).
+
+**Title**
+
+The Martian Republic – Rift Armada Story Trailer | Space RTS, Free on Google Play
+
+Alternative titles for testing:
+- "Mars Does Not Bend." – The Martian Republic | Rift Armada
+- The Only Fleet That Kept Flying – Rift Armada Faction Story (Android RTS)
+
+**Narration (spoken in the video, also shown as subtitles)**
+
+> Mars never trusted the gates.
+> So we built our own ships. Our own engines.
+> When the Silence came, every fleet in the sky went dark.
+> Except ours.
+> *(radio)* Engines hot.
+> For forty years, we kept flying.
+> No shields. Just armor.
+> And rails.
+> *(radio)* Load the rails!
+> Now the gates are open again. And everyone wants what we have.
+> Let them come.
+> *(radio)* Tear them apart!
+> Mars does not bend.
+> Rift Armada. Command the Martian Republic. New on Google Play. Free, and without ads.
+
+**Description**
+
+Mars never trusted the gates. When the Silence came and every fleet in the sky went dark, the Martian Republic was the only one that kept flying – on its own ships and its own engines.
+
+The Martian Republic fights without shields: thick armor, railguns that punch through anything, and point defense that swats incoming fire out of the sky. Its battleships hold the line, and the Olympus leads every broadside. Its weakness: mass attacks and acid.
+
+Rift Armada is a real-time space strategy game for Android phones and tablets. Command the Martian Republic or one of four other factions – The Alliance, The Nexus, the Brood and the Golden Legion. Free, with no ads and no in-app purchases.
+
+▶ Download now on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+• Five factions with their own ships, stations and ways to fight
+• Story campaign, short sorties with star ratings and a daily challenge
+• Skirmish against AI rivals with personality and a wave survival mode
+• Fleet Codex, photo mode, victory cards and highlight videos
+• Free, no ads, plays offline
+
+Everything in this video was rendered in the game's own engine with the game's ships and effects, using a free cinematic camera. The radio calls are the Martian voice lines from the game; the narration is a synthetic voice.
+
+Feedback and questions: rtsgame2026@gmail.com
+
+0:00 Mars never trusted the gates
+0:13 Except ours
+0:31 No shields – just armor
+0:45 Let them come
+
+Google Play and the Google Play logo are trademarks of Google LLC.
+
+**Tags**
+
+rift armada, martian republic, rift armada mars, mars fleet, story trailer, faction trailer, space rts, rts android, real time strategy, mobile rts, space strategy game, free strategy game, no ads game, offline game, railgun, battleship, space battle, indie game, google play game
+
+**Hashtags**
+
+#RiftArmada #MartianRepublic #SpaceRTS #RTS #StrategyGame #AndroidGames #IndieGame #SciFi #NoAds
+
+**Pinned comment**
+
+"Mars does not bend." – Rift Armada is new on Google Play, free and without ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – Armor or shields: which do you trust?
