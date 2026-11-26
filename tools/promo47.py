@@ -108,8 +108,8 @@ def seg_clip(out, idx, tl):
         t1 = min(dur - 0.05, at + d + 0.3)
         fi = f",fade=t=in:st={at}:d=0.15:alpha=1" if at > 0.02 else ''
         fo = f",fade=t=out:st={max(0.0, at + 0.2, t1 - 0.2)}:d=0.2:alpha=1" if t1 < dur - 0.06 else ''
-        fc.append(f"[{k}:v]format=rgba,loop=-1:1,trim=duration={dur}{fi}{fo}[s{k}];"
-                  f"[{cur}][s{k}]overlay=shortest=1[o{k}]")
+        fc.append(f"[{k}:v]format=rgba,loop=-1:1,trim=duration={dur + 0.2:.3f}{fi}{fo}[s{k}];"
+                  f"[{cur}][s{k}]overlay=eof_action=pass[o{k}]")
         cur = 'o%d' % k; k += 1
     fl = f"[{cur}]format=yuv420p"
     if o.get('fin'): fl += f",fade=t=in:st=0:d={o['fin']}:color=black"

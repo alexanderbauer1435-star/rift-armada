@@ -81,7 +81,7 @@ def seg_clip(out, idx, tl):
     for i, (txt, at, d, radio) in enumerate(subs_for(tl, idx)):
         p = P.sub_png(out + '.sub%d.png' % i, txt, radio); a += ['-i', p]; t1 = min(dur - 0.05, at + d + 0.3); fi = f",fade=t=in:st={at}:d=0.15:alpha=1" if at > 0.02 else ''
         fo = f",fade=t=out:st={max(0.0, at + 0.2, t1 - 0.2)}:d=0.2:alpha=1" if t1 < dur - 0.06 else ''
-        fc.append(f"[{k}:v]format=rgba,loop=-1:1,trim=duration={dur}{fi}{fo}[s{k}];[{cur}][s{k}]overlay=shortest=1[o{k}]"); cur = 'o%d' % k; k += 1
+        fc.append(f"[{k}:v]format=rgba,loop=-1:1,trim=duration={dur + 0.2:.3f}{fi}{fo}[s{k}];[{cur}][s{k}]overlay=eof_action=pass[o{k}]"); cur = 'o%d' % k; k += 1
     col = 'white' if o.get('white') else 'black'; fl = f"[{cur}]format=yuv420p"
     if o.get('fin'): fl += f",fade=t=in:st=0:d={o['fin']}:color={col}"
     if o.get('fout'): fl += f",fade=t=out:st={dur - o['fout']}:d={o['fout']}:color={col}"
