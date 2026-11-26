@@ -455,11 +455,11 @@ def mux(total):
 # Vorschaubild: fünf schräge Streifen, je ein Schiff im Look seines Volks – aus den Hochformat-Aufnahmen der Shorts
 # (tools/promo48_scenes.js), die das Motiv schon senkrecht ins Bild setzen. (Ordner, Bild, Mitte x, y, Ausschnitthöhe)
 THUMB = {
-    'legion':   ('v-yc09legion', 60, 540, 900, 1500),
-    'brood':    ('v-yb07mother', 120, 540, 960, 1500),
-    'mars':     ('v-ym05armor', 60, 540, 960, 1500),
-    'nexus':    ('v-yn05board', 120, 540, 960, 1500),
-    'alliance': ('v-ya05shields', 120, 540, 960, 1500),
+    'legion':   ('v-yc09legion', 30, 380, 760, 1400),
+    'brood':    ('v-yb07mother', 60, 540, 1060, 1300),
+    'mars':     ('v-ym08line', 150, 600, 900, 1400),
+    'nexus':    ('v-yn06gate', 80, 560, 1240, 1200),
+    'alliance': ('v-ya05shields', 60, 520, 980, 1400),
 }
 TINT = {'legion': (1.10, 0.98, 0.82), 'brood': (0.92, 1.05, 0.95), 'mars': (1.12, 0.94, 0.86), 'nexus': (1.0, 0.92, 1.12), 'alliance': (0.88, 1.0, 1.12)}
 
@@ -474,7 +474,9 @@ def thumb():
         piece = ImageEnhance.Contrast(piece).enhance(1.12); piece = ImageEnhance.Color(piece).enhance(1.15)
         piece = Image.fromarray(np.clip(np.asarray(piece).astype(np.float32) * TINT[fac], 0, 255).astype(np.uint8))
         x0 = k * sw - sk; mask = Image.new('L', (TW, TH), 0)
-        ImageDraw.Draw(mask).polygon([(k * sw + sk, 0), ((k + 1) * sw + sk, 0), ((k + 1) * sw - sk, TH), (k * sw - sk, TH)], fill=255)
+        xl0, xl1 = (0, 0) if k == 0 else (k * sw + sk, k * sw - sk)              # linke Kante oben/unten (außen bis zum Rand)
+        xr0, xr1 = (TW, TW) if k == 4 else ((k + 1) * sw + sk, (k + 1) * sw - sk)
+        ImageDraw.Draw(mask).polygon([(xl0, 0), (xr0, 0), (xr1, TH), (xl1, TH)], fill=255)
         layer = Image.new('RGB', (TW, TH)); layer.paste(piece, (int(x0), 0)); im.paste(layer, (0, 0), mask)
     a = np.asarray(im).astype(np.float32)
     yy = np.arange(TH)[:, None] / TH; shade = 0.42 * np.exp(-((yy - 0.0) / 0.22) ** 2) + 0.62 * np.exp(-((yy - 1.0) / 0.30) ** 2)
