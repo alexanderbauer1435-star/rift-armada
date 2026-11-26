@@ -67,6 +67,8 @@ rift armada, space rts, rts android, real time strategy, mobile rts, space strat
 
 ## 2. YouTube Short
 
+> Outdated: written for the closed beta (tester group). The game is live on Google Play – use section 12 for current Shorts.
+
 **Title**
 
 A full space RTS on your phone – closed beta is open 🚀 #shorts
@@ -92,6 +94,8 @@ Want in? Join the tester group first (https://groups.google.com/g/rts_tester), t
 ---
 
 ## 3. Instagram Reel
+
+> Outdated: written for the closed beta (tester group). The game is live on Google Play – the Shorts in section 12 also work as Reels.
 
 **Text on the cover**
 
@@ -668,3 +672,116 @@ rift armada, alliance, rift armada alliance, alliance fleet, story trailer, fact
 **Pinned comment**
 
 "Hold the line." – Rift Armada is free on Google Play, with no ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – All five faction stories are out now: which side are you on – Alliance, Mars, Legion, Nexus or Brood?
+
+## 12. YouTube Shorts: the five factions (`rift-armada-short-<faction>.mp4`, 1080×1920, 31–35 s each)
+
+Five vertical Shorts, one per faction, each cut from that faction's story video (sections 7–11) and re-rendered in
+portrait. Captions are burned in for muted playback, so no caption file is needed. They also work as Instagram Reels and
+TikTok videos. Built by `python3 tools/promo48.py` (scenes `tools/promo48_scenes.js` via `tools/promo29.js` with `VW=720 VH=1280 DPR=1.5`).
+
+Suggested order: one Short every two or three days, starting with the Nexus or the Brood (the strongest hooks).
+
+**Description (same for all five; replace the faction hashtag)**
+
+Rift Armada – real-time space strategy for Android. Five factions, fleet battles, a story campaign. Free on Google Play, no ads, no in-app purchases, plays offline.
+
+Search "Rift Armada" on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+#shorts #rts #spacegame #strategygame #androidgames #indiegame #riftarmada
+
+**Titles, faction hashtag and pinned comment**
+
+| File | Title | Faction hashtag | Pinned comment |
+|---|---|---|---|
+| `rift-armada-short-nexus.mp4` | It turns your ships against you – The Nexus \| Rift Armada #shorts | #Nexus | "Integrate." Free on Google Play, no ads. Would you resist or join? |
+| `rift-armada-short-brood.mp4` | The faction that eats your fleet – The Brood \| Rift Armada #shorts | #Brood | Everything is biomass. Free on Google Play, no ads. Which ship would you lose first? |
+| `rift-armada-short-mars.mp4` | No shields. Only armor and railguns – Mars \| Rift Armada #shorts | #MartianRepublic | "Let them come." Free on Google Play, no ads. Armor or shields – what's your pick? |
+| `rift-armada-short-legion.mp4` | Fallen heroes rise again – The Golden Legion \| Rift Armada #shorts | #GoldenLegion | No soul of the Legion is ever lost. Free on Google Play, no ads. Which hero would you bring back? |
+| `rift-armada-short-alliance.mp4` | Every ship shields the next – The Alliance \| Rift Armada #shorts | #Alliance | "Hold the line." Free on Google Play, no ads. Which faction are you? |
+
+Add the Google Play link to every pinned comment: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+In YouTube Studio, link each Short to the matching story video (Shorts → "Related video"), so viewers can jump from the
+Short to the full story.
+
+## 13. Faction trailer "Five Factions" (`rift-armada-five-factions.mp4`, 1920×1080, about 79 s)
+
+Upload files: `rift-armada-five-factions.mp4` (video), `thumbnail-five-factions-1280x720.jpg` (thumbnail),
+`rift-armada-five-factions.en.srt` (optional English captions). All five factions in one video: a narrator opens and
+closes, and in between every faction introduces itself for ten seconds – with the look, the ships, the voice and the
+radio calls of its own story video (sections 7–11). Good as the channel trailer and as the first video in a playlist
+with the five story videos.
+
+Built by `python3 tools/promo49.py` (scenes from the story videos and the cinematic trailer, narration `tools/promo49_vo.py`).
+
+**Title**
+
+Rift Armada – Five Factions, One Rift | Choose Your Side (Space RTS, Free on Google Play)
+
+Alternative titles for testing:
+- Choose Your Side – All 5 Factions of Rift Armada (Android RTS)
+- Five Fleets. Five Ways to Win. – Rift Armada Faction Trailer
+
+**Narration (spoken in the video, also shown as subtitles)**
+
+> Forty years ago, the gates went silent.
+> Now they are open again.
+> And five fleets are coming through.
+> I am Aurelian. First to fall. Last to yield. *(the Golden Legion)*
+> We do not build. We grow. And everything they lose becomes ours. *(the Brood)*
+> No shields. Just armor. And rails. Mars does not bend. *(the Martian Republic)*
+> What is small becomes whole. What resists is integrated. *(the Nexus)*
+> Every ship shields the next. No one fights alone. *(the Alliance)*
+> Five fleets. Five ways to win.
+> Choose your side.
+> Rift Armada. New on Google Play. Free, and without ads.
+
+**Description**
+
+Forty years ago, the gates went silent. Now they are open again – and five fleets are coming through.
+
+The Golden Legion brings its fallen heroes back. The Brood eats through shields and armor and hatches new swarmlings out of enemy hulls. The Martian Republic flies without shields, on heavy armor and railguns. The Nexus takes over enemy ships and turns them against their own fleet. And in the Alliance, every ship shields the next.
+
+Rift Armada is a real-time space strategy game for Android phones and tablets. Choose your side – free, with no ads and no in-app purchases.
+
+▶ Download now on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+• Five factions with their own ships, stations and ways to fight
+• Story campaign, short sorties with star ratings and a daily challenge
+• Skirmish against AI rivals with personality and a wave survival mode
+• Fleet Codex, photo mode, victory cards and highlight videos
+• Free, no ads, plays offline
+
+Everything in this video was rendered in the game's own engine with the game's ships and effects, using a free cinematic camera. The radio calls are voice lines from the game; the narration and the faction voices are synthetic voices.
+
+The full story of every faction: The Golden Legion · The Brood · The Martian Republic · The Nexus · The Alliance (see the playlist).
+
+Feedback and questions: rtsgame2026@gmail.com
+
+0:00 The gates went silent
+0:13 The Golden Legion
+0:23 The Brood
+0:33 The Martian Republic
+0:43 The Nexus
+0:53 The Alliance
+1:03 Choose your side
+
+Google Play and the Google Play logo are trademarks of Google LLC.
+
+**Tags**
+
+rift armada, rift armada factions, five factions, choose your side, faction trailer, golden legion, brood, martian republic, nexus, alliance, space rts, rts android, real time strategy, mobile rts, space strategy game, free strategy game, no ads game, offline game, space battle, indie game, google play game
+
+**Hashtags**
+
+#RiftArmada #SpaceRTS #RTS #StrategyGame #AndroidGames #IndieGame #SciFi #NoAds
+
+**Pinned comment**
+
+Five fleets, five ways to win – which side are you on? Rift Armada is free on Google Play, with no ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – The full story of every faction is in the playlist.
+
+**Channel setup**
+
+Use this video as the channel trailer for visitors who have not subscribed yet, and put it first in a playlist
+"Rift Armada – The Five Factions", followed by the five story videos (sections 7–11). A Short can link to only one
+related video: the matching story video (section 12) or this one, which shows all five factions in one place.

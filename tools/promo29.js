@@ -4,11 +4,12 @@
    - Spielszenen (hud): normale Spielansicht; das 3D-Bild kommt direkt aus der Zeichenfläche, die Bedienleisten als
      durchsichtiges Bildschirmfoto darüber (ein Bildschirmfoto mit 3D-Fläche kostet ohne Grafikkarte viele Sekunden).
    node tools/promo29.js <build.html> [szenen|all] → tools/promo/a-<szene>/0000.jpg (und 0000.png für die Leisten)
-   Umgebung: FRAMES=n nur n Bilder, STRIDE=k nur jedes k-te Bild zeichnen (Probe), DPR=1.5 für 1920×1080 */
+   Umgebung: FRAMES=n nur n Bilder, STRIDE=k nur jedes k-te Bild zeichnen (Probe), DPR=1.5 für 1920×1080,
+   VW=720 VH=1280 für Hochformat (Fassung 48: Shorts, mit DPR=1.5 → 1080×1920) */
 const { chromium } = require('playwright'); const fs = require('fs'), path = require('path');
 const F = path.resolve(process.argv[2] || 'build/rift-armada.html');
 const ONLY = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : null;
-const OUT = path.join(__dirname, 'promo'), FPS = 30, W = 1280, H = 720, DPR = +(process.env.DPR || 1), STRIDE = +(process.env.STRIDE || 1);
+const OUT = path.join(__dirname, 'promo'), FPS = 30, W = +(process.env.VW || 1280), H = +(process.env.VH || 720), DPR = +(process.env.DPR || 1), STRIDE = +(process.env.STRIDE || 1);
 const CLEAN = '#app > *:not(#view3d):not(#view), #fpsBox, #hintCard, #toasts, #errHint, #perfHint { display: none !important; } #view { opacity: 0 !important; }';
 const HUDCSS = 'html, body, #app { background: transparent !important; } canvas#view3d { visibility: hidden !important; } #fpsBox, #hintCard, #toasts, #errHint, #perfHint, #vers { display: none !important; }';
 
