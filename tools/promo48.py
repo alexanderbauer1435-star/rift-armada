@@ -5,7 +5,7 @@ Bild: dieselben Szenen im Hochformat neu aufgenommen (tools/promo48_scenes.js �
 Breitbildbalken. Ton: unverändert aus der Mischung des Films (Musik, Sprecher, Funk, Geräusche liegen so genau richtig).
 Dazu ein Hook-Titel in den ersten Sekunden, große Untertitel für stummes Abspielen, der Name des Spiels oben und eine
 Schlusskarte im Hochformat. Ausgabe store/promo/rift-armada-short-<volk>.mp4.
-python3 tools/promo48.py [legion|brood|mars|nexus|alliance ...]   (ohne Argument: alle fünf)"""
+python3 tools/promo48.py [mux] [legion|brood|mars|nexus|alliance ...]   (ohne Volk: alle fünf; mux: nur neu zusammenführen)"""
 import os, sys, re, json, wave, subprocess, importlib.util
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -210,11 +210,13 @@ def build_audio(fac, total):
 def mux(fac, total):
     wd = os.path.join(WORK, fac); dst = os.path.join(OUT, 'rift-armada-short-%s.mp4' % fac)
     P.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', os.path.join(wd, 'video.mp4'), '-i', os.path.join(wd, 'audio.wav'), '-map', '0:v', '-map', '1:a',
-           '-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-pix_fmt', 'yuv420p', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000',
+           '-c:v', 'libx264', '-preset', 'slow', '-crf', '23', '-maxrate', '16M', '-bufsize', '32M', '-pix_fmt', 'yuv420p', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', '48000',
            '-c:a', 'aac', '-b:a', '224k', '-movflags', '+faststart', '-shortest', dst + '.tmp.mp4'])
     os.replace(dst + '.tmp.mp4', dst); print('fertig %s: %.1f s, %.1f MB' % (fac, total, os.path.getsize(dst) / 1e6)); return dst
 
 if __name__ == '__main__':
     facs = [a for a in sys.argv[1:] if a in SHORT] or list(SHORT)
     for fac in facs:
+        if 'mux' in sys.argv[1:]:   # nur neu zusammenführen (Bild und Ton liegen schon in tools/promo/work/shorts48)
+            F, md, clips, endseg, end_dur = plan(fac); mux(fac, sum(c[4] for c in clips) + end_dur); continue
         print('==', fac, flush=True); total = build_video(fac); build_audio(fac, total); mux(fac, total)

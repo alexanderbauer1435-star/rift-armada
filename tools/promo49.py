@@ -7,7 +7,7 @@ Bild: vorhandene Kinoaufnahmen tools/promo/v-<szene> (Volksfilme und Kinotrailer
 Ton: eine durchgehende Musik in d-Moll (96 bpm) mit den Instrumenten der Volksfilme; Spielgeräusche als Geräuschspur der
 jeweiligen Filme (ohne Musik und Stimmen neu gemischt, ausgeschnitten an derselben Stelle der Aufnahme, also bildgenau).
 Ausgabe store/promo/rift-armada-five-factions.mp4, .en.srt, thumbnail-five-factions-1280x720.jpg.
-python3 tools/promo49.py [cards|audio|srt|thumb]   (ohne Argument: ganzer Film)"""
+python3 tools/promo49.py [cards|audio|mux|srt|thumb]   (ohne Argument: ganzer Film)"""
 import os, sys, json, wave, subprocess, importlib.util
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageEnhance
@@ -497,6 +497,7 @@ if __name__ == '__main__':
     if arg == 'thumb': print(thumb())
     elif arg == 'audio': print(build_audio(total))
     elif arg == 'srt': print(srt(tl))
+    elif arg == 'mux': print(mux(total))
     elif arg == 'cards':
         os.makedirs(WORK, exist_ok=True)
         title_frames()(75, 112).save(os.path.join(WORK, 'card-title.jpg'), quality=90)
