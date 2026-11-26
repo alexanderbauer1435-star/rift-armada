@@ -681,7 +681,16 @@ TikTok videos. Built by `python3 tools/promo48.py` (scenes `tools/promo48_scenes
 
 Suggested order: one Short every two or three days, starting with the Nexus or the Brood (the strongest hooks).
 
-**Description (same for all five; replace the faction hashtag)**
+**Description (first line per faction, then the shared part; replace the faction hashtag)**
+
+First line:
+- Nexus: The Nexus does not destroy – it integrates. Converter drones take over enemy ships, and the Resonance turns whole swarms at once.
+- Brood: The Brood is a living swarm: acid melts armor, larvae hatch into whatever the swarm needs, and everything the enemy loses becomes biomass.
+- Mars: The Martian Republic fights without shields – thick armor, railguns that punch through anything, and broadsides that hold the line.
+- Legion: Every ship of the Golden Legion carries the soul of a fallen soldier – and when a hero ship falls, the Legion wakes it again.
+- Alliance: In the Alliance, every ship shields the next – shield domes, Bulwarks, Haven carriers and the Exodus Gate.
+
+Shared part:
 
 Rift Armada – real-time space strategy for Android. Five factions, fleet battles, a story campaign. Free on Google Play, no ads, no in-app purchases, plays offline.
 
