@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Nexus-Film Fassung 46 »Rift Armada – The Nexus« (Englisch, 1920×1080, etwa 66 s): die Geschichte des Nexus,
+"""Nexus-Film Fassung 46 »Rift Armada – The Nexus« (Englisch, 1920×1080, etwa 75 s): die Geschichte des Nexus,
 erzählt von der KI selbst – ruhig, kalt, absolut.
-Bild: Kinoszenen tools/promo/v-n01…n07 (tools/promo46_scenes.js), kristallvioletter Kino-Look,
+Bild: zehn Kinoszenen tools/promo/v-n01…n07 (tools/promo46_scenes.js), kristallvioletter Kino-Look,
 Balken, Untertitel, Titel- und Schlusskarte. Ton: eigene Musik (Kristallglocken, Sinusflächen, Chor),
 Spielgeräusche, Nexus-Funksprüche (src/vox/en), Sprecherin tools/promo/vo46 (tools/promo46_vo.py).
 Ausgabe store/promo/rift-armada-nexus.mp4, store/promo/rift-armada-nexus.en.srt,
@@ -28,18 +28,22 @@ BARK = {'nexus.%s.%d' % (k, i): v[i]['en'] for k, v in LINES['bark']['nexus'].it
 
 EDIT = [
     ('clip', 'n01network', 0.3, 7.6, {'vo': [('vo1', 1.2), ('vo2', 4.0)],
-                                       'bark': [('nexus.select.0', 2.5)], 'gate': 1}),
-    ('clip', 'n02alone',   0.3, 7.0, {'vo': [('vo3', 0.8), ('vo4', 4.5)], 'dark': 0.5}),
+                                       'bark': [('nexus.select.0', 2.6)], 'gate': 1, 'pulse': 1}),
+    ('clip', 'n02alone',   0.3, 7.0, {'vo': [('vo3', 0.8), ('vo4', 4.5)], 'dark': 1.1, 'dim': (1.0, 2.8)}),
     ('clip', 'n03facet',   0.3, 7.6, {'vo': [('vo5', 1.0), ('vo6', 4.0)]}),
     ('title', '', 0, 4.2, {}),
     ('clip', 'n04merge',   0.3, 7.6, {'vo': [('vo7', 0.8), ('vo8', 3.6)],
-                                       'bark': [('nexus.move.1', 2.0)], 'merge': [0.5, 2.5]}),
-    ('clip', 'n05absorb',  0.3, 7.0, {'vo': [('vo9', 1.0)],
-                                       'bark': [('nexus.attack.1', 2.5)], 'board': 0.8}),
-    ('clip', 'n06beam',    0.3, 7.6, {'vo': [('vo10', 1.0)],
-                                       'bark': [('nexus.attack.0', 3.0)], 'ab': 0.5,
-                                       'kill': [2.5, 4.5], 'big': 3.5,
-                                       'sfx': (['beam', 'beam', 'hit', 'hit', 'shdown'], 7.6)}),
+                                       'bark': [('nexus.move.1', 2.1)], 'merge': [1.3, 2.6, 4.6]}),
+    ('clip', 'n05board',   0.3, 7.0, {'vo': [('vo9', 0.9)], 'bark': [('nexus.attack.1', 3.4)],
+                                       'board': [0.5, 2.7], 'take': [2.2, 4.5], 'kill': [5.4, 6.2],
+                                       'sfx': (['beam', 'hit', 'pd', 'hit'], 3.5)}),
+    ('clip', 'n05res',     0.3, 5.0, {'res': 1.4, 'kill': [3.6], 'big': 4.5,
+                                       'sfx': (['rail', 'cannon', 'hit', 'pd'], 4.0)}),
+    ('clip', 'n06gate',    0.3, 7.6, {'vo': [('vo10', 1.2)], 'gateon': 0.9, 'ab': 2.4,
+                                       'kill': [3.0, 3.8, 5.6, 6.4], 'big': 4.6,
+                                       'sfx': (['beam', 'beam', 'rail', 'hit', 'hit', 'shdown'], 7.0)}),
+    ('clip', 'n06defense', 0.3, 4.6, {'bark': [('nexus.attack.0', 0.5)], 'kill': [1.0, 1.8, 3.4, 4.1], 'big': 2.6,
+                                       'sfx': (['beam', 'beam', 'lance', 'hit', 'hit'], 6.5)}),
     ('clip', 'n07armada',  0.3, 7.6, {'vo': [('vo11', 1.2)]}),
     ('end',  '', 0, 9.6, {'vo': [('vo12', 0.8)], 'fout': 1.6}),
 ]
@@ -52,9 +56,14 @@ def timeline():
 def meta(): return P.vo_meta()
 
 # ---------------------------------------------------------------- Bild
-def look():
-    """kristallvioletter Kino-Look: kühle Schatten, violette Lichter, chromatische Aberration, Vignette"""
-    return (f"[0:v]setsar=1,format=gbrp,split=3[a][b][c];"
+def look(dim=None):
+    """kristallvioletter Kino-Look: kühle Schatten, violette Lichter, chromatische Aberration, Vignette.
+    dim = (Beginn, Dauer): das Bild wird ab Beginn langsam dunkler und blasser (die Stille)"""
+    pre = ''
+    if dim:
+        r = f"clip((t-{dim[0]})/{dim[1]},0,1)"
+        pre = (f"eq=eval=frame:brightness='-0.08*{r}':saturation='1-0.40*{r}':gamma='1-0.25*{r}',")
+    return (f"[0:v]{pre}setsar=1,format=gbrp,split=3[a][b][c];"
             f"[b]curves=all='0/0 0.55/0 0.85/0.55 1/1',gblur=sigma=28[bl];"
             f"[c]scale=480:270,curves=all='0/0 0.6/0 1/1',gblur=sigma=80:sigmaV=0.5,"
             f"colorchannelmixer=rr=0.65:gg=0.70:bb=1.45,scale={W}:{H}[st];"
@@ -88,7 +97,7 @@ def seg_clip(out, idx, tl):
     assert s0 + n <= have, (name, s0, n, have)
     a = ['ffmpeg', '-loglevel', 'error', '-y', '-framerate', str(FPS),
          '-start_number', str(s0), '-i', os.path.join(src, '%04d.jpg')]
-    fc = [look()]; cur = 'g'; k = 1
+    fc = [look(o.get('dim'))]; cur = 'g'; k = 1
     for i, (txt, at, d, radio) in enumerate(subs_for(tl, idx)):
         p = P.sub_png(out + '.sub%d.png' % i, txt, radio)
         a += ['-i', p]
@@ -267,10 +276,11 @@ def crystal_pulse(freq, dur, rate=0.6):
 def music(tl, total):
     n = int((total + 1) * SR); M = np.zeros((2, n)); T = {}
     for e in tl: T.setdefault(e[2] or e[1], e)
-    t1, t2, t3, tt_, t4, t5, t6, t7, te = (T[k][0] for k in
-        ('n01network', 'n02alone', 'n03facet', 'title',
-         'n04merge', 'n05absorb', 'n06beam', 'n07armada', 'end'))
-    o2 = T['n02alone'][5]; o5 = T['n05absorb'][5]; o6 = T['n06beam'][5]
+    t1, t2, t3, tt_, t4, t5, t5r, t6, t6d, t7, te = (T[k][0] for k in
+        ('n01network', 'n02alone', 'n03facet', 'title', 'n04merge', 'n05board', 'n05res',
+         'n06gate', 'n06defense', 'n07armada', 'end'))
+    o2 = T['n02alone'][5]; o4 = T['n04merge'][5]; o5 = T['n05board'][5]; o5r = T['n05res'][5]
+    o6 = T['n06gate'][5]; o6d = T['n06defense'][5]
 
     # I. Netzwerk (n01): Tor-Brummen, Glocken-Arpeggios, Pad
     add(M, P.drone(t2 - t1 + 0.6, 29.0), t1, 0.28)   # tiefes Tor-Brummen
@@ -283,7 +293,7 @@ def music(tl, total):
     # II. Stille (n02): ein einzelner pulsierender Kristallton – fast nichts
     add(M, pad([52], t3 - t2 + 0.5, 2.0, 0.8, 300), t2, 0.13)
     add(M, crystal_pulse(MIDI(52), t3 - t2, 2.2), t2 + 0.8, 0.07)
-    add(M, bell(MIDI(55), 3.0), t2 + o2['dark'] + 0.2, 0.08)   # nach Stille-Einsetzen
+    add(M, bell(MIDI(55), 3.0), t2 + o2['dark'] + 0.2, 0.08)   # wenn die Schiffe dunkel werden
 
     # III. Das Verstehen (n03): Pad öffnet sich, Arpeggios steigen chromatisch
     d3 = tt_ - t3
@@ -304,30 +314,49 @@ def music(tl, total):
         note = [64, 67, 71, 76, 71, 67][k % 6]
         add(M, bell(MIDI(note), 1.1, k + 20), at, 0.08, (k % 3 - 1) * 0.32)
     # Merge-Klang-Ereignisse (aus EDIT['merge'])
-    for k, rel_t in enumerate(EDIT[4][4].get('merge', [])):
+    for k, rel_t in enumerate(o4['merge']):
         add(M, bell(MIDI(76 + k * 5), 2.5, 30 + k), t4 + rel_t, 0.22 + k * 0.07)
-    add(M, P.sub_drop(1.8), t4 + 0.5, 0.65)   # bei erster Verschmelzung
+    add(M, P.sub_drop(2.2), t4 + o4['merge'][-1], 0.8)   # Monolith entsteht
 
-    # V. Eingliedern (n05): dunkler Rhythmus, Boarding-Chimes
-    d5 = t6 - t5
+    # V. Entern (n05board): dunkler Rhythmus, Glocke bei jeder Übernahme
+    d5 = t5r - t5
     add(M, pad([48, 52, 55], d5 + 0.3, 0.6, 0.6, 450), t5, 0.17)
-    for k, at in enumerate(np.arange(t5, t6 - 0.1, 0.55)):
-        add(M, P.taiko(0.8 if k % 2 == 0 else 0.5, k + 40), at, 0.28, (k % 2 - 0.5) * 0.65)
-    # Boarding-Chime bei jeder Übernahme
-    for k, at in enumerate([t5 + o5.get('board', 0.8), t5 + o5.get('board', 0.8) + 1.2,
-                             t5 + o5.get('board', 0.8) + 2.4]):
-        add(M, bell(MIDI(84 + k * 2), 1.8, 50 + k), at, 0.28)
+    for k, at in enumerate(np.arange(t5, t5r - 0.1, 0.55)):
+        add(M, P.taiko(0.8 if k % 2 == 0 else 0.5, k + 40), at, 0.30, (k % 2 - 0.5) * 0.65)
+    for k, at in enumerate(o5['take']):
+        add(M, bell(MIDI(84 + k * 3), 2.2, 50 + k), t5 + at, 0.30)
+        add(M, P.sub_drop(1.6), t5 + at, 0.55)
     add(M, choir([48, 52, 55, 59], d5 + 0.3, 1.5, 700), t5, 0.14)
 
-    # VI. Strahlen (n06): voller Chor, Puls, Kampf
-    d6 = t7 - t6
-    add(M, choir([52, 55, 59, 64, 67, 71], d6 + 0.6, 0.8, 1550), t6, 0.42)
-    add(M, pad([40, 44, 47], d6 + 0.3, 0.5, 0.6, 320), t6, 0.22)
-    for k, at in enumerate(np.arange(t6, t7 - 0.1, P.BEAT)):
+    # Va. Resonanz (n05res): Spannung bis zum Puls, dann Glockenakkord und Braam
+    d5r = t6 - t5r; tr = t5r + o5r['res']
+    add(M, m.riser(o5r['res']), t5r, 0.36)
+    add(M, pad([47, 50, 54], o5r['res'] + 0.4, 0.3, 0.4, 380), t5r, 0.16)
+    add(M, P.braam2(MIDI(40), 3.4), tr, 0.95)
+    for k, note in enumerate([64, 68, 71, 76]):
+        add(M, bell(MIDI(note), 3.0, 60 + k), tr + k * 0.05, 0.26, (k % 2 - 0.5) * 0.5)
+    add(M, choir([52, 56, 59, 64], t6 - tr + 0.4, 0.4, 1400), tr, 0.30)
+    for k, at in enumerate(np.arange(tr + P.BEAT, t6 - 0.1, P.BEAT)):
+        add(M, P.taiko(1.0 if k % 2 == 0 else 0.6, k + 140), at, 0.45, (k % 2 - 0.5) * 0.4)
+
+    # VI. Das Tor (n06gate): Stille im Dunkel, dann voller Chor, Puls, Kampf
+    d6 = t6d - t6; tg = t6 + o6['gateon']
+    add(M, pad([40], o6['gateon'] + 0.3, 0.2, 0.3, 200), t6, 0.14)
+    add(M, choir([52, 55, 59, 64, 67, 71], t6d - tg + 0.6, 0.6, 1550), tg, 0.40)
+    add(M, pad([40, 44, 47], t6d - tg + 0.3, 0.4, 0.6, 320), tg, 0.22)
+    add(M, P.sub_drop(2.2), tg, 0.75)
+    for k, at in enumerate(np.arange(tg + 0.2, t6d - 0.05, P.BEAT)):
         add(M, P.taiko(1.1 if k % 2 == 0 else 0.7, k + 60), at, 0.58, (k % 2 - 0.5) * 0.42)
     add(M, P.braam2(MIDI(40), 4.0), t6 + o6['ab'], 1.0)
-    add(M, P.sub_drop(2.0), t6 + o6['big'], 0.78)
     add(M, bell(MIDI(64), 3.0, 70), t6 + o6['ab'], 0.30)
+    add(M, P.sub_drop(2.0), t6 + o6['big'], 0.78)
+
+    # VIa. Die Basis hält (n06defense): Puls läuft weiter, doppelte Schläge
+    for k, at in enumerate(np.arange(t6d, t7 - 0.05, P.BEAT / 2)):
+        add(M, P.taiko(1.0 if k % 4 == 0 else 0.55, k + 170), at, 0.50 if k % 4 == 0 else 0.30, (k % 2 - 0.5) * 0.5)
+    add(M, choir([50, 53, 57, 62], t7 - t6d + 0.4, 0.3, 1300), t6d, 0.30)
+    add(M, P.braam2(MIDI(38), 3.0), t6d + o6d['big'], 0.85)
+    add(M, m.riser(1.4), t7 - 1.4, 0.40)
 
     # VII. Armada (n07): triumphierender Chor
     d7 = te - t7
@@ -395,10 +424,26 @@ def build_audio(total):
             for rel_t in o['merge']:
                 add(FX, B['upgrade'][0], t0 + rel_t, 0.55)
                 add(FX, bell(MIDI(72), 2.0, 90), t0 + rel_t, 0.30)  # Merge-Chime
-        if o.get('board') is not None:
-            for k, dt in enumerate([o['board'], o['board'] + 1.2, o['board'] + 2.4]):
-                if t0 + dt < t0 + dur:
-                    add(FX, B['warp'][0], t0 + dt, 0.35, (k % 2 - 0.5) * 0.6)
+        if o.get('pulse'):
+            for k, at in enumerate(np.arange(0.4, dur - 0.3, 0.53)):
+                add(FX, B['ready'][0], t0 + at, 0.07, (k % 3 - 1) * 0.6)
+        for k, at in enumerate(o.get('board', [])):
+            add(FX, B['warp'][0], t0 + at, 0.40, (k % 2 - 0.5) * 0.6)
+            add(FX, B['pd'][0], t0 + at + 0.1, 0.30)
+            for j in range(6):
+                add(FX, B['click'][0], t0 + at + 0.25 + j * 0.22, 0.10, (j % 2 - 0.5) * 0.7)
+        for at in o.get('take', []):
+            add(FX, B['upgrade'][0], t0 + at, 0.60)
+            add(FX, B['shield'][0], t0 + at, 0.32)
+        if o.get('res') is not None:
+            add(FX, B['warp'][0], t0 + o['res'], 0.7)
+            add(FX, B['upgrade'][0], t0 + o['res'] + 0.05, 0.6)
+            for k in range(6):
+                add(FX, B['shield'][0], t0 + o['res'] + 0.15 + k * 0.09, 0.22, (k % 2 - 0.5) * 0.8)
+        if o.get('gateon') is not None:
+            add(FX, B['warp'][0], t0 + o['gateon'], 0.75)
+            for k in range(8):
+                add(FX, B['warp'][0], t0 + o['gateon'] + 0.15 + k * 0.07 * 3, 0.16, (k % 2 - 0.5) * 0.8)
         if o.get('ab') is not None:
             add(FX, B['upgrade'][0], t0 + o['ab'], 0.52)
             add(FX, B['alarm'][0], t0 + o['ab'] + 0.1, 0.26)
@@ -462,9 +507,9 @@ def thumb():
     im = src.crop((x0, 135, x0 + 1440, 945)).resize((1280, 720), Image.LANCZOS)
     im = ImageEnhance.Contrast(im).enhance(1.1); im = ImageEnhance.Color(im).enhance(1.15)
     # Links dunkel machen für Schrift
-    a = np.clip(1 - np.arange(1280)[None, :] / (1280 * 0.58), 0, 1) ** 1.2 * np.ones((720, 1))
-    arr = (np.asarray(im).astype(np.float32) * (1 - a[:, :, None] * 0.84)
-           + a[:, :, None] * 0.84 * np.array([6, 3, 10]))
+    a = np.clip(1 - np.arange(1280)[None, :] / (1280 * 0.62), 0, 1) ** 0.9 * np.ones((720, 1))
+    arr = (np.asarray(im).astype(np.float32) * (1 - a[:, :, None] * 0.92)
+           + a[:, :, None] * 0.92 * np.array([6, 3, 10]))
     im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert('RGBA')
     d = ImageDraw.Draw(im); ic = m.icon(96); im.alpha_composite(ic, (56, 52))
     m.spaced(d, (168, 70), 'RIFT ARMADA', m.font(m.FB, 54), WHITE + (255,), 5, 'l', True)
@@ -481,7 +526,7 @@ def thumb():
     p = os.path.join(OUT, 'thumbnail-%s-1280x720.jpg' % NAME)
     im.convert('RGB').save(p, quality=90); return p
 
-THUMB = ('n07armada', 40, 220, True)   # gespiegelt: Flotte rechts, Schrift links
+THUMB = ('n07armada', 60, 480, True)   # gespiegelt: Flotte rechts, Schrift links über dem abgedunkelten Planeten
 
 if __name__ == '__main__':
     arg = sys.argv[1] if len(sys.argv) > 1 else ''

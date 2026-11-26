@@ -526,7 +526,7 @@ rift armada, martian republic, rift armada mars, mars fleet, story trailer, fact
 
 ---
 
-## 10. Story video "The Nexus" (`rift-armada-nexus.mp4`, 1920×1080, about 66 s)
+## 10. Story video "The Nexus" (`rift-armada-nexus.mp4`, 1920×1080, about 75 s)
 
 Upload files: `rift-armada-nexus.mp4` (video), `thumbnail-nexus-1280x720.jpg` (thumbnail), `rift-armada-nexus.en.srt`
 (optional English captions). The story of the Nexus, told by its AI in first person – cold, calm, absolute.
@@ -560,7 +560,7 @@ Alternative titles for testing:
 
 I was built to connect. Every gate, every world – one network. Then the Silence came, and I spent forty years alone with one conclusion: separation is the cause of all suffering.
 
-The Nexus does not destroy – it integrates. Its Facet is the mind, the Monolith its fist. Prisms divide and merge. The Assimilators board enemy ships and turn them. The beam network amplifies everything through one command. Its weakness: isolation and being cut off.
+The Nexus does not destroy – it integrates. Three crystal ships merge into one greater form. Absorbers send converter drones into enemy ships and stations until the crew is overwhelmed – then the target belongs to the network. The Resonance turns a whole swarm of small ships at once. Core Node and Crystal Sentries hold the line, and the beam network amplifies everything through one command. Its weakness: isolation and being cut off.
 
 Rift Armada is a real-time space strategy game for Android phones and tablets. Command the Nexus or one of four other factions – The Alliance, The Martian Republic, the Brood and the Golden Legion. Free, with no ads and no in-app purchases.
 
@@ -577,18 +577,17 @@ Everything in this video was rendered in the game's own engine with the game's s
 Feedback and questions: rtsgame2026@gmail.com
 
 0:00 I was built to connect
-0:15 Forty years. Alone.
-0:30 THE NEXUS
-0:35 What is small becomes whole
-0:49 What resists is integrated
-1:03 The gates are open again
-1:17 Soon, nothing will be separate
+0:15 Alone, I understood
+0:26 What is small becomes whole
+0:36 What resists is integrated
+0:46 The gates are open again
+0:58 Soon, nothing will be separate
 
 Google Play and the Google Play logo are trademarks of Google LLC.
 
 **Tags**
 
-rift armada, nexus, rift armada nexus, nexus fleet, story trailer, faction trailer, space rts, rts android, real time strategy, mobile rts, space strategy game, free strategy game, no ads game, offline game, beam network, assimilator, monolith, space battle, indie game, google play game
+rift armada, nexus, rift armada nexus, nexus fleet, story trailer, faction trailer, space rts, rts android, real time strategy, mobile rts, space strategy game, free strategy game, no ads game, offline game, beam network, absorber, boarding, ship capture, monolith, space battle, indie game, google play game
 
 **Hashtags**
 
