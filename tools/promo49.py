@@ -303,9 +303,9 @@ def music(tl, total):
     for k, at in enumerate(np.arange(tt_ - 1.25, tt_ - 0.05, 1.25 / 10)): add(M, C.taiko(0.4 + 0.5 * k / 10, k), at, 0.1 + 0.25 * k / 10)
 
     # Titel: großer Schlag in d-Moll, Chor, Blech
-    add(M, C.braam2(MIDI(26), 4.2), tt_, 0.95); add(M, C.taiko(1.7), tt_, 1.0); add(M, C.sub_drop(2.6), tt_, 0.85)
-    add(M, C.choir([62, 65, 69, 74], b(6) + 0.3, 3), tt_ + 0.05, 0.32)
-    add(M, L47.brass([38, 50, 57, 62, 65, 69], b(6) + 0.2, 0.04, 700, 2600, 1.4), tt_, 0.34)
+    add(M, C.braam2(MIDI(26), 4.2), tt_, 0.75); add(M, C.taiko(1.7), tt_, 0.9); add(M, C.sub_drop(2.6), tt_, 0.75)
+    add(M, C.choir([62, 65, 69, 74], b(6) + 0.3, 3), tt_ + 0.05, 0.28)
+    add(M, L47.brass([38, 50, 57, 62, 65, 69], b(6) + 0.2, 0.04, 700, 2600, 1.4), tt_, 0.28)
 
     # durchgehender Puls: Streicher-Achtel auf D vom ersten Volk bis zur Parade, langsam stärker
     for k, at in enumerate(np.arange(S['legion'], tp - 0.05, BEAT / 2)):
@@ -394,6 +394,8 @@ def music(tl, total):
     for k, note in enumerate([62, 66, 69, 74]): add(M, L47.pluck(note + 12, 6.0, k + 300, 0.5), te + k * 0.08, 0.13, (k % 2 - 0.5) * 0.4)
     return C.reverb(M, 2.8, 0.30)
 
+G_MU, G_FX = 0.68, 1.0   # Anteile von Musik und Geräuschspur in der Mischung
+
 def build_audio(total):
     tl, _ = timeline(); n = int((total + 1) * SR)
     MU = music(tl, total); FX = np.zeros((2, n)); V = np.zeros((2, n)); duck = np.ones(n)
@@ -417,9 +419,13 @@ def build_audio(total):
             add(V, x, t0 + at, 0.8, 0.15); ducking(t0 + at, t0 + at + len(x) / SR, 0.55)
     i0 = int(T_fin(tl) * SR); FX[:, :i0] *= np.linspace(0, 1, i0) ** 0.7   # mit dem Bild aus dem Schwarz
     V = C.reverb(V, 1.1, 0.10, 31)
-    rms = lambda x: float(np.sqrt((x ** 2).mean()))
-    print('  Pegel Musik %.3f  Geräusche %.3f  Stimmen %.3f' % (rms(MU), rms(FX), rms(V)))
-    buf = MU * 0.8 * duck + FX * (0.6 + 0.4 * duck) * 0.55 + V * 1.25
+    mu, fx, vv = MU * G_MU * duck, FX * (0.6 + 0.4 * duck) * G_FX, V * 1.25
+    db = lambda x: 20 * np.log10(max(1e-9, float(np.sqrt((x ** 2).mean()))))
+    marks = [(e[0], e[5].get('card') or e[5].get('tag') or e[1]) for e in tl if e[1] != 'clip' or e[5].get('card')] + [(total, '')]
+    for (a0, nm), (a1, _) in zip(marks, marks[1:]):
+        i0, i1 = int(a0 * SR), int(a1 * SR)
+        print('  %5.1f–%5.1f %-9s Musik %6.1f dB  Geräusche %6.1f dB  Stimmen %6.1f dB' % (a0, a1, nm, db(mu[:, i0:i1]), db(fx[:, i0:i1]), db(vv[:, i0:i1])))
+    buf = mu + fx + vv
     buf = buf[:, :int(total * SR)]; k = int(1.8 * SR); buf[:, -k:] *= np.linspace(1, 0, k) ** 1.5
     pk = np.abs(buf).max(); buf = np.tanh(buf / pk * 1.4) / np.tanh(1.4) * 0.92
     p = os.path.join(WORK, 'audio.wav'); os.makedirs(WORK, exist_ok=True)
