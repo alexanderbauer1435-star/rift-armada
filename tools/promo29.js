@@ -97,6 +97,9 @@ async function scene(b, name, steps, sec, opt) {
   await p.clock.runFor(2500);
   await p.evaluate(`(${pageInit})()`);
   for (const s of steps) { if (typeof s === 'number') await p.clock.runFor(s); else await p.evaluate(`(${s})()`); }
+  /* Fassung 47: Auflösung und Leuchten festhalten – die Leistungsautomatik des Spiels misst die künstliche Uhr der Aufnahme
+     als zu langsam und regelt sonst stufenweise herunter (Fassung 46: Bilder schrumpften mitten in der Szene auf 1098 px) */
+  await p.evaluate(() => { try { SET.hold = true; RA3D.setGfx({ hold: true }); RA3D.setAuto(false); } catch (e) { /* ohne 3D egal */ } });
   await p.addStyleTag({ content: opt.hud ? HUDCSS : CLEAN });
   await p.evaluate(cine => { if (UI.g) window.__rev(); if (cine) window.__cineInit(); }, !opt.hud);
   await p.clock.runFor(600);
