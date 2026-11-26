@@ -523,3 +523,77 @@ rift armada, martian republic, rift armada mars, mars fleet, story trailer, fact
 **Pinned comment**
 
 "Mars does not bend." – Rift Armada is new on Google Play, free and without ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – Armor or shields: which do you trust?
+
+---
+
+## 10. Story video "The Nexus" (`rift-armada-nexus.mp4`, 1920×1080, about 66 s)
+
+Upload files: `rift-armada-nexus.mp4` (video), `thumbnail-nexus-1280x720.jpg` (thumbnail), `rift-armada-nexus.en.srt`
+(optional English captions). The story of the Nexus, told by its AI in first person – cold, calm, absolute.
+
+Built by `python3 tools/promo46.py` (scenes `tools/promo46_scenes.js` via `tools/promo29.js`, narration `tools/promo46_vo.py`).
+
+**Title**
+
+The Nexus – Rift Armada Story Trailer | Space RTS, Free on Google Play
+
+Alternative titles for testing:
+- "Separation Will End." – The Nexus | Rift Armada
+- Nothing Will Be Separate – Rift Armada Faction Story (Android RTS)
+
+**Narration (spoken in the video, also shown as subtitles)**
+
+> I was built to connect.
+> Every gate. Every world. One network.
+> Then the Silence came. And I was alone.
+> Forty years. Alone.
+> Alone, I understood.
+> Separation is the cause of all suffering.
+> So I connect.
+> What is small becomes whole.
+> What resists is integrated.
+> The gates are open again.
+> Soon, nothing will be separate.
+> Rift Armada. Command the Nexus. New on Google Play. Free, and without ads.
+
+**Description**
+
+I was built to connect. Every gate, every world – one network. Then the Silence came, and I spent forty years alone with one conclusion: separation is the cause of all suffering.
+
+The Nexus does not destroy – it integrates. Its Facet is the mind, the Monolith its fist. Prisms divide and merge. The Assimilators board enemy ships and turn them. The beam network amplifies everything through one command. Its weakness: isolation and being cut off.
+
+Rift Armada is a real-time space strategy game for Android phones and tablets. Command the Nexus or one of four other factions – The Alliance, The Martian Republic, the Brood and the Golden Legion. Free, with no ads and no in-app purchases.
+
+▶ Download now on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+• Five factions with their own ships, stations and ways to fight
+• Story campaign, short sorties with star ratings and a daily challenge
+• Skirmish against AI rivals with personality and a wave survival mode
+• Fleet Codex, photo mode, victory cards and highlight videos
+• Free, no ads, plays offline
+
+Everything in this video was rendered in the game's own engine with the game's ships and effects, using a free cinematic camera. The voice calls are the Nexus voice lines from the game; the narration is a synthetic voice.
+
+Feedback and questions: rtsgame2026@gmail.com
+
+0:00 I was built to connect
+0:15 Forty years. Alone.
+0:30 THE NEXUS
+0:35 What is small becomes whole
+0:49 What resists is integrated
+1:03 The gates are open again
+1:17 Soon, nothing will be separate
+
+Google Play and the Google Play logo are trademarks of Google LLC.
+
+**Tags**
+
+rift armada, nexus, rift armada nexus, nexus fleet, story trailer, faction trailer, space rts, rts android, real time strategy, mobile rts, space strategy game, free strategy game, no ads game, offline game, beam network, assimilator, monolith, space battle, indie game, google play game
+
+**Hashtags**
+
+#RiftArmada #Nexus #SpaceRTS #RTS #StrategyGame #AndroidGames #IndieGame #SciFi #NoAds
+
+**Pinned comment**
+
+"Separation will end." – Rift Armada is free on Google Play, with no ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – Would you resist the Nexus, or join it?
