@@ -596,3 +596,75 @@ rift armada, nexus, rift armada nexus, nexus fleet, story trailer, faction trail
 **Pinned comment**
 
 "Separation will end." – Rift Armada is free on Google Play, with no ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – Would you resist the Nexus, or join it?
+
+## 11. Story video "The Alliance" (`rift-armada-alliance.mp4`, 1920×1080, about 75 s)
+
+Upload files: `rift-armada-alliance.mp4` (video), `thumbnail-alliance-1280x720.jpg` (thumbnail), `rift-armada-alliance.en.srt`
+(optional English captions). The story of the Alliance, told by Admiral Ilya Voss – calm, steady, warm.
+
+Built by `python3 tools/promo47.py` (scenes `tools/promo47_scenes.js` via `tools/promo29.js`, narration `tools/promo47_vo.py`).
+
+**Title**
+
+The Alliance – Rift Armada Story Trailer | Space RTS, Free on Google Play
+
+Alternative titles for testing:
+- "Hold the Line." – The Alliance | Rift Armada
+- No One Fights Alone – Rift Armada Faction Story (Android RTS)
+
+**Narration (spoken in the video, also shown as subtitles)**
+
+> When the gates went silent, the Empire fell.
+> Twelve colonies were left alone in the dark.
+> We survived, because we shared everything.
+> Every ship shields the next.
+> I am Ilya Voss. Admiral of the Alliance.
+> Forty years. Not one colony lost.
+> Now the gates are open again.
+> And everyone wants what we built.
+> Shields up.
+> Hold the line.
+> No one fights alone.
+> We are the Alliance.
+> Rift Armada. Command the Alliance. New on Google Play. Free, and without ads.
+
+**Description**
+
+When the gates went silent, the Empire fell. Twelve colonies were left alone in the dark – and survived, because they shared everything. Forty years later, Admiral Ilya Voss commands the fleet of the Charter of Haven.
+
+The Alliance fights together. Bulwarks take part of every hit meant for their neighbours, the Aegis raises a Shield Dome over every ship nearby, and Haven carriers launch their fighter wings. A Shield Wall between the Lance Towers holds the line, and the Exodus Gate sends every ship near it to any point on the map in a single jump. Its weakness: little raw damage.
+
+Rift Armada is a real-time space strategy game for Android phones and tablets. Command the Alliance or one of four other factions – the Martian Republic, the Golden Legion, the Nexus and the Brood. Free, with no ads and no in-app purchases.
+
+▶ Download now on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+• Five factions with their own ships, stations and ways to fight
+• Story campaign, short sorties with star ratings and a daily challenge
+• Skirmish against AI rivals with personality and a wave survival mode
+• Fleet Codex, photo mode, victory cards and highlight videos
+• Free, no ads, plays offline
+
+Everything in this video was rendered in the game's own engine with the game's ships and effects, using a free cinematic camera. The voice calls are the Alliance voice lines from the game; the narration is a synthetic voice.
+
+Feedback and questions: rtsgame2026@gmail.com
+
+0:00 When the gates went silent
+0:15 I am Ilya Voss
+0:26 The gates are open again
+0:36 Shields up. Hold the line.
+0:46 No one fights alone
+0:58 We are the Alliance
+
+Google Play and the Google Play logo are trademarks of Google LLC.
+
+**Tags**
+
+rift armada, alliance, rift armada alliance, alliance fleet, story trailer, faction trailer, space rts, rts android, real time strategy, mobile rts, space strategy game, free strategy game, no ads game, offline game, shields, shield wall, carrier, fighters, space battle, indie game, google play game
+
+**Hashtags**
+
+#RiftArmada #Alliance #SpaceRTS #RTS #StrategyGame #AndroidGames #IndieGame #SciFi #NoAds
+
+**Pinned comment**
+
+"Hold the line." – Rift Armada is free on Google Play, with no ads: https://play.google.com/store/apps/details?id=com.riftarmada.game – All five faction stories are out now: which side are you on – Alliance, Mars, Legion, Nexus or Brood?
