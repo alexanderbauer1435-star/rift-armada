@@ -129,6 +129,85 @@ function liveGiant(seed, pos, quat) {
 }
 
 /* ------------------------------------------------------------ Kartenobjekte */
+/* ------------------------------------------------------------ Heimatwelten (Fassung 43)
+   Unter jeder Startbasis liegt der Heimatplanet des Volks, das dort spielt (eigene, verbündete und gegnerische Spieler):
+   eine Kugel tief unter der Spielebene (Y ≈ −900), nach außen zum Kartenrand versetzt, sodass die Basis über ihrem Rand
+   steht. Je Volk eine gezeichnete Oberfläche (einmal je Volk erzeugt, von allen Spielern dieses Volks geteilt), ein
+   einziges Material mit fester Sonne, Nachtseite und Atmosphärensaum – kein Licht der Szene, keine Schatten. Kosten: je
+   Spieler ein bis drei Zeichenaufrufe; auf schwachen Geräten gröbere Kugel ohne Saum. */
+const HOME_R = 430, HOME_Y = -900, HOME_OUT = 420;
+function wrapX(w, cx, fn) { for (const o of [-w, 0, w]) fn(cx + o); }
+function homeCanvas(fac) {
+  if (fac === 'legion') return bandsCanvas(43, [[232, 190, 112], [150, 100, 48], [255, 236, 184]]);
+  return canvas(1024, 512, (x) => {
+    x.scale(2, 2); const w = 512, h = 256;   /* gezeichnet in 512 × 256, doppelt aufgelöst */
+    const r = rng({ alliance: 431, mars: 432, nexus: 433, brood: 434 }[fac] || 430), el = (cx, cy, rx, ry, rot) => wrapX(w, cx, c => { x.beginPath(); x.ellipse(c, cy, rx, ry, rot || 0, 0, TAU); x.fill(); });
+    const vg = (a, b) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, a); x.fillStyle = g; x.fillRect(0, 0, w, h); };
+    const caps = (col, k) => { for (const top of [true, false]) { const g = x.createLinearGradient(0, top ? 0 : h, 0, top ? h * k : h * (1 - k)); g.addColorStop(0, `rgba(${col},0.95)`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(0, top ? 0 : h * (1 - k), w, h * k); } };
+    if (fac === 'alliance') {   /* Haven: Ozeane, Kontinente aus vielen kleinen Flecken, Wolkenbänder, Polkappen */
+      vg('#0a2a5e', '#1a5cae');
+      for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(60,150,220,${0.05 + r() * 0.1})`; el(r() * w, r() * h, 10 + r() * 40, 3 + r() * 8, 0); }
+      for (let i = 0; i < 14; i++) { const cx = r() * w, cy = h * (0.2 + r() * 0.6), n = 50 + (r() * 60 | 0), sx = 18 + r() * 26, sy = 10 + r() * 16, dry = r() < 0.35;
+        for (let k = 0; k < n; k++) { const a = r() * TAU, d = Math.sqrt(r()), t = r(); x.fillStyle = dry ? (t < 0.6 ? 'rgba(138,122,78,1)' : 'rgba(118,108,66,1)') : (t < 0.55 ? 'rgba(48,104,56,1)' : t < 0.85 ? 'rgba(40,92,50,1)' : 'rgba(98,110,64,1)'); el(cx + Math.cos(a) * d * sx, cy + Math.sin(a) * d * sy, 3 + r() * 6, 2.4 + r() * 4, r() * 3); } }
+      for (let i = 0; i < 520; i++) { x.fillStyle = `rgba(255,255,255,${0.05 + r() * 0.16})`; el(r() * w, h * (0.08 + r() * 0.84), 3 + r() * 14, 0.8 + r() * 2, (r() - 0.5) * 0.4); }
+      for (let i = 0; i < 9; i++) { const cx = r() * w, cy = h * (0.2 + r() * 0.6); x.strokeStyle = 'rgba(255,255,255,0.22)'; x.lineWidth = 1.4; for (let k = 0; k < 3; k++) wrapX(w, cx, c => { x.beginPath(); x.ellipse(c, cy, 5 + k * 4, 3 + k * 2.4, 0.3, k, k + 4.2); x.stroke(); }); }
+      caps('245,250,255', 0.13);
+    } else if (fac === 'mars') {   /* Rost, dunkle Ebenen, viele kleine Krater, ein Grabenbruch, kleine Polkappen */
+      vg('#8a3c1e', '#bd5c32');
+      for (let i = 0; i < 420; i++) { x.fillStyle = r() < 0.6 ? `rgba(84,34,16,${0.05 + r() * 0.13})` : `rgba(232,168,116,${0.04 + r() * 0.11})`; el(r() * w, h * (0.06 + r() * 0.88), 3 + r() * 22, 2 + r() * 8, r() * 3); }
+      x.strokeStyle = 'rgba(52,20,10,0.55)'; x.lineWidth = 1.3; for (let j = 0; j < 3; j++) { const x0 = r() * w * 0.7, y0 = h * (0.4 + r() * 0.25); x.beginPath(); for (let i = 0; i <= 26; i++) { const px = x0 + i * 2.6, py = y0 + Math.sin(i * 0.5 + j) * 2.5 + (r() - 0.5) * 1.5; if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.stroke(); }
+      for (let i = 0; i < 260; i++) { const cx = r() * w, cy = h * (0.1 + r() * 0.8), rr = 0.7 + r() * r() * 4; wrapX(w, cx, c => { x.fillStyle = 'rgba(70,28,14,0.3)'; x.beginPath(); x.arc(c, cy, rr, 0, TAU); x.fill(); x.strokeStyle = 'rgba(244,196,156,0.4)'; x.lineWidth = 0.6; x.beginPath(); x.arc(c, cy, rr, 0.3, 2.4); x.stroke(); }); }
+      caps('250,240,232', 0.08);
+    } else if (fac === 'nexus') {   /* dunkler Kristallboden mit Facetten und einem dichten, leuchtenden Liniennetz */
+      vg('#140a28', '#281650');
+      for (let i = 0; i < 260; i++) { const cx = r() * w, cy = r() * h, a = r() * TAU, rr = 5 + r() * 16; x.fillStyle = `rgba(${150 + (r() * 60 | 0)},110,255,${0.04 + r() * 0.1})`; wrapX(w, cx, c => { x.beginPath(); for (let k = 0; k < 3; k++) { const b = a + k * 2.1 + r() * 0.5; x.lineTo(c + Math.cos(b) * rr, cy + Math.sin(b) * rr * 0.7); } x.closePath(); x.fill(); }); }
+      const nd = []; for (let i = 0; i < 130; i++) nd.push([r() * w, h * (0.07 + r() * 0.86)]);
+      x.shadowColor = '#c9a0ff'; x.shadowBlur = 3; x.strokeStyle = 'rgba(238,222,255,0.9)'; x.lineWidth = 0.6;
+      nd.forEach((a, i) => { const near = nd.map((b, j) => [Math.hypot(a[0] - b[0], (a[1] - b[1]) * 1.6), j]).filter(q => q[1] !== i).sort((p1, p2) => p1[0] - p2[0]).slice(1, 4); for (const q of near) { x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(nd[q[1]][0], nd[q[1]][1]); x.stroke(); } });
+      x.fillStyle = '#ffffff'; for (const a of nd) { x.beginPath(); x.arc(a[0], a[1], 0.9, 0, TAU); x.fill(); }
+      x.shadowBlur = 0;
+    } else {   /* Brood: dunkles Gewebe, violette Flecken, feine leuchtende Adern und Pusteln */
+      vg('#0e1a0a', '#1c2e12');
+      for (let i = 0; i < 320; i++) { x.fillStyle = r() < 0.5 ? `rgba(86,36,96,${0.07 + r() * 0.18})` : `rgba(44,84,26,${0.08 + r() * 0.18})`; el(r() * w, r() * h, 4 + r() * 20, 2.5 + r() * 9, r() * 3); }
+      x.shadowColor = '#9cff3a'; x.shadowBlur = 3; x.strokeStyle = 'rgba(206,255,120,0.9)';
+      for (let i = 0; i < 120; i++) { let px = r() * w, py = h * (0.06 + r() * 0.88), a = r() * TAU, lw = 0.4 + r() * 0.7; for (let k = 0; k < 22; k++) { const nx = px + Math.cos(a) * 3.4, ny = py + Math.sin(a) * 2.2; x.lineWidth = lw; x.beginPath(); x.moveTo(px, py); x.lineTo(nx, ny); x.stroke(); px = nx; py = ny; a += (r() - 0.5) * 0.9; lw = Math.max(0.25, lw * 0.95); if (px < 0 || px > w) break; } }
+      x.fillStyle = '#f2ffd0'; for (let i = 0; i < 150; i++) { x.beginPath(); x.arc(r() * w, h * (0.06 + r() * 0.88), 0.4 + r() * 0.8, 0, TAU); x.fill(); }
+      x.shadowBlur = 0;
+    }
+  });
+}
+const HOME_DEF = { alliance: { atmo: '#7fc0ff', em: 0 }, mars: { atmo: '#ffa070', em: 0 }, legion: { atmo: '#ffdc9a', em: 0, ring: 1 }, nexus: { atmo: '#c9a0ff', em: 1 }, brood: { atmo: '#a8f060', em: 1 } };
+function homeMat(tex, def, L) {
+  return new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uL: { value: L }, uAt: { value: new THREE.Color(def.atmo) }, uEm: { value: def.em }, uK: { value: 0.8 } }, fog: false,
+    vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform sampler2D uMap; uniform vec3 uL; uniform vec3 uAt; uniform float uEm; uniform float uK; varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main() { vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW); vec3 t = texture2D(uMap, vUv).rgb; float lit = smoothstep(-0.25, 0.55, dot(n, uL)); float em = uEm * smoothstep(0.5, 0.9, dot(t, vec3(0.3, 0.59, 0.11))); vec3 c = t * (0.05 + 0.95 * lit) * uK + t * em * 0.8; float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0); c += uAt * rim * (0.2 + 0.8 * lit) * 0.7; gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+}
+function buildHomes(g) {
+  const grp = new THREE.Group(); grp.name = 'homes'; W.homes = []; W.homeTex = [];
+  const map = g.map, cx = map.w / 2, cy = map.h / 2, tex = {}, seg = S.low ? [32, 20] : [64, 40], back = Math.abs(HOME_Y) / Math.tan(Math.asin(CAM_DIR.y));
+  const axis = new THREE.Vector3(0.3, CAM_DIR.z, -CAM_DIR.y).normalize();   /* Achse quer zum Blick: man sieht auf den Äquator, nicht auf den Pol */
+  for (const p of g.players) {
+    const def = HOME_DEF[p.faction]; if (!def || !p.start || p.neutral || p.team >= 90 || W.homes.length >= 8) continue;
+    if (!tex[p.faction]) { const t = new THREE.CanvasTexture(homeCanvas(p.faction)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; tex[p.faction] = t; W.homeTex.push(t); }
+    let dx = p.start.x - cx, dy = p.start.y - cy; const dl = Math.hypot(dx, dy); if (dl < 1) { dx = 0; dy = -1; } else { dx /= dl; dy /= dl; }
+    /* Lage: scheinbar HOME_OUT nach außen versetzt; die Tiefe verschiebt das Bild zum Betrachter, das gleicht `back` aus */
+    const one = new THREE.Group(); one.position.set(p.start.x + dx * HOME_OUT, HOME_Y, p.start.y + dy * HOME_OUT - back);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(HOME_R, seg[0], seg[1]), homeMat(tex[p.faction], def, new THREE.Vector3(dx * 0.8 - 0.25, 0.5, dy * 0.8 + 0.2).normalize()));
+    ball.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis); ball.rotateY(p.id * 1.7); ball.renderOrder = -8; one.add(ball);
+    if (!S.low) { const at = new THREE.Mesh(new THREE.SphereGeometry(HOME_R * 1.06, 48, 32), atmoMat(def.atmo, 0.9)); at.renderOrder = -7; one.add(at); }
+    if (def.ring) {
+      const rc = canvas(256, 4, (x, w) => { const r = rng(47); for (let i = 0; i < w; i++) { x.fillStyle = `rgba(255,232,180,${(0.25 + 0.55 * r()) * Math.sin(i / w * Math.PI) * (i % 29 < 3 ? 0.15 : 1)})`; x.fillRect(i, 0, 1, 4); } });
+      const rt = new THREE.CanvasTexture(rc); rt.colorSpace = THREE.SRGBColorSpace; W.homeTex.push(rt);
+      const rg = new THREE.RingGeometry(HOME_R * 1.3, HOME_R * 1.95, 96, 1), uv = rg.attributes.uv, ps = rg.attributes.position;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (Math.hypot(ps.getX(i), ps.getY(i)) - HOME_R * 1.3) / (HOME_R * 0.65), 0.5);
+      const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ map: rt, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, fog: false }));
+      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis); ring.renderOrder = -7; one.add(ring);
+    }
+    grp.add(one); W.homes.push({ ball, owner: p.id });
+  }
+  return grp;
+}
+
 function buildW(o, M) {
   const fn = BUILDW[o.kind];
   if (fn) return fn(M || mats('guardian'), o);
@@ -149,6 +228,7 @@ export function buildWorld(g) {
   disposeWorld();
   const map = g.map, root = new THREE.Group(); root.name = 'world'; W.root = root; W.map = map;
   W.sky = buildSky(map); root.add(W.sky);
+  root.add(buildHomes(g));
   const anim = new THREE.Group(); anim.name = 'anim'; root.add(anim); W.anim = anim;
   const M = mats('guardian');
   /* Felsen: je Grundform ein InstancedMesh; Lage und Stauchung aus dem Modell, Platz und Drehung aus der Karte */
@@ -281,6 +361,7 @@ export function updateWorld(g, dt, t, view) {
   /* Fassung 24 »Ultra«: Gasriese dreht sich, die Wolken schneller */
   /* Fassung 24: Trümmerfelder treiben langsam im Kreis, der Staub dreht gegenläufig */
   if (W.debris) for (const d of W.debris) { d.g.rotation.y += dt * d.sp; d.dust.rotation.y = -d.g.rotation.y * 1.6; }
+  if (W.homes) for (const e of W.homes) e.ball.rotateY(dt * 0.006);
   if (W.giant) { W.giant.ball.rotateOnAxis(W.giant.axis, dt * 0.012); W.giant.cloud.rotateOnAxis(W.giant.axis, dt * 0.022); }
   /* Fassung 22: gesprengte Felsen ausblenden, angeschlagene rot getönt */
   if ((g.rockN || 0) !== W.rockN) { W.rockN = g.rockN || 0; const z = new THREE.Matrix4().makeScale(0, 0, 0); g.map.rocks.forEach((o, i) => { const rf = W.rockRef[i]; if (o.gone && rf && !rf.gone) { rf.gone = 1; rf.im.setMatrixAt(rf.j, z); rf.im.instanceMatrix.needsUpdate = true; } }); }
@@ -314,5 +395,6 @@ export function updateWorld(g, dt, t, view) {
 export function disposeWorld() {
   if (!W.root) return;
   S.scene.remove(W.root);
+  if (W.homeTex) for (const t of W.homeTex) t.dispose(); W.homes = null; W.homeTex = null;
   W.root = null; W.sky = null; W.giant = null; W.debris = null; W.anim = null; W.nodes = []; W.nebs = []; W.sites.clear(); W.gates.clear();
 }

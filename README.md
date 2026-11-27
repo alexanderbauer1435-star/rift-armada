@@ -47,6 +47,15 @@
   Rauch, Funken, Säure), Aufblitzen bei Hüllentreffern, große Schiffe brechen in zwei glühende Wrackhälften,
   Stationen explodieren in mehreren Schüben; Schadensbild im Schiffsbild zwischengespeichert. Balancing aus KI-Serien:
   Legion und Brood wirtschaften besser (Gleaner und Grazer laden mehr, Herald günstiger).
+- Fassung 43 (in Arbeit, Update »Chronicles«): (1) Heimatwelten: unter jeder Startbasis liegt der Planet des Volks, das dort
+  spielt – Haven (Allianz), Mars, der goldene Gasriese der Legion mit Ring, die Kristallwelt des Nexus, die Brutwelt der
+  Brood; für eigene, verbündete und gegnerische Spieler (bis acht). Eine Kugel tief unter der Spielebene, nach außen
+  versetzt, Sonne von außen: die Basis steht vor dem dunklen Rand. Oberfläche je Volk einmal gezeichnet und geteilt, ein
+  Material ohne Szenenlicht; auf schwachen Geräten gröbere Kugel ohne Saum (src3d/world.js, buildHomes). (2) Einflug zu
+  Spielbeginn: 3,4 s Kamerafahrt von weit draußen über der Heimatwelt auf die Spielkamera; Siegfahrt: vor der Auswertung
+  eines Sieges 3 s um das erfahrenste Kampfschiff. Beides bricht bei jeder Eingabe ab und hängt an der Einstellung
+  »Kinomomente« (src/photo.js, introStart, winCine); nicht in Einsätzen mit Besprechung. (3) Raumstaub feiner (große
+  Punkte wirkten wie Schneeflocken). Prüfung: tools/f43.js.
 - Fassung 42 (Version 1.0.42): Fotomodus und Highlight-Videos ganz ohne Kreise und Linien der Bedienung (auch Befehlsauren
   der Flaggschiffe). Release-Trailer »New on Google Play« (tools/promo42.py, Aufnahmen der neuen Funktionen mit
   tools/promo42_ui.js, Sprecher tools/promo42_vo.py) und Anzeigenbilder für Google Ads in store/ads (tools/promo42_ads.py).

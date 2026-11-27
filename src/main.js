@@ -44,6 +44,7 @@ function beginGame(opts, kind, saved, seat) {
     toast(L('Gefecht fortgesetzt, Spielzeit {0}', clock(g.time)), 'good');
   } else {
     clearSave();
+    try { introStart(); } catch (e) { /* Zierde */ }   /* Fassung 43: Einflug über der Heimatwelt */
     if (kind === 'mp') toast(L('Mehrspieler: Befehle wirken auf allen Geräten zugleich, mit einem Hauch Verzögerung.'), 'good', 5000);
     /* Fassung 41: Charakter der gegnerischen KI nennen */
     const pz = g.players.filter(q => q.ai && q.ai.pers && !q.neutral && g.tm[q.id] !== g.tm[me]);

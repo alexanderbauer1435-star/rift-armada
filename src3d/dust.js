@@ -24,7 +24,7 @@ function initLayer(SIZE, N, seed) {
         vec4 mv = modelViewMatrix * vec4(w, 1.0);
         float d = -mv.z;
         vA = smoothstep(uDist * 0.05, uDist * 0.16, d) * (1.0 - smoothstep(uDist * 0.42, uDist * 0.75, d)) * smoothstep(2.0, 12.0, w.y);
-        gl_PointSize = uPx * (1.0 + aR * 2.2) * clamp(uSize * 1.1 / max(d, 1.0), 1.5, 9.0);
+        gl_PointSize = uPx * (1.0 + aR * 1.3) * clamp(uSize * 1.1 / max(d, 1.0), 1.2, 5.0);   /* Fassung 43: feiner – große Punkte wirkten wie Schneeflocken */
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `uniform float uA; varying float vA;

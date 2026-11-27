@@ -89,11 +89,46 @@ function cineStart(x, y) {
 function cineStop(keep) {
   const C = CINE.on; if (!C) return; CINE.on = null; document.body.classList.remove('cine'); UI.cineK = 1; phOrbit(null);
   if (!keep) { R.cam.x = C.c0.x; R.cam.y = C.c0.y; R.cam.z = C.c0.z; R.clampCam(); }
+  if (C.done) { const d = C.done; C.done = null; if (!keep) d(); }   /* Siegfahrt: danach die Auswertung */
+}
+/* Fassung 43: Einflug zu Spielbeginn – die Kamera kommt von weit draußen über der Heimatwelt, dreht ein und landet genau
+   auf der Spielkamera. Jede Eingabe bricht ab (cineStop stellt die Spielkamera wieder her). Nicht in Einsätzen mit
+   Besprechung, nicht in Tests (außer window.__RA_INTRO), abschaltbar über »Kinomomente«. */
+function introStart() {
+  const g = UI.g, P = UI.P;
+  if (!cineOk() || CINE.on || !R.mode3d || !g || g.mis || !P || !P.start || UI.kind === 'replay' || (window.__RA_TEST && !window.__RA_INTRO)) return;
+  const cam = R.cam, c0 = { x: cam.x, y: cam.y, z: cam.z }, cx = cam.x + R.cssW / cam.z / 2, cy = cam.y + R.cssH / cam.z / 2;
+  let dx = P.start.x - g.map.w / 2, dy = P.start.y - g.map.h / 2; const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;
+  CINE.on = { kind: 'intro', t0: performance.now(), dur: 3400, c0, x: cx, y: cy, px: cx + dx * 330, py: cy + dy * 330, z0: c0.z * 0.4, yaw: (dx < 0 ? 1 : -1) * 0.55, hold: 4 };
+  document.body.classList.add('cine'); cineFrame();
+}
+/* Fassung 43: Siegfahrt – nach einem gewonnenen Gefecht kreist die Kamera kurz um das erfahrenste eigene Schiff (sonst die
+   Basis), dann erst erscheint die Auswertung. Abbruch durch Eingabe zeigt die Auswertung sofort. */
+function winCine(done) {
+  const g = UI.g, P = UI.P;
+  if (!cineOk() || CINE.on || !R.mode3d || !g || g.mis || !P || g.winTeam !== P.team || UI.kind === 'replay' || (window.__RA_TEST && !window.__RA_INTRO)) return false;
+  let best = null, bs = -1; for (const u of g.ships) { const d = SHIPS[u.type]; if (u.dead || u.owner !== UI.me || u.convoy || !d || d.role === 'tanker' || d.role === 'builder') continue; const sc = (u.kills || 0) * 1000 + (d.hull || 0); if (sc > bs) { bs = sc; best = u; } }   /* erfahrenstes Kampfschiff, bei Gleichstand das größte */
+  const t = best || anyBldg(g, UI.me); if (!t) return false;
+  const cam = R.cam;
+  CINE.on = { kind: 'win', t0: performance.now(), dur: 3000, x: t.x, y: t.y, u: best, c0: { x: cam.x, y: cam.y, z: cam.z }, z1: clamp(cam.z * 1.5, 0.9, 2.4), yaw: 0.9, done };
+  document.body.classList.add('cine'); return true;
 }
 function cineFrame() {
   const C = CINE.on; if (!C) return;
   if (!cineOk() && !PH.on) { cineStop(); return; }
+  if (C.hold > 0) { C.hold--; C.t0 = performance.now(); }   /* die Uhr läuft erst, wenn die ersten Bilder stehen (Ladehänger zu Beginn) */
   const k = (performance.now() - C.t0) / C.dur; if (k >= 1) { cineStop(); return; }
+  if (C.kind === 'intro') {
+    const e = k * k * (3 - 2 * k), e2 = 1 - (1 - k) * (1 - k) * (1 - k), cam = R.cam, z = C.z0 + (C.c0.z - C.z0) * e2, cx = C.px + (C.x - C.px) * e, cy = C.py + (C.y - C.py) * e;
+    cam.z = z; cam.x = cx - R.cssW / z / 2; cam.y = cy - R.cssH / z / 2;
+    phOrbit({ yaw: C.yaw * (1 - e), tilt: PH_TILT - 0.32 * (1 - e) }); UI.cineK = 1; return;
+  }
+  if (C.kind === 'win') {
+    const sm = v => v * v * (3 - 2 * v), w = sm(Math.min(1, k / 0.3)), cam = R.cam, z = C.c0.z + (C.z1 - C.c0.z) * w; if (C.u && !C.u.dead) { C.x = C.u.x; C.y = C.u.y; }
+    const cx0 = C.c0.x + R.cssW / C.c0.z / 2, cy0 = C.c0.y + R.cssH / C.c0.z / 2, cx = cx0 + (C.x - cx0) * w, cy = cy0 + (C.y - cy0) * w;
+    cam.z = z; cam.x = cx - R.cssW / z / 2; cam.y = cy - R.cssH / z / 2;
+    phOrbit({ yaw: C.yaw * (k - 0.5), tilt: PH_TILT - 0.3 * w }); UI.cineK = 1; return;
+  }
   const ein = Math.min(1, k / 0.35), aus = k > 0.7 ? (k - 0.7) / 0.3 : 0, sm = v => v * v * (3 - 2 * v), w = sm(ein) * (1 - sm(aus));
   const cam = R.cam, z = C.c0.z + (C.z1 - C.c0.z) * w, cx0 = C.c0.x + R.cssW / C.c0.z / 2, cy0 = C.c0.y + R.cssH / C.c0.z / 2;
   const cx = cx0 + (C.x - cx0) * w * 0.85, cy = cy0 + (C.y - cy0) * w * 0.85;
@@ -108,5 +143,7 @@ function phInit() {
   const stamp = () => { CINE.inT = performance.now(); if (CINE.on) cineStop(); };
   for (const ev of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(ev, stamp, { capture: true, passive: true });
   const rs = resetUi; resetUi = function () { if (PH.on) { PH.on = false; UI.photo = false; document.body.classList.remove('photo'); $('photo').hidden = true; } cineStop(true); phOrbit(null); return rs.apply(this, arguments); };
+  /* Fassung 43: vor der Auswertung eines Sieges die Siegfahrt */
+  const se = showEnd; showEnd = function () { if (!UI.endShown && !UI._winCine && winCine(() => { UI._winCine = true; try { se(); } finally { UI._winCine = false; } })) return; return se.apply(this, arguments); };
   const cons = UI.consume; UI.consume = function (evs) { const r = cons.call(this, evs); try { cineEvents(evs); } catch (e) { /* Zierde */ } return r; };
 }
