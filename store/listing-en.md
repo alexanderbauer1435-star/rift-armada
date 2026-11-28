@@ -21,6 +21,8 @@ Each faction has its own stations with three visible upgrade levels, research, d
 
 PLENTY TO DO
 • Campaign "Quarantine": training, prologue, five acts and a bonus mission with briefings, radio messages and decisions that carry through to the finale
+• NEW – Chronicles: five guided missions, one per faction – story and training in one, voiced by the commanders
+• Sorties and the Daily Sortie: six short battles without base building, a new challenge every day with a streak
 • Conquest of the Caldera: a campaign on a map of twenty systems – chapters for each faction, two advisors, a nemesis, Builder logs and three endings
 • Skirmish with up to eight players and free teams on thirteen maps plus a random map generator – bases in sheltered pockets, corridors, asteroid belts and nebula zones; map layout preview in the menu
 • Rift Survival and Quarantine Line: endless Brood waves, alone or together with AI allies
@@ -36,6 +38,8 @@ IN BATTLE
 MORE
 • Multiplayer directly from device to device – no server, no account (1 vs 1, co-op against the AI, 2 vs 2, Quarantine)
 • Fully 3D with procedural models (switchable to 2D on older devices)
+• Fleet Codex with every ship as a 3D model, photo mode, cinematic moments and shareable highlight videos of your battles
+• Homeworlds: your faction's planet lies beneath every starting base; AI opponents with five personalities
 • Role icons for every ship, adjustable text size, colour-blind mode
 • Auto-explore, three save slots
 • Seven languages: English, German, French, Spanish, Italian, Portuguese (Brazil), Polish

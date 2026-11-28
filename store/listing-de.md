@@ -21,6 +21,8 @@ Jede Fraktion hat eigene Stationen in drei sichtbaren Ausbaustufen, Forschung, D
 
 VIEL ZU TUN
 • Kampagne »Quarantine«: Ausbildung, Prolog, fünf Akte und eine Bonusmission mit Besprechungen, Funksprüchen und Entscheidungen, die bis ins Finale reichen
+• NEU – Chronicles: fünf geführte Einsätze, einer je Fraktion – Geschichte und Ausbildung zugleich, mit den Stimmen der Kommandanten
+• Einsätze und Tageseinsatz: sechs kurze Gefechte ohne Basisbau, jeden Tag eine neue Herausforderung mit Serie
 • Conquest of the Caldera: Feldzug auf einer Karte mit zwanzig Systemen – Kapitel je Fraktion, zwei Berater, ein Erzfeind, Logbücher der Erbauer und drei Enden
 • Gefecht mit bis zu acht Spielern und frei wählbaren Teams auf sieben Karten in drei Größen – Basen in geschützten Taschen, Korridore, Asteroidengürtel und Nebelzonen; Vorschau des Kartenlayouts im Menü
 • Rift Survival und Quarantine Line: endlose Wellen der Brood, allein oder gemeinsam mit KI-Verbündeten
@@ -35,6 +37,8 @@ IM GEFECHT
 MEHR
 • Mehrspieler direkt von Gerät zu Gerät – ohne Server, ohne Konto (1 gegen 1, gemeinsam gegen die KI, 2 gegen 2, Quarantine)
 • Vollständig in 3D mit prozeduralen Modellen, passt die Auflösung selbst an das Gerät an (umschaltbar auf 2D)
+• Flottenkodex mit allen Schiffen als 3D-Modell, Fotomodus, Kinomomente und Highlight-Videos deiner Gefechte zum Teilen
+• Heimatwelten: unter jeder Startbasis liegt der Planet deiner Fraktion; KI-Gegner mit fünf Charakteren
 • Automatisches Erkunden, drei Speicherplätze
 • Sieben Sprachen: Deutsch, Englisch, Französisch, Spanisch, Italienisch, Portugiesisch (Brasilien), Polnisch
 

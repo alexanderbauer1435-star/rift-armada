@@ -21,6 +21,8 @@ Każda frakcja ma własne stacje z trzema widocznymi poziomami rozbudowy, badani
 
 MNÓSTWO DO ZROBIENIA
 • Kampania „Quarantine”: szkolenie, prolog, pięć aktów i misja bonusowa z odprawami, komunikatami radiowymi i decyzjami, które mają znaczenie aż do finału
+• NOWOŚĆ – Chronicles: pięć prowadzonych misji, po jednej na frakcję – fabuła i szkolenie w jednym, z głosami dowódców
+• Wypady i Wypad dnia: sześć krótkich bitew bez budowy bazy, codziennie nowe wyzwanie z serią
 • Podbój Kotła: kampania na mapie dwudziestu systemów – rozdziały dla każdej frakcji, dwóch doradców, arcywróg, dzienniki Budowniczych i trzy zakończenia
 • Potyczka do ośmiu graczy z dowolnymi drużynami na siedmiu mapach w trzech rozmiarach – bazy w osłoniętych kieszeniach, korytarze, pasy asteroid i strefy mgławic; podgląd układu mapy w menu
 • Rift Survival i Quarantine Line: niekończące się fale Brood, w pojedynkę lub razem z sojusznikami SI
@@ -35,6 +37,8 @@ W BITWIE
 WIĘCEJ
 • Gra wieloosobowa bezpośrednio między urządzeniami – bez serwera, bez konta (1 na 1, kooperacja przeciw SI, 2 na 2, Quarantine)
 • Pełne 3D z proceduralnymi modelami, rozdzielczość dopasowuje się do urządzenia (można przełączyć na 2D)
+• Kodeks floty ze wszystkimi okrętami w 3D, tryb foto, kinowe ujęcia i filmy z najlepszymi momentami do udostępnienia
+• Światy macierzyste: planeta twojej frakcji pod każdą bazą startową; przeciwnicy SI o pięciu charakterach
 • Automatyczny zwiad, trzy sloty zapisu
 • Siedem języków: polski, angielski, niemiecki, francuski, hiszpański, włoski, portugalski (Brazylia)
 

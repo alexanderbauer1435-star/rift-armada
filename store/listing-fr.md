@@ -21,6 +21,8 @@ Chaque faction possède ses propres stations avec trois niveaux d'amélioration 
 
 DE QUOI S'OCCUPER
 • Campagne « Quarantine » : formation, prologue, cinq actes et une mission bonus, avec briefings, messages radio et décisions qui pèsent jusqu'au final
+• NOUVEAU – Chronicles : cinq missions guidées, une par faction – histoire et formation à la fois, avec les voix des commandants
+• Sorties et Sortie du jour : six combats courts sans construction de base, un nouveau défi chaque jour avec série
 • Conquest de la Caldera : une campagne sur une carte de vingt systèmes – chapitres pour chaque faction, deux conseillers, un ennemi juré, des journaux des Bâtisseurs et trois fins
 • Escarmouche jusqu'à huit joueurs avec équipes libres sur sept cartes en trois tailles – bases dans des poches abritées, couloirs, ceintures d'astéroïdes et zones de nébuleuse ; aperçu de la carte dans le menu
 • Rift Survival et Quarantine Line : vagues de la Brood sans fin, seul ou avec des alliés IA
@@ -35,6 +37,8 @@ AU COMBAT
 ET AUSSI
 • Multijoueur directement d'appareil à appareil – sans serveur, sans compte (1 contre 1, coopération contre l'IA, 2 contre 2, Quarantine)
 • Entièrement en 3D avec des modèles procéduraux, résolution adaptée à ton appareil (bascule possible en 2D)
+• Codex de la flotte avec tous les vaisseaux en 3D, mode photo, moments cinéma et vidéos des temps forts à partager
+• Mondes natals : la planète de ta faction sous chaque base de départ ; adversaires IA à cinq caractères
 • Exploration automatique, trois emplacements de sauvegarde
 • Sept langues : français, anglais, allemand, espagnol, italien, portugais (Brésil), polonais
 

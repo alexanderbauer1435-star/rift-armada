@@ -21,6 +21,8 @@ Cada facción tiene sus propias estaciones con tres niveles de mejora visibles, 
 
 MUCHO QUE HACER
 • Campaña «Quarantine»: instrucción, prólogo, cinco actos y una misión extra con informes, mensajes de radio y decisiones que llegan hasta el final
+• NUEVO – Chronicles: cinco misiones guiadas, una por facción: historia y entrenamiento a la vez, con las voces de los comandantes
+• Incursiones e Incursión diaria: seis combates cortos sin construir base, un reto nuevo cada día con racha
 • Conquista de la Caldera: una campaña en un mapa de veinte sistemas, con capítulos para cada facción, dos asesores, un archienemigo, registros de los Arquitectos y tres finales
 • Escaramuza con hasta ocho jugadores y equipos libres en siete mapas de tres tamaños: bases en rincones protegidos, corredores, cinturones de asteroides y zonas de nebulosa; vista previa del mapa en el menú
 • Rift Survival y Quarantine Line: oleadas infinitas de la Brood, en solitario o junto a aliados de la IA
@@ -35,6 +37,8 @@ EN COMBATE
 Y MÁS
 • Multijugador directo de dispositivo a dispositivo, sin servidor y sin cuenta (1 contra 1, cooperativo contra la IA, 2 contra 2, Quarantine)
 • Totalmente en 3D con modelos procedurales; la resolución se adapta a tu dispositivo (se puede cambiar a 2D)
+• Códice de la flota con todas las naves en 3D, modo foto, momentos de cine y vídeos de mejores jugadas para compartir
+• Mundos natales: el planeta de tu facción bajo cada base inicial; rivales de IA con cinco personalidades
 • Exploración automática, tres ranuras de guardado
 • Siete idiomas: español, inglés, alemán, francés, italiano, portugués (Brasil) y polaco
 
