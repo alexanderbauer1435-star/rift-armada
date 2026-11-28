@@ -90,6 +90,54 @@ function num(g, txt, x, y, z, s, side = 1) { const d = decal(txt, s * 4.2, s, '#
 function band(M, len, h, x, y, z) { const b = box(0.2, h, len, M.trim, 0.06); b.position.set(x, y, z); return b; }
 function lights(g, M, x, y, z) { g.add(at(navLight(M, 0.35, 'red'), -x, y, z)); g.add(at(navLight(M, 0.35, 'green'), x, y, z)); }
 
+/* ------------------------------------------------------------ Fassung 43: Bausteine der neuen Modelle (Wren, Haven)
+   Scharfe Plattentextur (1024², Fugen, Luken, Nieten) statt Tarnflecken, frei geschnittene Platten mit Fase
+   (Flügel, Decks, Flossen) und Linsenquerschnitte für schlanke Rümpfe. */
+function v2tex() {
+  const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d');
+  let sd = 4711; const r = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  x.fillStyle = '#d9d9d9'; x.fillRect(0, 0, 1024, 1024);
+  const panel = (px, py, w, h) => {
+    const v = 218 + Math.floor(r() * 34); x.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; x.fillRect(px, py, w, h);
+    x.strokeStyle = 'rgba(60,64,70,0.85)'; x.lineWidth = 2.5; x.strokeRect(px + 1.5, py + 1.5, w - 3, h - 3);
+    x.strokeStyle = 'rgba(255,255,255,0.35)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px + 4, py + h - 4); x.lineTo(px + 4, py + 4); x.lineTo(px + w - 4, py + 4); x.stroke();
+    x.fillStyle = 'rgba(50,54,60,0.9)'; for (const [a, b] of [[8, 8], [w - 8, 8], [8, h - 8], [w - 8, h - 8]]) { x.beginPath(); x.arc(px + a, py + b, 1.6, 0, 7); x.fill(); }
+    const k = r();
+    if (k < 0.16 && w > 50 && h > 50) { for (let i = 0; i < 5; i++) x.fillRect(px + w * 0.25, py + h * 0.3 + i * 7, w * 0.5, 3); }
+    else if (k < 0.3 && w > 40) { x.strokeStyle = 'rgba(40,44,50,0.9)'; x.lineWidth = 2; x.strokeRect(px + w * 0.3, py + h * 0.3, w * 0.4, h * 0.4); x.fillRect(px + w * 0.3 + 4, py + h * 0.5 - 1, 6, 3); }
+    else if (k < 0.38) { x.fillStyle = 'rgba(120,128,138,0.9)'; x.fillRect(px + 10, py + h - 16, w - 20, 5); }
+  };
+  const G = 128;
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
+    const k = r(), px = i * G, py = j * G;
+    if (k < 0.3) panel(px, py, G, G);
+    else if (k < 0.55) { panel(px, py, G / 2, G); panel(px + G / 2, py, G / 2, G); }
+    else if (k < 0.8) { panel(px, py, G, G / 2); panel(px, py + G / 2, G, G / 2); }
+    else { panel(px, py, G / 2, G / 2); panel(px + G / 2, py, G / 2, G / 2); panel(px, py + G / 2, G, G / 2); }
+  }
+  return c;
+}
+function fx2(M) {
+  if (M._v2) return M._v2;
+  const cv = v2tex(), mk2 = srgb => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
+  const map = mk2(true), bump = mk2(false);
+  const std = (col, met, rough) => new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.6, color: col, metalness: met, roughness: rough });
+  M._v2 = { white: std('#c4ccd4', 0.3, 0.55), gun: std('#69727c', 0.4, 0.55), stealth: std('#454c55', 0.35, 0.6), deck: std('#50575f', 0.25, 0.7) };
+  return M._v2;
+}
+/* Platte mit freiem Grundriss [[x, z], …] in der Ebene y, Dicke t, umlaufende Fase */
+function plate(pts, t, mat, bev = 0.12) {
+  const sh = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 1, steps: 1, curveSegments: 1 });
+  g.rotateX(-Math.PI / 2); g.translate(0, -t / 2, 0); uvScale(g, 1 / 36); return mesh(g, mat);
+}
+const mir = pts => pts.map(([x, z]) => [-x, z]).reverse();
+/* Leiste zwischen zwei Punkten [x, z] in der Höhe y */
+function edge(a, b, w, h, mat, y) { const dx = b[0] - a[0], dz = b[1] - a[1], m = blk(w, h, Math.hypot(dx, dz), mat); m.position.set((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2); m.rotation.y = Math.atan2(dx, dz); return m; }
+/* Linsenquerschnitt: scharfe Seitenkante, flacher Rücken, flacher Bauch */
+function lens(w, h, dy = 0, cy = -0.08) { return [[w / 2, h * cy], [w * 0.3, h * 0.4], [w * 0.13, h * 0.5], [-w * 0.13, h * 0.5], [-w * 0.3, h * 0.4], [-w / 2, h * cy], [-w * 0.28, -h * 0.5], [w * 0.28, -h * 0.5]].map(([x, y]) => [x, y + dy]); }
+function ll(prof, mat) { return loft(prof.map(([z, w, h, dy, cy]) => ({ z, pts: lens(w, h, dy || 0, cy) })), mat); }
+
 /* ================================================================== Schiffe */
 
 /* Fregatte LANCER – schneller Pfeil: schlanker, spitz zulaufender Rumpf mit Panzergrat, aus der Bugspitze ragt die
@@ -125,48 +173,55 @@ register('lancer', M => {
   return g;
 });
 
-/* Korvette WREN – Aufklärer (Fassung 43 neu): Tarnkeil als Deltaflügler. Gespaltener Bug mit Sensorspalt, breite
-   Deltaflächen mit Teamfarbe an der Vorderkante, schräg gestellte Doppelflossen, versenkte Dreifach-Schlitzdüse,
-   Sensorkuppel unter dem Bug. Silhouette im Spiel: Pfeilspitze mit Gabel vorn – klar anders als die schlanke Lancer. */
+/* Korvette WREN – Aufklärer (Fassung 43, zweiter Entwurf): Tarnjäger mit vorwärts gepfeilten Flügeln. Schlanker
+   Linsenrumpf mit Glaskanzel, leuchtende Flügelvorderkanten in Teamfarbe, Sensorgondeln an den Flügelspitzen,
+   drehende Radarscheibe auf dem Rücken, schräg gestellte Doppelflossen, flache Doppeldüse.
+   Silhouette im Spiel: ein »M« mit Scheibe in der Mitte – unverwechselbar neben dem Pfeil der Lancer. */
 register('wren', M => {
-  const g = new THREE.Group(), F = fx(M);
-  /* Mittelrumpf: flach, facettiert */
-  g.add(hl([[-12.5, 6.4, 3, 0.4, 1.2], [-4, 7.4, 3.4, 0.4, 1.3], [5, 5, 2.9, 0.3, 1.1, -0.1], [9.5, 3.4, 2, 0.3, 0.7, -0.3]], F.armor));
-  /* Deltaflächen: dünn, weit nach hinten ausladend */
-  g.add(hl([[-13, 17, 0.9, 0.2, 0.35, -0.2], [-9, 16, 0.9, 0.2, 0.35, -0.2], [0, 9.6, 0.8, 0.2, 0.3, -0.2], [7, 4.6, 0.7, 0.15, 0.25, -0.25]], F.hull));
+  const g = new THREE.Group(), F = fx(M), V = fx2(M);
+  /* Rumpf und Kinn */
+  g.add(ll([[-11.5, 4.4, 2.8], [-7, 5.4, 3.4], [-1, 5.2, 3.3], [5, 3.8, 2.6, -0.15], [10, 2, 1.5, -0.35], [14.6, 0.3, 0.3, -0.55]], V.stealth));
+  g.add(ll([[-10, 3, 1.2, -1.5], [2, 2.6, 1.2, -1.45], [7, 1.2, 0.7, -1.2]], V.gun));
+  /* Glaskanzel, Rückengrat mit Teamlinie */
+  g.add(ll([[0.5, 1.9, 1.1, 1.35], [4.2, 1.7, 1.2, 1.2], [8, 0.6, 0.4, 0.55]], M.glass));
+  g.add(ll([[-11, 1.6, 0.9, 1.6], [0.6, 1.9, 1.0, 1.4]], V.gun));
+  g.add(at(blk(0.3, 0.1, 10.6, M.trim), 0, 2.1, -5.4));
+  for (const z of [-9.5, -7]) g.add(at(blk(1.5, 0.12, 0.25, F.dark), 0, 2.08, z));
   for (const sx of [-1, 1]) {
-    /* Vorderkante in Teamfarbe, Flügelspitze mit Positionslicht */
-    const le = box(0.32, 0.3, 17.6, M.trim, 0.06); le.position.set(sx * 5.55, 0.05, -1.2); le.rotation.y = -sx * 0.335; g.add(le);
-    g.add(at(box(1.1, 1.3, 4.4, F.armor, 0.2), sx * 8.3, -0.2, -11.2));
-    g.add(at(box(0.5, 0.5, 0.2, F.amber, 0.05), sx * 8.3, -0.2, -13.45));
-    /* Plattenfelder auf dem Flügel, dunkle Fugen */
-    for (let i = 0; i < 3; i++) { const w = 4.6 - i * 1.3; g.add(at(blk(w, 0.16, 2.6, F.armor), sx * (3.4 + w / 2), 0.3, -10.6 + i * 3.4)); }
-    g.add(at(blk(0.14, 0.1, 9, F.dark), sx * 3.5, 0.34, -7.5));
-    /* Gabelbug: zwei Zinken mit Sensorspalt dazwischen */
-    g.add(hl([[8, 1.5, 1.5, 0.2, 0.5], [12, 1.2, 1.2, 0.2, 0.4], [15.2, 0.4, 0.5, 0.1, 0.15]].map(([z, w, h, tc, bc]) => [z, w, h, tc, bc, -0.35]), F.armor).translateX(sx * 1.25));
-    g.add(at(blk(0.12, 0.5, 5, F.bore), sx * 0.52, -0.35, 11.2));
-    /* schräge Doppelflossen */
-    const fin = box(0.3, 3.4, 4.6, F.armor, 0.1); fin.position.set(sx * 2.7, 2.6, -10.4); fin.rotation.z = -sx * 0.5; fin.rotation.x = 0.18; g.add(fin);
-    const ft = blk(0.34, 0.5, 4.4, M.trim); ft.position.set(sx * 3.42, 3.9, -10.6); ft.rotation.z = -sx * 0.5; ft.rotation.x = 0.18; g.add(ft);
+    const q = pts => sx > 0 ? pts : mir(pts);
+    /* vorwärts gepfeilter Flügel */
+    g.add(at(plate(q([[1.9, -9.6], [1.9, -1.2], [10.9, 6.6], [11.7, 4.2], [6.4, -7]]), 0.42, V.stealth, 0.14), 0, -0.15, 0));
+    g.add(at(plate(q([[2.6, -8.4], [2.6, -3.2], [6.2, -0.6], [6.6, -5.4]]), 0.2, V.gun, 0.06), 0, 0.16, 0));
+    g.add(edge([sx * 2.1, -1.0], [sx * 10.8, 6.55], 0.34, 0.3, M.trim, -0.1));
+    g.add(edge([sx * 4.2, -6.6], [sx * 8.6, -1.6], 0.14, 0.08, F.slit, 0.32));
+    g.add(edge([sx * 6.5, -6.9], [sx * 11.6, 4.1], 0.16, 0.14, F.dark, 0.1));
+    /* Sensorgondel an der Flügelspitze */
+    g.add(at(cyl(0.62, 0.42, 5.2, V.gun, 10), sx * 11.3, -0.15, 5.4));
+    const eye = sphere(0.44, F.bore, 10, 8); eye.position.set(sx * 11.3, -0.15, 8.05); eye.userData.pulse = { amp: 0.12, speed: 3 }; g.add(eye);
+    g.add(at(navLight(M, 0.26, sx > 0 ? 'green' : 'red'), sx * 11.9, 0.1, 3.2));
+    /* Höhenflosse und schräg gestellte Seitenflosse */
+    g.add(at(plate(q([[1.6, -12.4], [1.6, -9.4], [5.6, -12.4], [5.2, -13.8]]), 0.3, V.gun, 0.1), 0, 0.1, 0));
+    const fin = plate(q([[0, -12.6], [0, -7.6], [3.9, -11.4], [4.1, -13.4]]), 0.28, V.stealth, 0.1); fin.position.set(sx * 1.5, 1.2, 0); fin.rotation.z = sx * (Math.PI / 2 - 0.42); g.add(fin);
+    const ft = plate(q([[3.2, -12.9], [3.2, -11.2], [3.9, -11.45], [4.1, -13.35]]), 0.34, M.trim, 0.04); ft.position.set(sx * 1.5, 1.2, 0); ft.rotation.z = sx * (Math.PI / 2 - 0.42); g.add(ft);
+    /* Lufteinlauf an der Flanke */
+    g.add(at(box(1.1, 1.3, 4.6, V.gun, 0.25), sx * 2.5, 0.75, -4.4)); g.add(at(blk(0.8, 0.9, 0.2, F.dark), sx * 2.5, 0.75, -2.05));
   }
-  /* Sensorkern im Spalt */
-  const core = box(0.8, 0.7, 1.2, F.bore, 0.2); core.position.set(0, -0.35, 9.2); core.userData.pulse = { amp: 0.08, speed: 2.2 }; g.add(core);
-  /* Rückengrat, Kanzelschlitz, Teamlinie */
-  g.add(hl([[-12, 3.6, 1.3, 0.3, 0.4, 1.9], [3, 3, 1.2, 0.3, 0.4, 1.8], [8, 1.4, 0.7, 0.2, 0.3, 1.2]], F.hull));
-  g.add(at(box(1.7, 0.45, 2.4, F.slit, 0.15), 0, 2.2, 5.2, -0.18));
-  g.add(at(blk(2.3, 0.2, 1, F.armor), 0, 2.42, 3.5, -0.18));
-  g.add(at(blk(0.35, 0.1, 12, M.trim), 0, 2.57, -5));
-  for (const z of [-10, -6.5, -3]) g.add(at(blk(3, 0.12, 0.22, F.dark), 0, 2.56, z));
-  /* Sensormast mit drehender Schüssel, Kuppel unter dem Bug */
-  g.add(at(box(0.5, 1.8, 0.5, F.dark, 0.1), 0, 3.2, -6));
-  const d = dish(M, 1.2); d.position.set(0, 4.1, -6); g.add(d);
-  g.add(at(sphere(1.15, F.dark, 12, 8), 0, -1.6, 4.5)); g.add(at(cyl(1.25, 1.25, 0.25, F.armor, 12), 0, -1.45, 4.5, Math.PI / 2));
-  g.add(at(pdc(M, 0.6), 0, 2.5, -1.2));
-  /* versenkte Dreifach-Schlitzdüse */
-  g.add(at(box(7.2, 2, 1.6, F.dark, 0.25), 0, 0, -12.6));
-  for (const x of [-2.3, 0, 2.3]) { const s = box(1.8, 0.7, 0.2, F.glowE, 0.05); s.position.set(x, 0, -13.45); g.add(s); g.add(at(blk(0.25, 1.5, 1.2, F.armor), x + 1.15, 0, -13.1)); }
-  g.add(at(blk(0.25, 1.5, 1.2, F.armor), -3.45, 0, -13.1));
-  num(g, 'ACS-82', 3.25, 0.2, 0, 0.8);
+  /* Radarscheibe auf Pylon, dreht sich */
+  g.add(at(box(0.7, 1.9, 2.2, V.gun, 0.15), 0, 2.7, -4.6));
+  const dome = new THREE.Group();
+  dome.add(at(cyl(3.1, 3.1, 0.36, V.gun, 28), 0, 0, 0, Math.PI / 2)); dome.add(at(cyl(2.5, 3.1, 0.2, V.stealth, 28), 0, 0.26, 0, Math.PI / 2));
+  dome.add(at(blk(6.2, 0.14, 0.5, M.trim), 0, 0.36, 0)); dome.add(at(blk(0.5, 0.12, 6.0, F.slit), 0, 0.36, 0));
+  dome.add(at(mesh(new THREE.TorusGeometry(3.12, 0.07, 6, 32), F.bore, false), 0, 0, 0, Math.PI / 2));
+  dome.position.set(0, 3.85, -4.6); dome.userData.spin = { axis: 'y', speed: 0.9 }; g.add(dome);
+  /* Bewaffnung: Kinnturm, zwei Rohre in den Flügelwurzeln */
+  g.add(at(pdc(M, 0.6), 0, -2.05, 3.4, Math.PI));
+  for (const sx of [-1, 1]) { g.add(at(cyl(0.3, 0.3, 4.4, F.dark, 8), sx * 2.6, -0.5, 2.4)); g.add(at(cyl(0.2, 0.2, 0.15, F.amber, 8), sx * 2.6, -0.5, 4.65)); }
+  /* flache Doppeldüse mit Schirmblechen */
+  g.add(at(box(4.8, 1.9, 2.4, V.gun, 0.3), 0, 0.1, -11.4));
+  const e = engines(M, 2, 1, 0.85, 2.1, 2, 5.5, false); e.position.set(0, 0.1, -12.5); g.add(e);
+  for (const sx of [-1, 0, 1]) g.add(at(blk(0.2, 1.7, 1.6, F.dark), sx * 2.15, 0.1, -12.6));
+  g.add(at(antenna(M, 2.2, 0.08), 0.5, 1.9, -10.6));
+  num(g, 'ACS-82', 2.35, -0.25, 2.4, 0.7);
   return g;
 });
 
@@ -255,66 +310,79 @@ register('bulwark', M => {
    Brücke steht als Insel seitlich (Steuerbord). Silhouette im Spiel: breites, flaches Rechteck mit leuchtender
    Mittelbahn und Turm an der Seite – klar anders als die Archipelago (Hammerbug, Türme auf der Mittellinie). */
 register('haven', M => {
-  /* Fassung 43 neu: echter Träger statt flacher Wanne – Doppelbug mit zwei Katapultschienen und offenem Bughangar,
-     schräges Landedeck an Backbord (asymmetrisch), hohe Insel mit Radargitter an Steuerbord, Hangargondeln unter dem
-     Deck, abgestellte Jäger an Deck. */
-  const g = new THREE.Group(), F = fx(M);
-  g.add(hl([[-40, 18, 9, 1, 3.4], [-28, 22, 10, 1, 3.6], [20, 22, 10, 1, 3.6], [30, 18, 8.6, 0.8, 3.2, -0.4]], F.hull));
-  /* Doppelbug: zwei Rümpfe, dazwischen der offene Bughangar */
+  /* Fassung 43, zweiter Entwurf: Doppelrumpf-Träger. Zwei lange Rümpfe mit Klingenbug, dazwischen die offene
+     Startschlucht mit leuchtendem Hangartor und Katapultschienen, quer darüber zwei Kranbrücken; achtern das
+     gemeinsame Flugdeck mit Aufzügen und abgestellten Jägern, in der Mitte der Kommandoturm mit Flügelbrücke und
+     drehendem Radargitter. Silhouette im Spiel: Stimmgabel mit blau leuchtender Gasse – klar anders als die
+     Archipelago (ein Rumpf, Hammerbug). */
+  const g = new THREE.Group(), F = fx(M), V = fx2(M), HX = 10.6;
   for (const sx of [-1, 1]) {
-    g.add(hl([[28, 7.6, 8, 0.7, 2.6, -0.5], [36, 6.4, 6.4, 0.6, 2.2, -0.9], [43, 3.6, 3.6, 0.4, 1.2, -1.4]], F.hull).translateX(sx * 6.6));
-    g.add(at(box(0.5, 2.4, 6, F.amber, 0.1), sx * 10.5, -1.4, 33));
+    const q = pts => sx > 0 ? pts : mir(pts);
+    /* Rumpf mit Klingenbug, Panzergürtel, Kiel */
+    g.add(hl([[-40, 9, 9], [-31, 11, 11], [8, 11, 11], [24, 9.4, 9.6, 1, 3, -0.3], [34, 6, 6.6, 0.7, 2, -0.9], [41.5, 1.4, 2.2, 0.3, 0.6, -1.7]], V.white).translateX(sx * HX));
+    g.add(hl([[-36, 1.2, 4.4], [6, 1.2, 4.4], [20, 1, 3.6, 0.2, 1, -0.3], [30, 0.6, 2.2, 0.1, 0.6, -0.8]].map(([z, w, h, tc, bc, dy]) => [z, w, h, tc ?? 0.25, bc ?? 1.2, (dy || 0) - 0.6]), V.gun).translateX(sx * (HX + 5.4)));
+    g.add(at(band(M, 44, 0.7, 0, 0, 0), sx * (HX + 6.05), 1.2, -14));
+    /* Hangarbuchten an der Außenflanke */
+    for (let k = 0; k < 6; k++) { g.add(at(box(0.5, 2.8, 4.4, F.dark, 0.1), sx * (HX + 5.95), -1.2, -30 + k * 6.4)); g.add(at(box(0.3, 2, 3.6, F.amber, 0.1), sx * (HX + 6.1), -1.2, -30 + k * 6.4)); }
+    /* Startröhren zur Gasse hin */
+    for (let k = 0; k < 5; k++) { g.add(at(box(0.4, 1.9, 3.2, F.dark, 0.1), sx * (HX - 5.5), 1, 9 + k * 4.6)); g.add(at(box(0.3, 1.2, 2.4, F.hangar, 0.1), sx * (HX - 5.62), 1, 9 + k * 4.6)); }
+    g.add(edge([sx * (HX - 5.6), 6], [sx * (HX - 4.6), 30], 0.22, 0.3, F.bore, -1.2));
+    /* Bugdeck des Rumpfs: Startbahn mit Lichterketten, Mittelstrich, Winkel in Teamfarbe */
+    g.add(at(plate(q([[HX - 5.9, 3], [HX + 6.4, 3], [HX + 5.4, 23], [HX + 2.6, 36], [HX - 2.2, 36], [HX - 5.2, 23]]), 0.9, V.deck, 0.2), 0, 5.9, 0));
+    for (let i = 0; i < 9; i++) { g.add(at(blk(0.5, 0.12, 2, F.slit), sx * HX, 6.5, 6 + i * 3.3)); for (const s of [-1, 1]) if (i < 7) g.add(at(strip(M, 0.3, 0.14, 1.3, F.bore), sx * HX + s * 3.6, 6.5, 5 + i * 3.1)); }
+    for (const s of [-1, 1]) g.add(edge([sx * HX + s * 2.6, 27.4], [sx * HX, 32.6], 0.6, 0.14, M.trim, 6.5));
+    g.add(edge([sx * (HX + 6.1), 3.4], [sx * (HX + 5.2), 23], 0.4, 0.3, M.trim, 6.2));
+    const dn = decal(sx > 0 ? '02' : '01', 5, 3.6, '#e9eef4'); dn.rotation.x = -Math.PI / 2; dn.position.set(sx * HX, 6.52, 23.6); g.add(dn);
+    /* Bugsporn mit Sensorkopf */
+    g.add(at(cyl(0.4, 0.25, 3.6, F.dark, 8), sx * HX, -1.6, 42.4));
+    const eye = sphere(0.5, F.bore, 10, 8); eye.position.set(sx * HX, -1.6, 44.2); eye.userData.pulse = { amp: 0.12, speed: 2.4 }; g.add(eye);
+    /* Triebwerke je Rumpf, Punktverteidigung */
+    const e = engines(M, 2, 2, 1.9, 4.2, 4, 9); e.position.set(sx * HX, 0, -40); g.add(e);
+    for (const [x, z] of [[HX + 4.6, 30], [HX + 5, -8], [HX + 4.4, -35], [HX - 3.6, 33]]) g.add(at(pdc(M, 1.05), sx * x, 6.4, z));
+    g.add(at(pdc(M, 1), sx * HX, -5.6, 14, Math.PI));
+    num(g, 'ACS HAVEN', sx * (HX + 6.15), 3.3, -2, 2.2, sx);
   }
-  g.add(at(box(6.4, 5.2, 1, F.dark, 0.2), 0, -0.6, 30.4));
-  const mouth = box(5.4, 4, 0.4, F.hangar, 0.2); mouth.position.set(0, -0.6, 31); mouth.userData.pulse = { amp: 0.04, speed: 1.5 }; g.add(mouth);
-  /* Flugdeck: gerade Bahn bis über den Bug, Katapultschienen */
-  g.add(hl([[-36, 30, 1.6, 0.4, 0.5, 5.6], [-27, 33, 1.6, 0.4, 0.5, 5.6], [24, 33, 1.6, 0.4, 0.5, 5.6], [36, 22, 1.5, 0.4, 0.5, 5.5], [44, 17, 1.2, 0.3, 0.4, 5.3]], F.armor));
+  /* Mittelteil achtern: verbindet die Rümpfe, Hangartor zur Gasse */
+  g.add(hl([[-39, 11, 7.4], [-30, 12, 8.4], [0, 12, 8.4], [3.4, 11, 7.6]].map(([z, w, h]) => [z, w, h, 0.6, 2.4, -0.4]), V.gun));
+  g.add(at(box(10.4, 6.6, 1, F.dark, 0.3), 0, 0.1, 3.6));
+  const mouth = box(8.6, 4.8, 0.4, F.hangar, 0.3); mouth.position.set(0, 0.1, 4.2); mouth.userData.pulse = { amp: 0.03, speed: 1.4 }; g.add(mouth);
+  for (const x of [-2.9, 0, 2.9]) g.add(at(blk(0.3, 4.8, 0.5, F.dark), x, 0.1, 4.3));
+  /* Katapultgasse: Kielträger mit Leitschiene, Kranbrücken */
+  g.add(hl([[2, 3, 1.6], [30, 2.2, 1.4], [36, 0.8, 0.8]].map(([z, w, h]) => [z, w, h, 0.2, 0.5, -3.6]), V.gun));
+  const railG = blk(0.7, 0.2, 31, F.shield); railG.position.set(0, -2.7, 19); g.add(railG);
+  for (let i = 0; i < 8; i++) g.add(at(blk(2.6, 0.24, 0.5, F.bore), 0, -2.66, 6.5 + i * 3.8));
+  for (const z of [13.5, 26]) {
+    g.add(at(box(11.6, 1.1, 1.6, V.gun, 0.25), 0, 5.2, z)); g.add(at(blk(9, 0.2, 0.3, F.amber), 0, 4.55, z));
+    for (const sx of [-1, 1]) g.add(at(box(0.8, 3, 1.4, V.gun, 0.15), sx * 4.9, 3.6, z));
+    g.add(at(box(2.2, 1, 2.4, F.armor, 0.2), 0, 6.1, z)); g.add(at(strip(M, 1.6, 0.3, 0.15, F.slit), 0, 6.2, z + 1.25));
+  }
+  /* gemeinsames Flugdeck achtern: Landebahn, Aufzüge, abgestellte Jäger */
+  g.add(at(plate([[-16.6, -38], [-17.2, -30], [-17.2, 3.2], [17.2, 3.2], [17.2, -30], [16.6, -38]], 0.9, V.deck, 0.2), 0, 5.9, 0));
   for (const sx of [-1, 1]) {
-    g.add(at(blk(1.1, 0.25, 30, F.dark), sx * 5.4, 6.5, 28));
-    for (let i = 0; i < 7; i++) g.add(at(strip(M, 0.5, 0.16, 2.2, F.bore), sx * 5.4, 6.62, 15.5 + i * 4.2));
-    g.add(at(box(1.8, 0.7, 1.6, F.armor, 0.15), sx * 5.4, 6.8, 13.2));
+    g.add(at(blk(0.5, 0.14, 38, M.trim), sx * 16.6, 6.5, -16));
+    for (let i = 0; i < 10; i++) g.add(at(strip(M, 0.35, 0.14, 1.5, F.bore), sx * 7.4, 6.5, -34 + i * 3.9));
+    for (const z of [-30, -4]) { g.add(at(blk(6.4, 0.16, 6.4, F.dark), sx * 11.6, 6.42, z)); g.add(at(blk(5.6, 0.16, 5.6, V.gun), sx * 11.6, 6.46, z)); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(at(blk(0.5, 0.14, 0.5, F.amber), sx * 11.6 + a * 2.9, 6.5, z + b * 2.9)); }
+    for (let i = 0; i < 4; i++) {
+      const j = new THREE.Group();
+      j.add(plate([[-1.9, -1.7], [0, 2.4], [1.9, -1.7], [0.7, -1.2], [-0.7, -1.2]], 0.3, V.white, 0.06));
+      j.add(at(blk(0.5, 0.25, 1, F.slit), 0, 0.26, 0.5)); j.add(at(blk(1.6, 0.1, 0.35, M.trim), 0, 0.22, -1.1));
+      j.position.set(sx * 13.4, 6.62, -24.5 + i * 4.6); j.rotation.y = -sx * 0.6; g.add(j);
+    }
   }
-  /* schräges Landedeck an Backbord: Ausleger, Mittellinie, Lichterkette */
-  const ang = new THREE.Group();
-  ang.add(hl([[-24, 13, 1.3, 0.3, 0.4], [20, 13, 1.3, 0.3, 0.4], [26, 9, 1.2, 0.3, 0.4]], F.armor));
-  ang.add(at(blk(0.5, 0.12, 46, F.slit), 0, 0.72, -1));
-  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) ang.add(at(strip(M, 0.45, 0.14, 1.6, F.bore), s * 5.4, 0.72, -22 + i * 5.4));
-  ang.add(at(blk(0.5, 0.12, 44, M.trim), -6.2, 0.7, -2));
-  ang.position.set(-16.5, 5.75, -8); ang.rotation.y = 0.16; g.add(ang);
-  for (const z of [-24, -10, 6]) g.add(at(box(8, 1, 2.2, F.armor, 0.2), -15.5, 3.4, z, 0, 0, -0.42));
-  /* Hangarschacht mit Kranbrücken */
-  g.add(at(blk(8, 0.4, 36, F.dark), 0, 6.45, -12));
-  const bay = blk(6.4, 0.3, 33, F.shield); bay.position.set(0, 6.6, -12); bay.userData.pulse = { amp: 0.03, speed: 1.2 }; g.add(bay);
-  for (let i = 0; i < 5; i++) g.add(at(blk(8, 0.5, 0.8, F.armor), 0, 6.75, -26 + i * 7));
-  for (let i = 0; i < 4; i++) g.add(at(blk(5, 0.2, 2.4, F.hangar), 0, 6.72, -22.5 + i * 7));
-  /* abgestellte Jäger: kleine Deltas an der Steuerbordkante */
-  for (let i = 0; i < 4; i++) {
-    const j = new THREE.Group();
-    j.add(hl([[-1.6, 3.4, 0.35, 0.1, 0.12], [0.2, 1.6, 0.45, 0.1, 0.15], [2.2, 0.4, 0.3, 0.08, 0.1]], F.hull));
-    j.add(at(blk(0.5, 0.25, 0.9, F.slit), 0, 0.3, 0.6)); j.add(at(blk(1.2, 0.12, 0.3, M.trim), 0, 0.24, -1.2));
-    j.position.set(9.4, 6.7, 13 + i * 4.6); j.rotation.y = -0.5; g.add(j);
-  }
-  for (const sx of [-1, 1]) {
-    g.add(band(M, 50, 0.9, sx * 16.6, 5.6, -3));
-    /* Hangargondeln unter dem Deck: Mund nach vorn, Düse hinten */
-    g.add(hl([[-30, 5, 4.6, 0.6, 1.4], [8, 5, 4.6, 0.6, 1.4], [14, 3.6, 3.4, 0.5, 1]].map(([z, w, h, tc, bc]) => [z, w, h, tc, bc, -1.2]), F.armor).translateX(sx * 13.2));
-    g.add(at(box(3, 2.2, 0.4, F.hangar, 0.15), sx * 13.2, -1.2, 14.1));
-    const pl = platesRow(M, 4, 0.5, 3, 7, 0.8, F.hull); pl.position.set(sx * 15.8, -1.2, -22); g.add(pl);
-    const e2 = engines(M, 1, 1, 1.9, 3, 3.6, 8); e2.position.set(sx * 13.2, -1.2, -30); g.add(e2);
-    for (const z of [38, -33]) g.add(at(pdc(M, 1.1), sx * (z > 0 ? 9.6 : 14.6), 6.4, z));
-  }
-  g.add(at(pdc(M, 1), 14.6, 6.4, 26)); g.add(at(pdc(M, 1), -3, -5.2, 10, Math.PI));
-  /* Insel an Steuerbord: gestufter Turm, Flugleitstand, Radargitter, Mast */
-  const tw = tower(M, [[6, 3.4, 20, 0], [4.8, 3.2, 12, -2], [3.6, 3, 6.4, -1.5], [2.4, 2, 3.4, -0.6]]); tw.position.set(13, 6.4, -14); g.add(tw);
-  g.add(at(box(3.4, 1.4, 2.4, F.slit, 0.3), 10.4, 14.2, -15.6));
-  const rad = new THREE.Group(); rad.add(blk(0.3, 4.4, 7, F.dark)); for (let i = 0; i < 5; i++) rad.add(at(blk(0.42, 4.6, 0.25, F.armor), 0, 0, -3 + i * 1.5)); for (const y of [-1.4, 0, 1.4]) rad.add(at(blk(0.42, 0.25, 7.1, F.armor), 0, y, 0));
-  rad.position.set(13, 21.4, -17.4); rad.userData.spin = { axis: 'y', speed: 0.5 }; g.add(rad);
-  g.add(at(cyl(0.35, 0.35, 3, F.dark, 8), 13, 18.6, -17.4, Math.PI / 2));
-  g.add(at(antenna(M, 7, 0.2), 14.4, 18, -12)); const d = dish(M, 2); d.position.set(12.4, 13.4, -6.4); g.add(d);
-  const a = archer(M, 4, 9, 2, 5); a.position.set(13.4, 6.4, 3); g.add(a);
-  const e = engines(M, 4, 2, 2, 4.4, 4.2, 9); e.position.set(0, 0, -40); g.add(e);
-  num(g, 'ACS HAVEN', 11.1, 1.9, 2, 2.4);
-  lights(g, M, 17, 6.4, 20);
+  for (const z of [-37, -33, -29.4, -7.6, -3.8, 0]) g.add(at(blk(0.6, 0.12, 2.2, F.slit), 0, 6.5, z));
+  /* Kommandoturm in der Mitte: gestufter Turm, Flügelbrücke, Radargitter, Masten */
+  const tw = tower(M, [[7.4, 3.2, 17, 0], [5.6, 3, 11, -1.5], [4, 2.8, 6.4, -1.2]], V.white); tw.position.set(0, 6.4, -19); g.add(tw);
+  g.add(at(box(15, 1.5, 3.4, V.white, 0.3), 0, 13.6, -17.4)); g.add(at(strip(M, 14, 0.5, 0.15, F.slit), 0, 13.7, -15.65));
+  for (const sx of [-1, 1]) { g.add(at(box(1.6, 2.4, 3.8, V.gun, 0.3), sx * 7.6, 13.6, -17.4)); g.add(at(navLight(M, 0.34, sx > 0 ? 'green' : 'red'), sx * 8.6, 14.2, -17.4)); g.add(edge([sx * 3, -19.5], [sx * 7.2, -17.4], 0.5, 0.5, V.gun, 11.6)); }
+  g.add(at(box(2.6, 2.2, 3.4, V.gun, 0.3), 0, 16.4, -20.4));
+  g.add(at(cyl(0.35, 0.35, 2.4, F.dark, 8), 0, 18.6, -20.4, Math.PI / 2));
+  const rad = new THREE.Group(); rad.add(blk(8.4, 4.2, 0.3, F.dark)); for (let i = 0; i < 6; i++) rad.add(at(blk(0.26, 4.4, 0.44, F.armor), -3.75 + i * 1.5, 0, 0)); for (const y of [-1.6, 0, 1.6]) rad.add(at(blk(8.6, 0.26, 0.44, F.armor), 0, y, 0));
+  rad.position.set(0, 21.6, -20.4); rad.userData.spin = { axis: 'y', speed: 0.5 }; g.add(rad);
+  g.add(at(antenna(M, 7, 0.2), 2.2, 15.4, -24.6)); g.add(at(antenna(M, 5, 0.16), -2.2, 15.4, -25));
+  const d = dish(M, 1.9); d.position.set(0, 12.6, -25.4); g.add(d);
+  for (const sx of [-1, 1]) { const a = archer(M, 3.4, 8, 2, 4); a.position.set(sx * 4.6, 6.4, -33.4); g.add(a); }
+  /* Haupttriebwerk im Mittelteil */
+  const e = engines(M, 2, 1, 2.5, 5.4, 4, 11); e.position.set(0, -0.4, -39); g.add(e);
   return g;
 });
 
