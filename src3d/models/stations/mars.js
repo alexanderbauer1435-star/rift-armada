@@ -361,7 +361,7 @@ regB('base', (M, d, lv) => {
     topEmblem(g, M, 0, 1.36, pz, 4.2);
     for (let k = 0; k < 8; k++) { const a = k * PI / 4 + PI / 8; beacon(g, S.team, pz * 0 + Math.sin(a) * 7.6, 1.55, pz + Math.cos(a) * 7.6, 0.24, 0.8 + (k % 2) * 0.1); }
   }
-  topLabel(g, 'MCRN ARES', 0, 0.7, 27.2, 1.5);
+  topLabel(g, 'MRN ARES', 0, 0.7, 27.2, 1.5);
   /* Bohrturm hinten: Gittermast über einer Bohrung, Bohrgestänge, Rohrbock */
   { const p = pol(PI, 31, 0.7), dr = new THREE.Group(); dr.position.set(p[0], 0.7, p[2]);
     dr.add(slab0(8, 1.2, 8, M.hull2, 0, 0, 0, 0.3)); dr.add(at(ring(1.2, 2.0, 1.2, 1.9, X.hazard, 8, 0.3), 0, 0, 0));
@@ -714,7 +714,7 @@ regB('lab', (M, d, lv) => {
     for (let k = 0; k < 12; k++) { const a = k * TAU / 12; const p = pol(a, 28.2, 0.35); rg.add(at(sl(1.4, 0.5, 2.2, M.dark, 0.15), p[0], p[1] + 0.25, p[2]).rotateY(a)); rg.add(at(cyl(0.07, 0.07, 2.4, M.dark, 4), p[0], 1.8, p[2], HP)); if (k % 2 === 0) { const b = mesh(new THREE.SphereGeometry(0.26, 8, 6), S.team, false); b.position.set(p[0], 3.1, p[2]); rg.add(b); } }
   }
   for (let k = 0; k < 8; k++) lampAt(g, M, ...pol(k * PI / 4 + PI / 8, 13.2, 1.4), 0.24);
-  topLabel(g, 'MCRN SCI', 0, 0.9, -11.5, 1.1, PI * 0);
+  topLabel(g, 'MRN SCI', 0, 0.9, -11.5, 1.1, PI * 0);
   for (const [x, y, z, k] of [[6, 0.9, 9.5, 1], [8.6, 0.9, 9.5, 2]]) g.add(at(container(M, S, 2.2, 2.2, 4.4, k), x, y, z));
   return g;
 });

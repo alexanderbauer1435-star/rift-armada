@@ -3,7 +3,7 @@
    (keine Rundungen), gestapelte Panzerplatten mit sichtbaren Fugen, offenes Fachwerk, Kühlrippen mit Restglut,
    am Heck ein Fusions-Fackelantrieb (weiß-blauer Strahl mit Schockdiamanten). Railguns als lange Läufe mit
    Schienen und Spulenringen, PDC-Türme (Mehrlauf, schwenken), Warnstreifen, rote Akzente sparsam,
-   bernsteinfarbene Positionslichter, Rumpfnummern »MCRN …«.
+   bernsteinfarbene Positionslichter, Rumpfnummern »MRN …«.
    Bug +Z, oben +Y, Länge = data len.
    ===================================================================== */
 import * as THREE from 'three';
@@ -358,7 +358,7 @@ reg('needle', M => {
   }
   /* Autokanone auf dem Grat */
   const c = cannon(M, .62, 1, 3.2, 3); c.position.set(0, 2.6, -2.2); g.add(c);
-  topNum(g, 'MCRN 2217', 1.975, topY(P, -4) + .27, -4, .5);
+  topNum(g, 'MRN 2217', 1.975, topY(P, -4) + .27, -4, .5);
   for (const s of [-1, 1]) { const xa = side(P, -9, 0).x, xb = side(P, 8, 0).x, L = Math.hypot(xb - xa, 17); const l = glowLine(M, .08, .08, L); l.position.set(s * ((xa + xb) / 2 + .55), -.23, -.5); l.rotation.y = s * Math.atan2(xb - xa, 17); g.add(l); }
   lights(M, g, [[0, -.6, 14.7], [3.75, 0, -9.6], [-3.75, 0, -9.6]], .16, .8);
   return g;
@@ -401,7 +401,7 @@ reg('wasp', M => {
   const e = torch(M, 1.7, 18); e.position.z = -13; g.add(e);
   for (let k = 0; k < 4; k++) { const a = PI / 4 + k * HP, d = engine(M, .45, .7, 5, X.torchDisc); d.position.set(Math.cos(a) * 2.15, Math.sin(a) * 2.15, -12.4); g.add(d); }
   const ring = mesh(new THREE.TorusGeometry(2.15, .14, 4, 16), X.hotRim, false); ring.position.z = -12.9; g.add(ring);
-  nums(g, 'MCRN 3306', PA, -6.3 + 3.5, 0, .5);
+  nums(g, 'MRN 3306', PA, -6.3 + 3.5, 0, .5);
   lights(M, g, [[0, 2.1, -12], [0, -2.1, -12]], .16, .9);
   return g;
 });
@@ -437,7 +437,7 @@ reg('hedgehog', M => {
   /* Antennen-Stacheln */
   for (const [x, z, a, h] of [[1.4, -11, .3, 5], [-1.4, -10, -.4, 4], [.8, 1.5, .15, 3.5], [-.8, -2, -.2, 3]]) { const an = antenna(M, h, .12); an.position.set(x, 4.8, z); an.rotation.z = -a; g.add(an); }
   greeb(M, g, -2.6, 2.6, -12.5, -9, 5.25, 8, 4, .9);
-  numAt(g, 'MCRN 1931', 4.2, 0, 1.15, .7);
+  numAt(g, 'MRN 1931', 4.2, 0, 1.15, .7);
   emblem(M, g, 4.15, 3.0, -10.5, 1.0);
   return g;
 });
@@ -464,7 +464,7 @@ reg('longshot', M => {
   g.add(H(PD, M.hull2)); g.add(band(PD, -16.6, .45, .06, X.hazard, .22));
   const e = torch(M, 1.35, 13); e.position.z = -19; g.add(e); struts(M, g, 1.35, -19, 4, 1.2);
   for (const s of [-1, 1]) { const w = wing(M, 4.6, 4.0, .35, -.35, s); w.position.set(s * 1.9, -.7, -12.4); g.add(w); const l = navLight(M, .18, 'light', 1.1); l.position.set(0, 4.6, -.8); w.children[0].add(l); }
-  nums(g, 'MCRN 5508', P, -8.6, .6, .55, .36);
+  nums(g, 'MRN 5508', P, -8.6, .6, .55, .36);
   return g;
 });
 
@@ -504,7 +504,7 @@ reg('spear', M => {
   /* PDCs */
   pdcs(M, g, [corner(PC, 3, 1, 1), corner(PC, 3, -1, 1), corner(PC, 3, 1, -1), corner(PC, 3, -1, -1), corner(PD, -29, 1, 1), corner(PD, -29, -1, -1)], .95, 4);
   g.add(at(bar(.14, .8, 7, M.trim), 0, topY(PC, 5) + .6, 5));
-  nums(g, 'MCRN 4471', PC, 6, -1.2, .9, .42);
+  nums(g, 'MRN 4471', PC, 6, -1.2, .9, .42);
   for (const s of [-1, 1]) { const q = side(PC, 6, .6); g.add(at(glowLine(M, .08, .1, 11.5), s * (q.x + .05), .6, 6)); }
   emblem(M, g, side(PK, -21, 1.6).x + .16, 1.6, -22.2, 1.3);
   lights(M, g, [[0, 4.0, -31], [0, -4.0, -31], [0, 1.3, 35.3]], .22, .8);
@@ -574,7 +574,7 @@ reg('hammer', M => {
   for (const [x, rr] of [[0, 3.4], [-6.2, 2.4], [6.2, 2.4]]) { const e = torch(M, rr, rr * 7.5); e.position.set(x, 0, -41); g.add(e); }
   for (const sy of [-1, 1]) { const f = finArray(M, 5, 3.4, 7, 1.9); f.position.set(0, sy * 5.7, -36.5); if (sy < 0) f.rotation.z = PI; g.add(f); }
   for (const s of [-1, 1]) { const w = radPanel(M, 5.5, 6.5); w.rotation.z = -s * HP; w.position.set(s * 10.4, 0, -36.2); g.add(w); }
-  numAt(g, 'MCRN 7701', 24.95, -4.3, 30.4, 1.3);
+  numAt(g, 'MRN 7701', 24.95, -4.3, 30.4, 1.3);
   for (const s of [-1, 1]) for (const y of [-1.25, 2.05]) g.add(at(glowLine(M, .1, .1, 32), s * 7.85, y, -2));
   emblem(M, g, side(P, -24, 0).x + .72, 3.9, -24, 1.2);
   lights(M, g, [[24.6, 6.4, 36.2], [-24.6, 6.4, 36.2], [24.6, -6.4, 36.2], [-24.6, -6.4, 36.2], [0, 6.9, -40], [16, 1, -36]], .35, .7);
@@ -629,7 +629,7 @@ reg('olympus', M => {
   const e = torch(M, 3.6, 30); e.position.z = -44; g.add(e);
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const t = torch(M, 2.0, 15); t.position.set(sx * 4.2, sy * 3.8, -43.8); g.add(t); }
   for (const s of [-1, 1]) { const w = radPanel(M, 14, 12); w.rotation.z = -s * HP; w.position.set(s * 7.6, 0, -30); g.add(w); const l = navLight(M, .4, 'light', .8); l.position.set(0, 14.2, 6); w.add(l); g.add(at(hazBar(M, 1.6, 1.4, 12.4, .4), s * 8.0, 0, -30)); }
-  nums(g, 'MCRN OLYMPUS', P, 19, .2, 2.0, .05);
+  nums(g, 'MRN OLYMPUS', P, 19, .2, 2.0, .05);
   for (const s of [-1, 1]) { const q = side(P, -12, 2.75); const l = glowLine(M, .1, .12, 32); l.position.set(s * (q.x + .03), 2.75, -12); l.rotation.z = -s * q.a; g.add(l); }
   emblem(M, g, side(P, -26, 4.6).x + .75, 4.6, -26.5, 1.5);
   return g;
@@ -682,7 +682,7 @@ reg('prospector', M => {
   /* Arbeitslichter */
   for (const sx of [-1, 1]) for (const sy of [-1, 1]) g.add(at(lamp(M, .25), sx * 4.0, sy * 3.9, 7.1));
   lights(M, g, [[0, 7.4, -4.5], [3.8, -3.1, -11.5], [-3.8, -3.1, -11.5]], .2, 1.3);
-  nums(g, 'MCRN 0412', P, -4.5, 0, .7, .52);
+  nums(g, 'MRN 0412', P, -4.5, 0, .7, .52);
   return g;
 });
 
@@ -712,7 +712,7 @@ reg('icehauler', M => {
   for (const s of [-1, 1]) { const d = torch(M, .7, 6); d.position.set(s * 2.7, -1.6, -15.6); g.add(d); }
   const fa = finArray(M, 3, 2.4, 3.6, 1.2); fa.position.set(0, 3.55, -13); g.add(fa);
   for (const z of [-9, 9]) lights(M, g, [[4.0, 4.0, z], [-4.0, 4.0, z]], .2, .8);
-  nums(g, 'MCRN 1180', PB, 11.4, -.6, .62, .02);
+  nums(g, 'MRN 1180', PB, 11.4, -.6, .62, .02);
   return g;
 });
 
@@ -746,7 +746,7 @@ reg('boarder', M => {
   g.add(H(PD, M.hull2)); g.add(band(PD, -13, .5, .06, X.hazard, .22));
   const e = torch(M, 1.7, 13); e.position.z = -15.5; g.add(e); struts(M, g, 1.7, -15.5, 4, 1.3);
   for (const s of [-1, 1]) { const f = finArray(M, 2, 2.4, 3.4, .9); f.position.set(s * 1.8, topY(PD, -13), -13); g.add(f); }
-  numAt(g, 'MCRN 3352', side(P, 6.6, 1.9).x + .02, 1.9, 6.4, .5, side(P, 6.6, 1.9).a);
+  numAt(g, 'MRN 3352', side(P, 6.6, 1.9).x + .02, 1.9, 6.4, .5, side(P, 6.6, 1.9).a);
   lights(M, g, [[3.0, 3.0, 8.2], [-3.0, 3.0, 8.2], [3.0, -3.0, 8.2], [-3.0, -3.0, 8.2]], .2, 1.6);
   return g;
 });
@@ -806,7 +806,7 @@ reg('dropship', M => {
   for (const s of [-1, 1]) { const e = torch(M, 1.6, 12); e.position.set(s * 2.0, 0, -22); g.add(e); }
   const fa = finArray(M, 3, 2.2, 3.6, 1.2); fa.position.set(0, topY(PD, -19.5), -19.5); g.add(fa);
   for (const s of [-1, 1]) { const w = radPanel(M, 3.4, 3.4); w.rotation.z = -s * HP; w.position.set(s * 4.2, -.6, -19.4); g.add(w); }
-  nums(g, 'MCRN 6024', P, 13.6, .6, .55, .02);
+  nums(g, 'MRN 6024', P, 13.6, .6, .55, .02);
   lights(M, g, [[0, -4.1, -20], [0, 4.2, 17]], .2, 1.1);
   return g;
 });
@@ -867,6 +867,6 @@ reg('mortar', M => {
   g.add(H(PD, M.hull2)); g.add(band(PD, -16.2, .6, .08, X.hazard, .3));
   const e = torch(M, 2.0, 16); e.position.z = -19; g.add(e); struts(M, g, 2.0, -19, 4, 1.8);
   for (const s of [-1, 1]) { const w = wing(M, 5.0, 4.4, .3, -.5, s); w.position.set(s * 5.2, 1.6, -16.4); g.add(w); }
-  nums(g, 'MCRN 7714', P, -8.5, .2, .7, .5);
+  nums(g, 'MRN 7714', P, -8.5, .2, .7, .5);
   return g;
 });
