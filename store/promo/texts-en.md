@@ -794,3 +794,26 @@ Five fleets, five ways to win – which side are you on? Rift Armada is free on 
 Use this video as the channel trailer for visitors who have not subscribed yet, and put it first in a playlist
 "Rift Armada – The Five Factions", followed by the five story videos (sections 7–11). A Short can link to only one
 related video: the matching story video (section 12) or this one, which shows all five factions in one place.
+
+## 14. Update video "The Chronicles Update" (rift-armada-chronicles-update.mp4, 1920×1080, about 74 s)
+
+Title (YouTube):
+Rift Armada – The Chronicles Update | New Guided Missions for All Five Factions
+
+Description:
+The gates burn again – and now every faction tells its own story.
+
+NEW IN THIS UPDATE
+• Chronicles: five guided missions, one for each faction – the Alliance, the Martian Republic, the Golden Legion, the Nexus and the Brood. Story and training in one, with your commander on the radio.
+• Training menu: basic training and all five chronicles in one place.
+• Learn by playing: every chronicle teaches the faction's ships, abilities, fleet command and superweapon step by step.
+• Homeworlds: every battle now begins above your faction's home planet.
+• Cinematic fly-in at the start of a match and a victory orbit at the end.
+
+Rift Armada is real-time space strategy built for phones. Free, no ads, no in-app purchases, fully offline.
+
+Download on Google Play: https://play.google.com/store/apps/details?id=com.riftarmada.game
+
+#RiftArmada #RTS #SpaceStrategy #AndroidGames #IndieGame
+
+Tags: rift armada, space rts, real-time strategy, android strategy game, offline strategy game, space battle game, indie game update, chronicles update
