@@ -27,7 +27,7 @@ const OUT = path.join(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: true }
     await page.click('#edPanel .edBtns .key:nth-child(2)'); await page.waitForTimeout(400);
     const cv = await page.$('#edCv'), bb = await cv.boundingBox();
     const w2s = async (x, y) => page.evaluate(([x, y]) => { const v = ED.view, r = $('edCv').getBoundingClientRect(); return { x: r.left + v.ox + x * v.z, y: r.top + v.oy + y * v.z }; }, [x, y]);
-    const tool = async id => { await page.tap('#edTools .key[data-t="' + id + '"]'); await page.waitForTimeout(60); };
+    const tool = async id => { await page.tap('#edTools .key[data-t="' + id + '"]'); await page.waitForTimeout(60); await page.evaluate(id => { if (ED.tool !== id) document.querySelector('#edTools .key[data-t="' + id + '"]').click(); }, id); };
     const cdp = await ctx.newCDPSession(page);
     const drag = async (a, b, n) => {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a.x, y: a.y, id: 1 }] });
