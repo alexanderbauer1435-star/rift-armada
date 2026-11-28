@@ -91,6 +91,8 @@ function cxTick(now) {
 }
 function cxInit() {
   $('mCodex').addEventListener('click', () => cxOpen());
+  /* Fassung 43: »Ausbildung« – Grundausbildung und die Chroniken der Völker stehen oben auf der Kampagnenseite */
+  { const t = $('mTrain'); if (t) t.addEventListener('click', () => { SND.init(); SND.play('click'); menuPage('camp'); const a = document.querySelector('#campActs .act'); if (a && a.scrollIntoView) a.scrollIntoView({ block: 'start' }); }); }
   $('cxClose').addEventListener('click', () => { SND.play('click'); cxClose(); });
   const wrap = $('cxViewWrap');
   wrap.addEventListener('pointerdown', e => { CX.drag = { x: e.clientX, y: e.clientY, yaw: CX.yaw, pitch: CX.pitch }; try { wrap.setPointerCapture(e.pointerId); } catch (er) { /* egal */ } });

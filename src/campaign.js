@@ -34,7 +34,7 @@ function misLabel(id) {
   const A = campAct(id);
   if (!A) return '';
   if (A.id === 'p') return L('Prolog');
-  if (A.id === 't') return L('Ausbildung');
+  if (A.id === 't') return id === 'tut' ? L('Ausbildung') : L('Chronik');
   if (A.id === 'b') return A.ms.length > 1 ? L('Bonus {0}', A.ms.indexOf(id) + 1) : L('Bonus');
   if (A.sortie) return L('Einsatz {0}', A.ms.indexOf(id) + 1);
   if (A.id === 'a5') return L('Finale');

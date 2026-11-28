@@ -106,7 +106,7 @@ function introStart() {
    Basis), dann erst erscheint die Auswertung. Abbruch durch Eingabe zeigt die Auswertung sofort. */
 function winCine(done) {
   const g = UI.g, P = UI.P;
-  if (!cineOk() || CINE.on || !R.mode3d || !g || g.mis || !P || g.winTeam !== P.team || UI.kind === 'replay' || (window.__RA_TEST && !window.__RA_INTRO)) return false;
+  if (!cineOk() || CINE.on || !R.mode3d || !g || (g.mis && !MISSIONS[g.mis.id].chron) || !P || g.winTeam !== P.team || UI.kind === 'replay' || (window.__RA_TEST && !window.__RA_INTRO)) return false;
   let best = null, bs = -1; for (const u of g.ships) { const d = SHIPS[u.type]; if (u.dead || u.owner !== UI.me || u.convoy || !d || d.role === 'tanker' || d.role === 'builder') continue; const sc = (u.kills || 0) * 1000 + (d.hull || 0); if (sc > bs) { bs = sc; best = u; } }   /* erfahrenstes Kampfschiff, bei Gleichstand das größte */
   const t = best || anyBldg(g, UI.me); if (!t) return false;
   const cam = R.cam;

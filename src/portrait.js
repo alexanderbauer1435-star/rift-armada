@@ -26,6 +26,11 @@ const PORTRAIT = {
   facet: { k: 'crystal', col: '#c9a0ff' },
   node: { k: 'crystal', col: '#a7b8ff', broken: 1 },
   voice: { k: 'voice' },
+  /* Fassung 43: Sprecher der Chroniken */
+  aurelian: { k: 'mask', gold: '#f2c14e', eye: '#fff2c8', crest: 1, halo: 1 },
+  hive: { k: 'voice' },
+  adm: { k: 'human', skin: '#b98a6a', hair: '#8a8a90', style: 'crop', beard: '#8a8a90', uni: '#3d2420', trim: '#ff7a4a', collar: 'armor', brow: 'stern', eye: '#4a3a2a', scar: 'cheek', old: 1 },
+  nex: { k: 'crystal', col: '#d8c0ff' },
   echo: { k: 'echo' },
   hq: { k: 'hq' },
   foe: { k: 'foe' }

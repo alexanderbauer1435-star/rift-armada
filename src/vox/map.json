@@ -332,5 +332,30 @@
    "brood.attack.0": "x/brood.attack.0.mp3",
    "brood.attack.1": "x/brood.attack.1.mp3"
   }
+ },
+ "film": {
+  "x": {
+   "a_vo4": "x/film_a_vo4.mp3",
+   "a_vo9": "x/film_a_vo9.mp3",
+   "a_vo10": "x/film_a_vo10.mp3",
+   "a_vo11": "x/film_a_vo11.mp3",
+   "a_vo12": "x/film_a_vo12.mp3",
+   "m_vo6": "x/film_m_vo6.mp3",
+   "m_vo7": "x/film_m_vo7.mp3",
+   "m_vo9": "x/film_m_vo9.mp3",
+   "m_vo10": "x/film_m_vo10.mp3",
+   "l_vo5": "x/film_l_vo5.mp3",
+   "l_vo8": "x/film_l_vo8.mp3",
+   "l_vo9": "x/film_l_vo9.mp3",
+   "n_vo7": "x/film_n_vo7.mp3",
+   "n_vo8": "x/film_n_vo8.mp3",
+   "n_vo9": "x/film_n_vo9.mp3",
+   "n_vo11": "x/film_n_vo11.mp3",
+   "b_vo6": "x/film_b_vo6.mp3",
+   "b_vo7": "x/film_b_vo7.mp3",
+   "b_vo9": "x/film_b_vo9.mp3",
+   "b_vo10": "x/film_b_vo10.mp3",
+   "b_vo11": "x/film_b_vo11.mp3"
+  }
  }
 }

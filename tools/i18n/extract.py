@@ -79,7 +79,7 @@ def page_texts():
     m = re.search(r'<title>([^<]+)</title>', head)
     return out
 
-GROUPS = {'data': ['data.js'], 'missions': ['missions.js', 'mission.js'], 'conquest': ['conquest.js', 'cqui.js'],
+GROUPS = {'data': ['data.js'], 'missions': ['missions.js', 'mission.js', 'chron.js'], 'conquest': ['conquest.js', 'cqui.js'],
           'ui': ['ui.js', 'campaign.js', 'net.js', 'sim.js', 'waves.js', 'render.js', 'map.js', 'main.js', 'ai.js', 'app.js', 'save.js', 'combat.js'],
           'page': ['shell.html']}
 

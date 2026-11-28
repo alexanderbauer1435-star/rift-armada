@@ -142,7 +142,7 @@ VOX.rec = function (part, lg, key) {
 /* alle Aufnahmen der aktuellen Sprache vorab dekodieren (beim Start des Tons und nach einem Sprachwechsel) */
 VOX.preload = function () {
   const V = window.RA_VOX; if (!V || !SND.ctx) return;
-  for (const part of ['ann', 'bark']) for (const lg of [I18N.lang, 'x']) { const d = V[part] && V[part][lg]; if (d) for (const k in d) VOX.rec(part, lg, k); }
+  for (const part of ['ann', 'bark', 'film']) for (const lg of [I18N.lang, 'x']) { const d = V[part] && V[part][lg]; if (d) for (const k in d) VOX.rec(part, lg, k); }
 };
 VOX.gain = () => clamp(0.3 + SND.vol * 0.95, 0, 1.1);
 /* laufende Ansage beenden (Aufnahme oder Gerätestimme) */

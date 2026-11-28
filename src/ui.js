@@ -983,6 +983,7 @@ UI.consume = function (evs) {
       case 'elim': toast(L('{0} ist besiegt', pname(e.owner)), mine ? 'bad' : 'good', 5000); if (mine) SND.play('lose'); break;
       case 'aiattack': break;
       case 'over': showEnd(); break;
+      case 'vo': chronVo(e.k); break;   /* Fassung 43: Stimme des Volksfilms */
       case 'radio': case 'cam': case 'ask': case 'chosen': case 'goal': case 'breach': case 'gateDark': misUiEvent(e); break;
       case 'place': if (mine) hudSel(); break;
       case 'sold': if (mine) { SND.play('click'); toast(L('Abgerissen: {0} zurück', costTxt({ ice: e.ice || 0, ore: e.ore || 0 })), 'good', 2200); } break; /* Fassung 22 */

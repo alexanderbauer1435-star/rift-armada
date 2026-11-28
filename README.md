@@ -56,6 +56,14 @@
   eines Sieges 3 s um das erfahrenste Kampfschiff. Beides bricht bei jeder Eingabe ab und hängt an der Einstellung
   »Kinomomente« (src/photo.js, introStart, winCine); nicht in Einsätzen mit Besprechung. (3) Raumstaub feiner (große
   Punkte wirkten wie Schneeflocken). Prüfung: tools/f43.js.
+  (4) Chroniken: fünf geführte Einsätze, je einer pro Volk, die zugleich Ausbildung sind (src/chron.js). Jeder Einsatz
+  lehrt Schritt für Schritt, was das Volk ausmacht – Allianz: Schildkuppel, Schildverbund, »Formation halten«, Sprung
+  durch das Exodus-Tor; Mars: Panzerung, Durchschlag, Sperrfeuer, Breitseite, Salve; Legion: Überladung, ruhende Helden
+  wecken, Heilige Lanze; Nexus: Verschmelzen, Übernahme, Gleichtakt, Resonanz; Brood: Mutation, Säure, Wracks fressen,
+  Schwarmruf, Blutrausch. Ohne Basisbau, drei Stufen, Taste wird hervorgehoben, Tipp je Schritt, Sprecher der Volksfilme
+  als Funk (englische Aufnahmen, tools/chronvo.py → src/vox/x/film_*.mp3, Einstellung »Sprachmeldungen«), Siegfahrt am
+  Ende. Im Hauptmenü neuer Knopf »Ausbildung« (Grundausbildung + fünf Chroniken, erster Akt des Feldzugs). Schrittfolge
+  als Liste (chronRun): id, goal, say, hl, on, tick, done. Prüfung: tests/chron43.js (alle fünf auf drei Stufen).
 - Fassung 42 (Version 1.0.42): Fotomodus und Highlight-Videos ganz ohne Kreise und Linien der Bedienung (auch Befehlsauren
   der Flaggschiffe). Release-Trailer »New on Google Play« (tools/promo42.py, Aufnahmen der neuen Funktionen mit
   tools/promo42_ui.js, Sprecher tools/promo42_vo.py) und Anzeigenbilder für Google Ads in store/ads (tools/promo42_ads.py).
