@@ -3303,7 +3303,11 @@ const LANGS = {
     "Du lernst, wie die Brood kämpft: Larven schlüpfen als das, was der Schwarm braucht, Säure frisst Schilde und Panzerung, Wracks sind Nahrung, und die Matriarchin führt die Flut.": "Tu apprends comment la Brood se bat : les Larvae éclosent en ce dont l'essaim a besoin, l'acide ronge boucliers et blindage, les épaves sont de la nourriture, et la Matriarch mène la marée.",
     "Die Brood hat keine Schilde und kaum Reichweite – sie muss nah heran.": "La Brood n'a pas de boucliers et presque aucune portée – elle doit s'approcher.",
     "Brood-Schiffe heilen ihre Wunden mit der Zeit von selbst.": "Les vaisseaux de la Brood guérissent leurs blessures d'eux-mêmes avec le temps.",
-    "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "Il ne reste rien de leur formation. Voilà comment la Brood grandit : elle ne construit pas, elle dévore – et tout est biomasse."
+    "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "Il ne reste rien de leur formation. Voilà comment la Brood grandit : elle ne construit pas, elle dévore – et tout est biomasse.",
+    "Gefällt dir Rift Armada?": "Rift Armada te plaît ?",
+    "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "Une note sur le Play Store aide beaucoup le jeu. Si quelque chose te gêne, dis-le-nous plutôt directement.",
+    "Ja, bewerten": "Oui, noter",
+    "Nicht so ganz": "Pas vraiment"
   },
   es: {
     "Ziele": "Objetivos",
@@ -6605,7 +6609,11 @@ const LANGS = {
     "Du lernst, wie die Brood kämpft: Larven schlüpfen als das, was der Schwarm braucht, Säure frisst Schilde und Panzerung, Wracks sind Nahrung, und die Matriarchin führt die Flut.": "Aprendes cómo lucha la Brood: las Larvae eclosionan como lo que el enjambre necesita, el ácido devora escudos y blindaje, los pecios son alimento y la Matriarch dirige la marea.",
     "Die Brood hat keine Schilde und kaum Reichweite – sie muss nah heran.": "La Brood no tiene escudos y apenas alcance: tiene que acercarse.",
     "Brood-Schiffe heilen ihre Wunden mit der Zeit von selbst.": "Las naves de la Brood curan sus heridas por sí solas con el tiempo.",
-    "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "No queda nada de su formación. Así crece la Brood: no construye, devora, y todo es biomasa."
+    "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "No queda nada de su formación. Así crece la Brood: no construye, devora, y todo es biomasa.",
+    "Gefällt dir Rift Armada?": "¿Te gusta Rift Armada?",
+    "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "Una valoración en Play Store ayuda mucho al juego. Si algo te molesta, mejor dínoslo directamente.",
+    "Ja, bewerten": "Sí, valorar",
+    "Nicht so ganz": "No del todo"
   },
   it: {
     "Ziele": "Obiettivi",
@@ -9907,7 +9915,11 @@ const LANGS = {
     "Du lernst, wie die Brood kämpft: Larven schlüpfen als das, was der Schwarm braucht, Säure frisst Schilde und Panzerung, Wracks sind Nahrung, und die Matriarchin führt die Flut.": "Impari come combatte la Brood: le Larvae si schiudono in ciò che serve allo sciame, l'acido divora scudi e corazza, i relitti sono nutrimento e la Matriarch guida la marea.",
     "Die Brood hat keine Schilde und kaum Reichweite – sie muss nah heran.": "La Brood non ha scudi e quasi nessuna gittata: deve avvicinarsi.",
     "Brood-Schiffe heilen ihre Wunden mit der Zeit von selbst.": "Le navi della Brood guariscono da sole le proprie ferite col tempo.",
-    "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "Della loro formazione non resta nulla. Così cresce la Brood: non costruisce, divora – e tutto è biomassa."
+    "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "Della loro formazione non resta nulla. Così cresce la Brood: non costruisce, divora – e tutto è biomassa.",
+    "Gefällt dir Rift Armada?": "Ti piace Rift Armada?",
+    "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "Una valutazione sul Play Store aiuta molto il gioco. Se qualcosa non va, diccelo direttamente.",
+    "Ja, bewerten": "Sì, valuta",
+    "Nicht so ganz": "Non proprio"
   },
   pt: {
     "Ziele": "Objetivos",
@@ -13209,7 +13221,11 @@ const LANGS = {
     "Du lernst, wie die Brood kämpft: Larven schlüpfen als das, was der Schwarm braucht, Säure frisst Schilde und Panzerung, Wracks sind Nahrung, und die Matriarchin führt die Flut.": "Você aprende como a Brood luta: as Larvae eclodem como aquilo de que o enxame precisa, o ácido corrói escudos e blindagem, destroços são alimento e a Matriarch lidera a maré.",
     "Die Brood hat keine Schilde und kaum Reichweite – sie muss nah heran.": "A Brood não tem escudos e quase nenhum alcance – precisa chegar perto.",
     "Brood-Schiffe heilen ihre Wunden mit der Zeit von selbst.": "As naves da Brood curam suas feridas sozinhas com o tempo.",
-    "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "Nada resta da formação deles. É assim que a Brood cresce: ela não constrói, ela devora – e tudo é biomassa."
+    "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "Nada resta da formação deles. É assim que a Brood cresce: ela não constrói, ela devora – e tudo é biomassa.",
+    "Gefällt dir Rift Armada?": "Gostando de Rift Armada?",
+    "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "Uma avaliação na Play Store ajuda muito o jogo. Se algo incomoda, prefira nos contar diretamente.",
+    "Ja, bewerten": "Sim, avaliar",
+    "Nicht so ganz": "Nem tanto"
   },
   pl: {
     "Ziele": "Cele",
@@ -16511,6 +16527,10 @@ const LANGS = {
     "Du lernst, wie die Brood kämpft: Larven schlüpfen als das, was der Schwarm braucht, Säure frisst Schilde und Panzerung, Wracks sind Nahrung, und die Matriarchin führt die Flut.": "Poznasz sposób walki Brood: Larvae wykluwają się jako to, czego potrzebuje rój, kwas pożera tarcze i pancerz, wraki są pokarmem, a Matriarch prowadzi falę.",
     "Die Brood hat keine Schilde und kaum Reichweite – sie muss nah heran.": "Brood nie ma tarcz i prawie żadnego zasięgu – musi podejść blisko.",
     "Brood-Schiffe heilen ihre Wunden mit der Zeit von selbst.": "Okręty Brood z czasem same leczą swoje rany.",
-    "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "Z ich zespołu nic nie zostało. Tak rośnie Brood: nie buduje, lecz pożera – a wszystko jest biomasą."
+    "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "Z ich zespołu nic nie zostało. Tak rośnie Brood: nie buduje, lecz pożera – a wszystko jest biomasą.",
+    "Gefällt dir Rift Armada?": "Podoba ci się Rift Armada?",
+    "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "Ocena w Sklepie Play bardzo pomaga grze. Jeśli coś ci przeszkadza, powiedz nam o tym bezpośrednio.",
+    "Ja, bewerten": "Tak, oceń",
+    "Nicht so ganz": "Nie do końca"
   },
 };

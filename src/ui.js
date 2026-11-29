@@ -1051,6 +1051,7 @@ function showEnd() {
   $('endText').textContent = won ? L('Der Kessel gehört dir. Spielzeit {0}.', clock(g.time)) : L('Deine Flotte ist geschlagen. Spielzeit {0}.', clock(g.time));
   if (g.wave && g.opts.mode === 'survival') { const n = g.wave.cleared, rec = setBestWave(P.faction, n); won = rec; $('endTitle').textContent = L('{0} Wellen überlebt', n); $('endTitle').className = rec ? 'good' : ''; $('endText').textContent = (rec ? L('Neuer Rekord mit {0}!', L(P.F.name)) : L('Rekord mit {0}: Welle {1}.', L(P.F.name), bestWave(P.faction))) + ' ' + L('Spielzeit {0}.', clock(g.time)); }
   else if (g.wave) { $('endText').textContent = won ? L('Das Siegel hält. {0} Wellen der Brood abgewehrt, Spielzeit {1}.', g.wave.n, clock(g.time)) : L('Das Siegel ist gefallen nach {0} Wellen. Die Brood strömt in den Kessel.', g.wave.cleared); }
+  if (won) rateWin();
   const st = $('endStats'); st.innerHTML = '<span></span><b>' + L('Abschüsse') + '</b><b>' + L('Verluste') + '</b>' + g.players.filter(p => !p.neutral).map(p => '<span style="color:' + pcolor(p) + '">' + esc(pname(p.id)) + '</span><span>' + p.stats.kills + ' / ' + p.stats.razed + '</span><span>' + p.stats.lost + ' / ' + p.stats.bLost + '</span>').join('');
   setText('eAgain', L(UI.kind === 'mp' ? 'Zur Lobby' : 'Noch einmal'));
   setTimeout(() => { $('end').hidden = false; MUS.sting(won ? 'win' : 'lose'); SND.play(won ? 'win' : 'lose'); clearSave(); VOX.say(won ? 'win' : 'lose', won ? 'Sieg! Das Feld gehört uns' : 'Niederlage. Unsere Flotte ist geschlagen', { prio: 5, wait: 1.2 }); }, won ? 1200 : 1800);

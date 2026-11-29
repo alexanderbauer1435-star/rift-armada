@@ -25,6 +25,8 @@ public class MainActivity extends BridgeActivity {
         } catch (ClassNotFoundException e) {
             /* ohne Google Play Spiele gebaut */
         }
+        /* Fassung 43: Bewertungsfenster von Google Play (In-App Review) */
+        registerPlugin(ReviewBridge.class);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         /* Bildschirme mit Aussparung (Notch): im Vollbild auch den Streifen neben der Aussparung nutzen */

@@ -64,6 +64,10 @@
   als Funk (englische Aufnahmen, tools/chronvo.py → src/vox/x/film_*.mp3, Einstellung »Sprachmeldungen«), Siegfahrt am
   Ende. Im Hauptmenü neuer Knopf »Ausbildung« (Grundausbildung + fünf Chroniken, erster Akt des Feldzugs). Schrittfolge
   als Liste (chronRun): id, goal, say, hl, on, tick, done. Prüfung: tests/chron43.js (alle fünf auf drei Stufen).
+  (5) Bewertungsfrage (src/rate.js): nach dem dritten Sieg einmal »Gefällt dir Rift Armada?« – Ja: in der Android-App
+  das Bewertungsfenster von Google Play (Brücke RaReview, ReviewBridge.java, Bibliothek com.google.android.play:review;
+  auf einem Gerät noch nicht geprüft), sonst die Store-Seite; Nicht so ganz: Rückmeldung-Fenster; Später: nach drei
+  weiteren Siegen noch einmal, höchstens zweimal. Nur lokal gespeichert (ra.rate).
 - Fassung 42 (Version 1.0.42): Fotomodus und Highlight-Videos ganz ohne Kreise und Linien der Bedienung (auch Befehlsauren
   der Flaggschiffe). Release-Trailer »New on Google Play« (tools/promo42.py, Aufnahmen der neuen Funktionen mit
   tools/promo42_ui.js, Sprecher tools/promo42_vo.py) und Anzeigenbilder für Google Ads in store/ads (tools/promo42_ads.py).

@@ -3302,5 +3302,9 @@ const EN = {
   "Du lernst, wie die Brood kämpft: Larven schlüpfen als das, was der Schwarm braucht, Säure frisst Schilde und Panzerung, Wracks sind Nahrung, und die Matriarchin führt die Flut.": "You learn how the Brood fights: Larvae hatch as whatever the swarm needs, acid eats shields and armor, wrecks are food, and the Matriarch leads the tide.",
   "Die Brood hat keine Schilde und kaum Reichweite – sie muss nah heran.": "The Brood has no shields and hardly any range – it has to get close.",
   "Brood-Schiffe heilen ihre Wunden mit der Zeit von selbst.": "Brood ships heal their wounds by themselves over time.",
-  "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "Nothing remains of their formation. This is how the Brood grows: it does not build, it feeds – and everything is biomass."
+  "Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.": "Nothing remains of their formation. This is how the Brood grows: it does not build, it feeds – and everything is biomass.",
+  "Gefällt dir Rift Armada?": "Enjoying Rift Armada?",
+  "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "A rating on the Play Store helps the game a lot. If something bothers you, please tell us directly instead.",
+  "Ja, bewerten": "Yes, rate it",
+  "Nicht so ganz": "Not quite"
 };
