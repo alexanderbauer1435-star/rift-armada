@@ -324,9 +324,9 @@ register('haven', M => {
     g.add(hl([[-36, 1.2, 4.4], [6, 1.2, 4.4], [20, 1, 3.6, 0.2, 1, -0.3], [30, 0.6, 2.2, 0.1, 0.6, -0.8]].map(([z, w, h, tc, bc, dy]) => [z, w, h, tc ?? 0.25, bc ?? 1.2, (dy || 0) - 0.6]), V.gun).translateX(sx * (HX + 5.4)));
     g.add(at(band(M, 44, 0.7, 0, 0, 0), sx * (HX + 6.05), 1.2, -14));
     /* Hangarbuchten an der Außenflanke */
-    for (let k = 0; k < 6; k++) { g.add(at(box(0.5, 2.8, 4.4, F.dark, 0.1), sx * (HX + 5.95), -1.2, -30 + k * 6.4)); g.add(at(box(0.3, 2, 3.6, F.amber, 0.1), sx * (HX + 6.1), -1.2, -30 + k * 6.4)); }
+    for (let k = 0; k < 6; k++) { g.add(at(blk(0.5, 2.8, 4.4, F.dark), sx * (HX + 5.95), -1.2, -30 + k * 6.4)); g.add(at(blk(0.3, 2, 3.6, F.amber), sx * (HX + 6.1), -1.2, -30 + k * 6.4)); }
     /* Startröhren zur Gasse hin */
-    for (let k = 0; k < 5; k++) { g.add(at(box(0.4, 1.9, 3.2, F.dark, 0.1), sx * (HX - 5.5), 1, 9 + k * 4.6)); g.add(at(box(0.3, 1.2, 2.4, F.hangar, 0.1), sx * (HX - 5.62), 1, 9 + k * 4.6)); }
+    for (let k = 0; k < 5; k++) { g.add(at(blk(0.4, 1.9, 3.2, F.dark), sx * (HX - 5.5), 1, 9 + k * 4.6)); g.add(at(blk(0.3, 1.2, 2.4, F.hangar), sx * (HX - 5.62), 1, 9 + k * 4.6)); }
     g.add(edge([sx * (HX - 5.6), 6], [sx * (HX - 4.6), 30], 0.22, 0.3, F.bore, -1.2));
     /* Bugdeck des Rumpfs: Startbahn mit Lichterketten, Mittelstrich, Winkel in Teamfarbe */
     g.add(at(plate(q([[HX - 5.9, 3], [HX + 6.4, 3], [HX + 5.4, 23], [HX + 2.6, 36], [HX - 2.2, 36], [HX - 5.2, 23]]), 0.9, V.deck, 0.2), 0, 5.9, 0));
@@ -354,7 +354,7 @@ register('haven', M => {
   for (let i = 0; i < 8; i++) g.add(at(blk(2.6, 0.24, 0.5, F.bore), 0, -2.66, 6.5 + i * 3.8));
   for (const z of [13.5, 26]) {
     g.add(at(box(11.6, 1.1, 1.6, V.gun, 0.25), 0, 5.2, z)); g.add(at(blk(9, 0.2, 0.3, F.amber), 0, 4.55, z));
-    for (const sx of [-1, 1]) g.add(at(box(0.8, 3, 1.4, V.gun, 0.15), sx * 4.9, 3.6, z));
+    for (const sx of [-1, 1]) g.add(at(blk(0.8, 3, 1.4, V.gun), sx * 4.9, 3.6, z));
     g.add(at(box(2.2, 1, 2.4, F.armor, 0.2), 0, 6.1, z)); g.add(at(strip(M, 1.6, 0.3, 0.15, F.slit), 0, 6.2, z + 1.25));
   }
   /* gemeinsames Flugdeck achtern: Landebahn, Aufzüge, abgestellte Jäger */

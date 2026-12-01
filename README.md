@@ -51,6 +51,9 @@
   der Bildschirmdichte, schwächer), Heimatwelten kleiner (Radius 285 statt 430), weiter außen und dunkler. Bewegung im
   Gefecht (src3d/entities.js, nur im Bild, Simulation unverändert): wer feuert oder getroffen wird und kaum Fahrt macht,
   weicht aus (klein), pendelt (mittel) oder dreht die Breitseite zu (groß); Türme gleichen die Drehung aus.
+  Allianz (freigegeben): scharfe Plattentextur für alle Schiffe (fx2 in src3d/models/factions/alliance.js: Fugen, Luken,
+  Nieten statt Tarnflecken), Wren neu (vorwärts gepfeilte Flügel, drehende Radarscheibe; etwa 4 800 statt 3 400 Dreiecke),
+  Haven neu (Doppelrumpf-Träger mit offener Startgasse; etwa 29 500 statt 26 900 Dreiecke). Stationen noch mit alter Textur.
 - Fassung 44: Bewertungsfrage nach dem dritten Sieg und Android-Hülle nach den Hinweisen der Play Console (randlose
   Anzeige, R8) – unten bei Fassung 43 als (5) und (6) beschrieben; eigene Fassungsnummer, weil 1.0.43 schon im Play Store ist.
 - Fassung 43 (Update »Chronicles«, als 1.0.43 im Play Store – ohne (5) und (6)): (1) Heimatwelten: unter jeder Startbasis liegt der Planet des Volks, das dort
