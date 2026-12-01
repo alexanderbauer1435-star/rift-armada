@@ -21,6 +21,8 @@ Ogni fazione ha le proprie stazioni con tre livelli di potenziamento visibili, r
 
 TANTO DA FARE
 • Campagna «Quarantine»: addestramento, prologo, cinque atti e una missione bonus con briefing, messaggi radio e decisioni che pesano fino al finale
+• NOVITÀ – Chronicles: cinque missioni guidate, una per fazione – storia e addestramento insieme, con le voci dei comandanti
+• Sortite e Sortita del giorno: sei battaglie brevi senza costruire la base, una nuova sfida ogni giorno con serie
 • Conquista della Caldera: una campagna su una mappa di venti sistemi – capitoli per ogni fazione, due consiglieri, una nemesi, diari degli Artefici e tre finali
 • Schermaglia fino a otto giocatori con squadre libere su sette mappe in tre dimensioni – basi in sacche riparate, corridoi, fasce di asteroidi e zone di nebulosa; anteprima della mappa nel menu
 • Rift Survival e Quarantine Line: ondate infinite della Brood, da solo o insieme ad alleati IA
@@ -35,6 +37,8 @@ IN BATTAGLIA
 E ANCORA
 • Multigiocatore direttamente da dispositivo a dispositivo – nessun server, nessun account (1 contro 1, cooperativa contro l'IA, 2 contro 2, Quarantine)
 • Completamente in 3D con modelli procedurali, la risoluzione si adatta al tuo dispositivo (commutabile in 2D)
+• Codice della flotta con tutte le navi in 3D, modalità foto, momenti cinematografici e video dei momenti migliori da condividere
+• Mondi natali: il pianeta della tua fazione sotto ogni base di partenza; avversari IA con cinque personalità
 • Esplorazione automatica, tre slot di salvataggio
 • Sette lingue: italiano, inglese, tedesco, francese, spagnolo, portoghese (Brasile), polacco
 

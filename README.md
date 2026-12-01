@@ -47,7 +47,13 @@
   Rauch, Funken, Säure), Aufblitzen bei Hüllentreffern, große Schiffe brechen in zwei glühende Wrackhälften,
   Stationen explodieren in mehreren Schüben; Schadensbild im Schiffsbild zwischengespeichert. Balancing aus KI-Serien:
   Legion und Brood wirtschaften besser (Gleaner und Grazer laden mehr, Herald günstiger).
-- Fassung 43 (in Arbeit, Update »Chronicles«): (1) Heimatwelten: unter jeder Startbasis liegt der Planet des Volks, das dort
+- Fassung 45 (in Arbeit): Lesbarkeit und Gefecht. Raumstaub als feine Körner (höchstens gut 2 CSS-Pixel, unabhängig von
+  der Bildschirmdichte, schwächer), Heimatwelten kleiner (Radius 285 statt 430), weiter außen und dunkler. Bewegung im
+  Gefecht (src3d/entities.js, nur im Bild, Simulation unverändert): wer feuert oder getroffen wird und kaum Fahrt macht,
+  weicht aus (klein), pendelt (mittel) oder dreht die Breitseite zu (groß); Türme gleichen die Drehung aus.
+- Fassung 44: Bewertungsfrage nach dem dritten Sieg und Android-Hülle nach den Hinweisen der Play Console (randlose
+  Anzeige, R8) – unten bei Fassung 43 als (5) und (6) beschrieben; eigene Fassungsnummer, weil 1.0.43 schon im Play Store ist.
+- Fassung 43 (Update »Chronicles«, als 1.0.43 im Play Store – ohne (5) und (6)): (1) Heimatwelten: unter jeder Startbasis liegt der Planet des Volks, das dort
   spielt – Haven (Allianz), Mars, der goldene Gasriese der Legion mit Ring, die Kristallwelt des Nexus, die Brutwelt der
   Brood; für eigene, verbündete und gegnerische Spieler (bis acht). Eine Kugel tief unter der Spielebene, nach außen
   versetzt, Sonne von außen: die Basis steht vor dem dunklen Rand. Oberfläche je Volk einmal gezeichnet und geteilt, ein
@@ -64,6 +70,14 @@
   als Funk (englische Aufnahmen, tools/chronvo.py → src/vox/x/film_*.mp3, Einstellung »Sprachmeldungen«), Siegfahrt am
   Ende. Im Hauptmenü neuer Knopf »Ausbildung« (Grundausbildung + fünf Chroniken, erster Akt des Feldzugs). Schrittfolge
   als Liste (chronRun): id, goal, say, hl, on, tick, done. Prüfung: tests/chron43.js (alle fünf auf drei Stufen).
+  (5) Bewertungsfrage (src/rate.js): nach dem dritten Sieg einmal »Gefällt dir Rift Armada?« – Ja: in der Android-App
+  das Bewertungsfenster von Google Play (Brücke RaReview, ReviewBridge.java, Bibliothek com.google.android.play:review;
+  auf einem Gerät noch nicht geprüft), sonst die Store-Seite; Nicht so ganz: Rückmeldung-Fenster; Später: nach drei
+  weiteren Siegen noch einmal, höchstens zweimal. Nur lokal gespeichert (ra.rate).
+  (6) Android-Hülle nach den Hinweisen der Play Console zu 1.0.43: randlose Anzeige über EdgeToEdge.enable(), Aussparung
+  ab Android 11 mit LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS (SHORT_EDGES nur noch auf Android 9/10), R8 eingeschaltet
+  (minifyEnabled, eigene Klassen und Capacitor per Regel ausgenommen, proguard-rules.pro). Vor der Freigabe auf einem
+  Gerät prüfen (interner Test): Start, Vollbild, Teilen, Play Spiele, Bewertungsfenster.
 - Fassung 42 (Version 1.0.42): Fotomodus und Highlight-Videos ganz ohne Kreise und Linien der Bedienung (auch Befehlsauren
   der Flaggschiffe). Release-Trailer »New on Google Play« (tools/promo42.py, Aufnahmen der neuen Funktionen mit
   tools/promo42_ui.js, Sprecher tools/promo42_vo.py) und Anzeigenbilder für Google Ads in store/ads (tools/promo42_ads.py).

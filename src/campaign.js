@@ -331,6 +331,7 @@ function misShowEnd() {
   if (UI.endShown) return;
   UI.endShown = true; UI.endAt = performance.now();
   $('ask').hidden = true; UI.askOpen = false;
+  if (won) rateWin();
   if (won) campRecord(M);
   $('endTitle').textContent = L(won ? 'Mission erfüllt' : 'Mission gescheitert'); $('endTitle').className = won ? 'good' : 'bad';
   const so = isSortie(M.id), stars = so ? sortieStars(g) : 0;

@@ -322,7 +322,7 @@ function frame(t) {
   initMp();
   initCampaign();
   initConquest();
-  appInit(); fbInit(); hpInit(); rpInit(); progInit(); cardInit(); remInit(); cxInit(); phInit(); clipInit(); pgsInit();
+  appInit(); fbInit(); rateInit(); hpInit(); rpInit(); progInit(); cardInit(); remInit(); cxInit(); phInit(); clipInit(); pgsInit();
   plInit();       /* Fassung 22: Spielhilfen (play.js) */
   initEditor();   /* KARTENEDITOR (editor.js): eigene Karten eintragen, Knopf im Hauptmenü */
   applySet();

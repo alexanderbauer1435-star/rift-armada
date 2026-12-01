@@ -4,6 +4,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.WindowManager;
 
+import androidx.activity.EdgeToEdge;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -25,12 +26,19 @@ public class MainActivity extends BridgeActivity {
         } catch (ClassNotFoundException e) {
             /* ohne Google Play Spiele gebaut */
         }
+        /* Fassung 43: Bewertungsfenster von Google Play (In-App Review) */
+        registerPlugin(ReviewBridge.class);
+        /* Fassung 43: randlose Anzeige auf allen Android-Versionen gleich (Empfehlung der Play Console) */
+        EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        /* Bildschirme mit Aussparung (Notch): im Vollbild auch den Streifen neben der Aussparung nutzen */
+        /* Bildschirme mit Aussparung (Notch): im Vollbild auch den Streifen neben der Aussparung nutzen.
+           Ab Android 11 »immer« (SHORT_EDGES gilt seit Android 15 als veraltet), auf Android 9/10 wie bisher. */
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
-            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                : shortEdges();
             getWindow().setAttributes(lp);
         }
         immersive();
@@ -42,8 +50,10 @@ public class MainActivity extends BridgeActivity {
         if (hasFocus) immersive();
     }
 
+    @SuppressWarnings("deprecation")
+    private static int shortEdges() { return WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES; }
+
     private void immersive() {
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         c.hide(WindowInsetsCompat.Type.systemBars());
         c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
