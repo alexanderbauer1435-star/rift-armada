@@ -47,7 +47,9 @@
   Rauch, Funken, Säure), Aufblitzen bei Hüllentreffern, große Schiffe brechen in zwei glühende Wrackhälften,
   Stationen explodieren in mehreren Schüben; Schadensbild im Schiffsbild zwischengespeichert. Balancing aus KI-Serien:
   Legion und Brood wirtschaften besser (Gleaner und Grazer laden mehr, Herald günstiger).
-- Fassung 43 (in Arbeit, Update »Chronicles«): (1) Heimatwelten: unter jeder Startbasis liegt der Planet des Volks, das dort
+- Fassung 44: Bewertungsfrage nach dem dritten Sieg und Android-Hülle nach den Hinweisen der Play Console (randlose
+  Anzeige, R8) – unten bei Fassung 43 als (5) und (6) beschrieben; eigene Fassungsnummer, weil 1.0.43 schon im Play Store ist.
+- Fassung 43 (Update »Chronicles«, als 1.0.43 im Play Store – ohne (5) und (6)): (1) Heimatwelten: unter jeder Startbasis liegt der Planet des Volks, das dort
   spielt – Haven (Allianz), Mars, der goldene Gasriese der Legion mit Ring, die Kristallwelt des Nexus, die Brutwelt der
   Brood; für eigene, verbündete und gegnerische Spieler (bis acht). Eine Kugel tief unter der Spielebene, nach außen
   versetzt, Sonne von außen: die Basis steht vor dem dunklen Rand. Oberfläche je Volk einmal gezeichnet und geteilt, ein
