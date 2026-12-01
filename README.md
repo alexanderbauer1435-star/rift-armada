@@ -68,6 +68,10 @@
   das Bewertungsfenster von Google Play (Brücke RaReview, ReviewBridge.java, Bibliothek com.google.android.play:review;
   auf einem Gerät noch nicht geprüft), sonst die Store-Seite; Nicht so ganz: Rückmeldung-Fenster; Später: nach drei
   weiteren Siegen noch einmal, höchstens zweimal. Nur lokal gespeichert (ra.rate).
+  (6) Android-Hülle nach den Hinweisen der Play Console zu 1.0.43: randlose Anzeige über EdgeToEdge.enable(), Aussparung
+  ab Android 11 mit LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS (SHORT_EDGES nur noch auf Android 9/10), R8 eingeschaltet
+  (minifyEnabled, eigene Klassen und Capacitor per Regel ausgenommen, proguard-rules.pro). Vor der Freigabe auf einem
+  Gerät prüfen (interner Test): Start, Vollbild, Teilen, Play Spiele, Bewertungsfenster.
 - Fassung 42 (Version 1.0.42): Fotomodus und Highlight-Videos ganz ohne Kreise und Linien der Bedienung (auch Befehlsauren
   der Flaggschiffe). Release-Trailer »New on Google Play« (tools/promo42.py, Aufnahmen der neuen Funktionen mit
   tools/promo42_ui.js, Sprecher tools/promo42_vo.py) und Anzeigenbilder für Google Ads in store/ads (tools/promo42_ads.py).
