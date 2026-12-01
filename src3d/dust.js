@@ -24,7 +24,7 @@ function initLayer(SIZE, N, seed) {
         vec4 mv = modelViewMatrix * vec4(w, 1.0);
         float d = -mv.z;
         vA = smoothstep(uDist * 0.05, uDist * 0.16, d) * (1.0 - smoothstep(uDist * 0.42, uDist * 0.75, d)) * smoothstep(2.0, 12.0, w.y);
-        gl_PointSize = uPx * (1.0 + aR * 1.3) * clamp(uSize * 1.1 / max(d, 1.0), 1.2, 5.0);   /* Fassung 43: feiner – große Punkte wirkten wie Schneeflocken */
+        gl_PointSize = min(uPx, 2.0) * (0.75 + aR * 0.6) * clamp(uSize * 0.55 / max(d, 1.0), 0.9, 1.9);   /* Fassung 45: Staubkorn statt Schneeflocke – höchstens gut 2 CSS-Pixel, auch auf dichten Bildschirmen */
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `uniform float uA; varying float vA;
@@ -39,6 +39,6 @@ export function updateDust(time, on) {
   if (!D.L.length) { if (!on || !S.scene) return; LAYERS.forEach((l, i) => D.L.push(initLayer(l.size, l.n, 7 + i * 101))); }
   const c = S.camera, px = S.renderer ? S.renderer.getPixelRatio() : 1;
   D.L.forEach((pts, i) => { const k = on ? ramp(CAM.dist, LAYERS[i].a) : 0; pts.visible = k > 0.01; if (!pts.visible) return; const U = pts.material.uniforms;
-    U.uCam.value.copy(c.position); U.uT.value = time; U.uDist.value = CAM.dist; U.uPx.value = px; U.uA.value = 0.95 * k; });
+    U.uCam.value.copy(c.position); U.uT.value = time; U.uDist.value = CAM.dist; U.uPx.value = px; U.uA.value = 0.6 * k; });
 }
 export function disposeDust() { for (const pts of D.L) { if (pts.parent) pts.parent.remove(pts); pts.geometry.dispose(); pts.material.dispose(); } D.L.length = 0; }

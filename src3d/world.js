@@ -135,7 +135,7 @@ function liveGiant(seed, pos, quat) {
    steht. Je Volk eine gezeichnete Oberfläche (einmal je Volk erzeugt, von allen Spielern dieses Volks geteilt), ein
    einziges Material mit fester Sonne, Nachtseite und Atmosphärensaum – kein Licht der Szene, keine Schatten. Kosten: je
    Spieler ein bis drei Zeichenaufrufe; auf schwachen Geräten gröbere Kugel ohne Saum. */
-const HOME_R = 430, HOME_Y = -900, HOME_OUT = 420;
+const HOME_R = 285, HOME_Y = -900, HOME_OUT = 470;   /* Fassung 45: kleiner, weiter außen, dunkler – die Flotte geht davor nicht mehr unter */
 function wrapX(w, cx, fn) { for (const o of [-w, 0, w]) fn(cx + o); }
 function homeCanvas(fac) {
   if (fac === 'legion') return bandsCanvas(43, [[232, 190, 112], [150, 100, 48], [255, 236, 184]]);
@@ -178,7 +178,7 @@ function homeCanvas(fac) {
 }
 const HOME_DEF = { alliance: { atmo: '#7fc0ff', em: 0 }, mars: { atmo: '#ffa070', em: 0 }, legion: { atmo: '#ffdc9a', em: 0, ring: 1 }, nexus: { atmo: '#c9a0ff', em: 1 }, brood: { atmo: '#a8f060', em: 1 } };
 function homeMat(tex, def, L) {
-  return new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uL: { value: L }, uAt: { value: new THREE.Color(def.atmo) }, uEm: { value: def.em }, uK: { value: 0.8 } }, fog: false,
+  return new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uL: { value: L }, uAt: { value: new THREE.Color(def.atmo) }, uEm: { value: def.em }, uK: { value: 0.58 } }, fog: false,
     vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: 'uniform sampler2D uMap; uniform vec3 uL; uniform vec3 uAt; uniform float uEm; uniform float uK; varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main() { vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW); vec3 t = texture2D(uMap, vUv).rgb; float lit = smoothstep(-0.25, 0.55, dot(n, uL)); float em = uEm * smoothstep(0.5, 0.9, dot(t, vec3(0.3, 0.59, 0.11))); vec3 c = t * (0.05 + 0.95 * lit) * uK + t * em * 0.8; float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0); c += uAt * rim * (0.2 + 0.8 * lit) * 0.7; gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
 }

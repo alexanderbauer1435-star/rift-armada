@@ -599,6 +599,21 @@ export function updateEntities(g, dt, t, view) {
         jx = (sx - u.x) * (1 - e); jy = (sy - u.y) * (1 - e); cut = GATE_CUT[go.mode] || 2; ccx = go.gx; ccz = go.gy; cca = go.ang; gk = 1 - a; sz = 1 + 0.3 * (1 - e) * (1 - e);
         noFl = ((u.x + jx - go.gx) * dx + (u.y + jy - go.gy) * dy) < def.len * 0.5; } }
     if (def.f === 'brood' || E.fx && E.fx.pose) { if (E.fx && E.fx.pose && E.fx.pose(u, t, FP)) { jx += FP[0]; jy += FP[1]; js *= FP[2]; } }   /* Fassung 31: Fressen und Gepacktsein */
+    /* Fassung 45: Bewegung im Gefecht – nur im Bild, die Simulation bleibt unberührt. Wer feuert oder getroffen wird und
+       dabei kaum Fahrt macht, steht nicht mehr starr: kleine Schiffe weichen seitlich aus und legen sich in die Kurve,
+       mittlere pendeln ruhiger, große drehen langsam die Breitseite zu. Kosten: ein paar Sinuswerte je Schiff. */
+    let cyaw = 0, croll = 0;
+    if (!u.derelict && !u.dormant && !u.crip && !def.swarm && def.role !== 'fighter' && def.wpn && def.wpn.length && !go && !yd && born === undefined) {
+      const hot = (g.time - (u.fireT === undefined ? -99 : u.fireT) < 2.2 || g.time - (u.hitT || -99) < 1.6) && u.v < def.speed * 0.25;
+      pv.cb = (pv.cb || 0) + ((hot ? 1 : 0) - (pv.cb || 0)) * Math.min(1, dt * (hot ? 1.1 : 0.7));
+      if (pv.cb > 0.01) {
+        const c = pv.cb, cl = def.cls === 'l' ? 2 : def.cls === 'm' ? 1 : 0, A = def.r * [0.85, 0.42, 0.12][cl] * c, w = [1.35, 0.8, 0.35][cl], ph = u.id * 1.37;
+        const lat = Math.sin(t * w + ph) * A, fwd = Math.sin(t * w * 0.61 + ph * 1.9) * A * 0.55, ca = Math.cos(va), sa = Math.sin(va);
+        jx += ca * fwd - sa * lat; jy += sa * fwd + ca * lat;
+        croll = -Math.cos(t * w + ph) * [0.3, 0.14, 0.03][cl] * c;
+        cyaw = cl === 2 ? ((u.id & 1) ? 1 : -1) * 0.3 * c + Math.sin(t * 0.23 + ph) * 0.05 * c : Math.cos(t * w + ph) * [0.2, 0.1][cl] * c;
+      }
+    } else if (pv.cb) pv.cb = 0;
     let jr = 0; const jo = E.jolt.get(u.id);
     if (jo) { const a = (t - jo.t0) / 0.42; if (a >= 1 || a < 0) E.jolt.delete(u.id); else {
       const f = Math.sin(a * Math.PI) * (1 - a), m = def.cls === 'l' ? 1.1 : def.cls === 'm' ? 2 : 3.2, side = Math.cos(va) * jo.ay - Math.sin(va) * jo.ax;
@@ -606,7 +621,7 @@ export function updateEntities(g, dt, t, view) {
     /* Fassung 38: Brood – Atmen (Größe pulsiert) und Schwimmen (Welle läuft im Shader vom Kopf zum Schwanz) */
     let w0 = 0, w1 = 0, w2 = 0;
     if (def.f === 'brood' && !u.derelict) { const sp = Math.min(1, u.v / Math.max(1, def.speed)); pv.wph = (pv.wph || u.id) + dt * (2.4 + 5 * sp); w0 = def.len * (0.012 + 0.035 * sp); w1 = 1 / Math.max(4, def.len); w2 = pv.wph; js *= 1 + 0.025 * Math.sin(t * 2.1 + u.id) * (1 - sp * 0.6); }
-    POS.set(u.x + jx, hover + yOff + yh, u.y + jy); EUL.set(pv.pitch, Math.PI / 2 - vy, (u.derelict ? Math.sin(u.id) * 0.25 : u.crip ? Math.sin(t * 0.7 + u.id) * 0.35 : pv.roll) + jr); QUAT.setFromEuler(EUL); SCL.set(js, js, js * sz);
+    POS.set(u.x + jx, hover + yOff + yh, u.y + jy); EUL.set(pv.pitch, Math.PI / 2 - vy - cyaw, (u.derelict ? Math.sin(u.id) * 0.25 : u.crip ? Math.sin(t * 0.7 + u.id) * 0.35 : pv.roll) + jr + croll); QUAT.setFromEuler(EUL); SCL.set(js, js, js * sz);
     M4.compose(POS, QUAT, SCL);
     /* Flammen: Fahrt, G-Rausch, Sprint; keine bei Wracks und Ruhenden */
     let k = -1;
@@ -641,7 +656,7 @@ export function updateEntities(g, dt, t, view) {
     let aim = 0, rec = 0, aon = 0;
     if (pv.tp.tur && pv.lvl !== 2 && !u.derelict) {
       let tg = u.aimId && g.time - (u.fireT || -99) < 3 ? g.byId.get(u.aimId) : null; if (!tg && u.tgt) tg = g.byId.get(u.tgt);
-      const has = !!(tg && !tg.dead), want = has ? va - Math.atan2(tg.y - u.y, tg.x - u.x) : 0;
+      const has = !!(tg && !tg.dead), want = has ? va + cyaw - Math.atan2(tg.y - u.y, tg.x - u.x) : 0;
       if (has) { if (pv.ta === undefined || pv.ton < 0.02) pv.ta = want; else { const st = (def.cls === 'l' ? 1.3 : def.cls === 'm' ? 2.1 : 3.4) * dt, d = angDiff(want, pv.ta); pv.ta += Math.abs(d) <= st ? d : Math.sign(d) * st; } }
       pv.ton = (pv.ton || 0) + ((has ? 1 : 0) - (pv.ton || 0)) * Math.min(1, dt * (has ? 2.6 : 0.9));
       aim = pv.ta || 0; aon = pv.ton < 0.005 ? 0 : pv.ton;
