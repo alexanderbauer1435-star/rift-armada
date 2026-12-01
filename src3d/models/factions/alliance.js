@@ -12,11 +12,12 @@ import { register, box, blk, cyl, sphere, at, mirror, engine, turret, antenna, d
 const C = (hex, k) => new THREE.Color(hex).multiplyScalar(k);
 function fx(M) {
   if (M._halo) return M._halo;
-  const std = (col, met, rough, src = M.hull) => new THREE.MeshStandardMaterial({ map: src.map, bumpMap: src.bumpMap, bumpScale: 0.7, color: col, metalness: met, roughness: rough });
+  /* Fassung 45 (Entwurf): scharfe Plattentextur (fx2) statt der Tarnflecken für alle Schiffe der Allianz */
+  const V = fx2(M), std = (col, met, rough, src = V.white) => new THREE.MeshStandardMaterial({ map: src.map, bumpMap: src.bumpMap, bumpScale: 0.6, color: col, metalness: met, roughness: rough });
   M._halo = {
-    hull: std('#b4bcc5', 0.45, 0.55),
-    armor: std('#7a8490', 0.55, 0.5),
-    olive: std('#939a84', 0.4, 0.6),
+    hull: std('#c2cad3', 0.32, 0.55),
+    armor: std('#7d8792', 0.42, 0.55),
+    olive: std('#99a08a', 0.35, 0.6),
     dark: new THREE.MeshStandardMaterial({ color: '#23292f', metalness: 0.75, roughness: 0.4 }),
     glowE: new THREE.MeshBasicMaterial({ color: C('#b8e4ff', 2.6) }),
     bore: new THREE.MeshBasicMaterial({ color: C('#6fc8ff', 2.4) }),
