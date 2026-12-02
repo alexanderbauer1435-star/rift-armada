@@ -73,7 +73,7 @@
   als Funk (englische Aufnahmen, tools/chronvo.py → src/vox/x/film_*.mp3, Einstellung »Sprachmeldungen«), Siegfahrt am
   Ende. Im Hauptmenü neuer Knopf »Ausbildung« (Grundausbildung + fünf Chroniken, erster Akt des Feldzugs). Schrittfolge
   als Liste (chronRun): id, goal, say, hl, on, tick, done. Prüfung: tests/chron43.js (alle fünf auf drei Stufen).
-  (5) Bewertungsfrage (src/rate.js): nach dem dritten Sieg einmal »Gefällt dir Rift Armada?« – Ja: in der Android-App
+  (5) Bewertungsfrage (src/rate.js): nach dem zweiten Sieg (bis Fassung 44: dem dritten) einmal »Gefällt dir Rift Armada?« – Ja: in der Android-App
   das Bewertungsfenster von Google Play (Brücke RaReview, ReviewBridge.java, Bibliothek com.google.android.play:review;
   auf einem Gerät noch nicht geprüft), sonst die Store-Seite; Nicht so ganz: Rückmeldung-Fenster; Später: nach drei
   weiteren Siegen noch einmal, höchstens zweimal. Nur lokal gespeichert (ra.rate).
