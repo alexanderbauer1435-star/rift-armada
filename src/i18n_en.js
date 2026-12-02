@@ -3306,5 +3306,8 @@ const EN = {
   "Gefällt dir Rift Armada?": "Enjoying Rift Armada?",
   "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "A rating on the Play Store helps the game a lot. If something bothers you, please tell us directly instead.",
   "Ja, bewerten": "Yes, rate it",
-  "Nicht so ganz": "Not quite"
+  "Nicht so ganz": "Not quite",
+  "k tris · ": "k tris · ",
+  " · LOD ": " · LOD ",
+  " bldg · ": " bldg · "
 };

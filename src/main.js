@@ -214,12 +214,18 @@ window.__raPerf = () => PM;
 function perfTick(fps) {
   const g = UI.g, n = Math.max(1, PM.n), o = { fps, sim: PM.sim / n, draw: PM.draw / n, max: PM.max, ships: g ? g.ships.length : 0, res: '' };
   try { if (R.mode3d && RA3D.quality) { const k = RA3D.quality().scale; o.res = Math.round(R.cssW * k) + '×' + Math.round(R.cssH * k); } else o.res = Math.round(R.cssW * (R.dpr || 1)) + '×' + Math.round(R.cssH * (R.dpr || 1)); } catch (e) { /* nichts */ }
+  /* Fassung 45: wie in RTS zusätzlich Dreiecke, Zeichenaufrufe, Detailstufen, Bauwerke, Geschosse und Speicher – zum Eingrenzen von Rucklern */
+  try { if (R.mode3d && RA3D.stats) { const st = RA3D.stats(); o.tris = st.tris; o.calls = st.calls; if (st.lod) o.lod = st.lod.join('/'); } } catch (e) { /* nichts */ }
+  if (g) { o.bldgs = g.bldgs ? g.bldgs.length : 0; o.shots = g.proj ? g.proj.length : 0; }
+  if (performance.memory) o.mem = Math.round(performance.memory.usedJSHeapSize / 1048576);
   PM.sim = PM.draw = PM.max = PM.n = 0; PM.last = o;
   const live = g && !g.over && !UI.paused && !UI.attract && !document.hidden;
   if (live && g.time > 20 && (!PM.low || PM.low.g !== g || fps < PM.low.fps)) { PM.low = Object.assign({ g, at: Math.floor(g.time) }, o); }
   return o;
 }
-function perfLine(o) { return L('Sim') + ' ' + o.sim.toFixed(1) + ' ms · ' + L('Zeichnen') + ' ' + o.draw.toFixed(1) + ' ms · ' + L('längstes Bild') + ' ' + Math.round(o.max) + ' ms · ' + o.ships + ' ' + L('Schiffe') + (o.res ? ' · ' + o.res : ''); }
+function perfLine(o) { return L('Sim') + ' ' + o.sim.toFixed(1) + ' ms · ' + L('Zeichnen') + ' ' + o.draw.toFixed(1) + ' ms · ' + L('längstes Bild') + ' ' + Math.round(o.max) + ' ms · ' + o.ships + ' ' + L('Schiffe') + (o.res ? ' · ' + o.res : '')
+  /* bewusst sprachneutral (Messwerte zum Weitergeben) */
+  + (o.tris !== undefined ? '\n' + Math.round(o.tris / 1000) + 'k tris · ' + o.calls + ' calls' + (o.lod ? ' · LOD ' + o.lod : '') + (o.bldgs !== undefined ? ' · ' + o.bldgs + ' bldg · ' + o.shots + ' shots' : '') + (o.mem ? ' · ' + o.mem + ' MB' : '') + ' · v' + (window.RA_APPV || window.RA_VERSION || 'dev') : ''); }
 function fpsMeter(t) {
   _fpsN++; if (!_fpsT) { _fpsT = t; return; }
   const span = t - _fpsT; if (span < 1000) return;

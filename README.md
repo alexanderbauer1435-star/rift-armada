@@ -51,6 +51,8 @@
   der Bildschirmdichte, schwächer), Heimatwelten kleiner (Radius 285 statt 430), weiter außen und dunkler. Bewegung im
   Gefecht (src3d/entities.js, nur im Bild, Simulation unverändert): wer feuert oder getroffen wird und kaum Fahrt macht,
   weicht aus (klein), pendelt (mittel) oder dreht die Breitseite zu (groß); Türme gleichen die Drehung aus.
+  Leistungsanzeige (Einstellungen → Bildrate anzeigen → Leistung) um eine dritte Zeile erweitert: Dreiecke, Zeichenaufrufe,
+  Detailstufen, Bauwerke, Geschosse, Speicher, Version – steht damit auch im Fehlerbericht.
   Allianz (freigegeben): scharfe Plattentextur für alle Schiffe (fx2 in src3d/models/factions/alliance.js: Fugen, Luken,
   Nieten statt Tarnflecken), Wren neu (vorwärts gepfeilte Flügel, drehende Radarscheibe; etwa 4 800 statt 3 400 Dreiecke),
   Haven neu (Doppelrumpf-Träger mit offener Startgasse; etwa 29 500 statt 26 900 Dreiecke). Stationen noch mit alter Textur.

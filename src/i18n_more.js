@@ -3307,7 +3307,10 @@ const LANGS = {
     "Gefällt dir Rift Armada?": "Rift Armada te plaît ?",
     "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "Une note sur le Play Store aide beaucoup le jeu. Si quelque chose te gêne, dis-le-nous plutôt directement.",
     "Ja, bewerten": "Oui, noter",
-    "Nicht so ganz": "Pas vraiment"
+    "Nicht so ganz": "Pas vraiment",
+    "k tris · ": "k tris · ",
+    " · LOD ": " · LOD ",
+    " bldg · ": " bldg · "
   },
   es: {
     "Ziele": "Objetivos",
@@ -6613,7 +6616,10 @@ const LANGS = {
     "Gefällt dir Rift Armada?": "¿Te gusta Rift Armada?",
     "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "Una valoración en Play Store ayuda mucho al juego. Si algo te molesta, mejor dínoslo directamente.",
     "Ja, bewerten": "Sí, valorar",
-    "Nicht so ganz": "No del todo"
+    "Nicht so ganz": "No del todo",
+    "k tris · ": "k tris · ",
+    " · LOD ": " · LOD ",
+    " bldg · ": " bldg · "
   },
   it: {
     "Ziele": "Obiettivi",
@@ -9919,7 +9925,10 @@ const LANGS = {
     "Gefällt dir Rift Armada?": "Ti piace Rift Armada?",
     "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "Una valutazione sul Play Store aiuta molto il gioco. Se qualcosa non va, diccelo direttamente.",
     "Ja, bewerten": "Sì, valuta",
-    "Nicht so ganz": "Non proprio"
+    "Nicht so ganz": "Non proprio",
+    "k tris · ": "k tris · ",
+    " · LOD ": " · LOD ",
+    " bldg · ": " bldg · "
   },
   pt: {
     "Ziele": "Objetivos",
@@ -13225,7 +13234,10 @@ const LANGS = {
     "Gefällt dir Rift Armada?": "Gostando de Rift Armada?",
     "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "Uma avaliação na Play Store ajuda muito o jogo. Se algo incomoda, prefira nos contar diretamente.",
     "Ja, bewerten": "Sim, avaliar",
-    "Nicht so ganz": "Nem tanto"
+    "Nicht so ganz": "Nem tanto",
+    "k tris · ": "k tris · ",
+    " · LOD ": " · LOD ",
+    " bldg · ": " bldg · "
   },
   pl: {
     "Ziele": "Cele",
@@ -16531,6 +16543,9 @@ const LANGS = {
     "Gefällt dir Rift Armada?": "Podoba ci się Rift Armada?",
     "Eine Bewertung im Play Store hilft dem Spiel sehr. Wenn dich etwas stört, sag es uns lieber direkt.": "Ocena w Sklepie Play bardzo pomaga grze. Jeśli coś ci przeszkadza, powiedz nam o tym bezpośrednio.",
     "Ja, bewerten": "Tak, oceń",
-    "Nicht so ganz": "Nie do końca"
+    "Nicht so ganz": "Nie do końca",
+    "k tris · ": "k tris · ",
+    " · LOD ": " · LOD ",
+    " bldg · ": " bldg · "
   },
 };
