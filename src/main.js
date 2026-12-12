@@ -345,7 +345,8 @@ function frame(t) {
   $('pQuit').addEventListener('click', () => { if (UI.kind === 'mp' && NET.live) mpLeave(); if (UI.kind === 'mis') { toCampaign(); return; } if (UI.kind === 'cq') { cqRetreat(); return; } toMenu(); });
   $('eAgain').addEventListener('click', () => { if (UI.kind === 'mp') { mpToLobby(); return; } launch(() => beginGame(UI.opts, UI.kind)); });
   $('eMenu').addEventListener('click', () => { if (UI.kind === 'mp' && NET.open) mpLeave(); if (UI.kind === 'mis') { toCampaign(); return; } toMenu(); });
-  const fsOk = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen);
+  /* Fassung 45: in der Android-App kein Web-Vollbild – die App läuft ohnehin randlos, die Taste tat dort nichts */
+  const fsOk = !!(document.fullscreenEnabled && document.documentElement.requestFullscreen) && !(typeof appNative === 'function' && appNative());
   const enterFs = quiet => {
     try {
       const pr = document.documentElement.requestFullscreen({ navigationUI: 'hide' });

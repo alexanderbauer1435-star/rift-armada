@@ -51,6 +51,11 @@
   der Bildschirmdichte, schwächer), Heimatwelten kleiner (Radius 285 statt 430), weiter außen und dunkler. Bewegung im
   Gefecht (src3d/entities.js, nur im Bild, Simulation unverändert): wer feuert oder getroffen wird und kaum Fahrt macht,
   weicht aus (klein), pendelt (mittel) oder dreht die Breitseite zu (groß); Türme gleichen die Drehung aus.
+  Fehlerbericht zu 1.0.44 (Balken mit dem Logo am Bildrand, Vollbildtaste ohne Wirkung): EdgeToEdge.enable() lief vor
+  super.onCreate, also noch unter dem Startbild-Thema, dessen android:background (Startbild) dann für jede Fläche des
+  Fensters galt. Jetzt nach super.onCreate, android:background aus dem Startbild-Thema entfernt; in der App kein
+  Web-Vollbild mehr (Taste ausgeblendet). Auf einem Gerät noch zu bestätigen. Fehlerbericht nennt Einsatz und Tempo.
+  Google Play Spiele vorbereitet: store/pgs (Import-Paket für 24 Erfolge EN/DE mit Symbolen, Ranglisten, Anleitung).
   Leistungsanzeige (Einstellungen → Bildrate anzeigen → Leistung) um eine dritte Zeile erweitert: Dreiecke, Zeichenaufrufe,
   Detailstufen, Bauwerke, Geschosse, Speicher, Version – steht damit auch im Fehlerbericht.
   Allianz (freigegeben): scharfe Plattentextur für alle Schiffe (fx2 in src3d/models/factions/alliance.js: Fugen, Luken,

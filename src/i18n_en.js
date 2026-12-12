@@ -3309,5 +3309,6 @@ const EN = {
   "Nicht so ganz": "Not quite",
   "k tris · ": "k tris · ",
   " · LOD ": " · LOD ",
-  " bldg · ": " bldg · "
+  " bldg · ": " bldg · ",
+  "Stufe": "Level"
 };

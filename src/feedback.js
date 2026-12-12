@@ -14,7 +14,8 @@ function fbContext() {
     c.mode = UI.kind; c.map = (UI.opts && UI.opts.map) || (g.map && g.map.id) || '';
     if (me) c.faction = me.faction;
     c.time = Math.floor(g.time / 60) + ':' + String(Math.floor(g.time % 60)).padStart(2, '0');
-    c.players = g.players.length; if (g.pace) c.pace = g.pace;
+    c.players = g.players.length; if (UI.opts && typeof UI.opts.pace === 'string') c.pace = UI.opts.pace;   /* Fassung 45: Name statt »[object Object]« */
+    if (g.mis) c.map = g.mis.id + ' (' + L('Stufe') + ' ' + g.mis.lvl + ')';
     if (me && me.stats) c.stats = { earned: Math.round(me.stats.earned || 0), lost: me.stats.lost || 0, killed: me.stats.killed || 0 };
   }
   /* Fassung 35: Leistungswerte der letzten Sekunde und der schwächsten Sekunde dieser Partie */

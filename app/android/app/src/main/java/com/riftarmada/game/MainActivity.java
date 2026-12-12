@@ -28,9 +28,11 @@ public class MainActivity extends BridgeActivity {
         }
         /* Fassung 43: Bewertungsfenster von Google Play (In-App Review) */
         registerPlugin(ReviewBridge.class);
-        /* Fassung 43: randlose Anzeige auf allen Android-Versionen gleich (Empfehlung der Play Console) */
-        EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
+        /* Randlose Anzeige auf allen Android-Versionen gleich (Empfehlung der Play Console). Fassung 45: erst NACH
+           super.onCreate – davor gilt noch das Startbild-Thema, und das Fenster würde mit dessen Hintergrund (Startbild
+           mit Logo) für jede Fläche angelegt: Balken mit dem Logo am Bildrand (Fehlerbericht zu 1.0.44). */
+        EdgeToEdge.enable(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         /* Bildschirme mit Aussparung (Notch): im Vollbild auch den Streifen neben der Aussparung nutzen.
            Ab Android 11 »immer« (SHORT_EDGES gilt seit Android 15 als veraltet), auf Android 9/10 wie bisher. */

@@ -3310,7 +3310,8 @@ const LANGS = {
     "Nicht so ganz": "Pas vraiment",
     "k tris · ": "k tris · ",
     " · LOD ": " · LOD ",
-    " bldg · ": " bldg · "
+    " bldg · ": " bldg · ",
+    "Stufe": "Niveau"
   },
   es: {
     "Ziele": "Objetivos",
@@ -6619,7 +6620,8 @@ const LANGS = {
     "Nicht so ganz": "No del todo",
     "k tris · ": "k tris · ",
     " · LOD ": " · LOD ",
-    " bldg · ": " bldg · "
+    " bldg · ": " bldg · ",
+    "Stufe": "Nivel"
   },
   it: {
     "Ziele": "Obiettivi",
@@ -9928,7 +9930,8 @@ const LANGS = {
     "Nicht so ganz": "Non proprio",
     "k tris · ": "k tris · ",
     " · LOD ": " · LOD ",
-    " bldg · ": " bldg · "
+    " bldg · ": " bldg · ",
+    "Stufe": "Livello"
   },
   pt: {
     "Ziele": "Objetivos",
@@ -13237,7 +13240,8 @@ const LANGS = {
     "Nicht so ganz": "Nem tanto",
     "k tris · ": "k tris · ",
     " · LOD ": " · LOD ",
-    " bldg · ": " bldg · "
+    " bldg · ": " bldg · ",
+    "Stufe": "Nível"
   },
   pl: {
     "Ziele": "Cele",
@@ -16546,6 +16550,7 @@ const LANGS = {
     "Nicht so ganz": "Nie do końca",
     "k tris · ": "k tris · ",
     " · LOD ": " · LOD ",
-    " bldg · ": " bldg · "
+    " bldg · ": " bldg · ",
+    "Stufe": "Poziom"
   },
 };
