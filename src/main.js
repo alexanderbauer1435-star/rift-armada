@@ -52,7 +52,8 @@ function beginGame(opts, kind, saved, seat) {
     else if (!opts.sandbox && !opts.mode && !opts.mis) toast(L('Baue Werft und Reaktor. Frachter sammeln schon Eis und Erz.'), '', 5000);
     if (!opts.mis) setTimeout(() => { if (UI.g === g && !g.over) toast(L('Lange auf eine Taste drücken zeigt die Erklärung'), '', 4000); }, 6000);
   }
-  if (R.cssH > R.cssW * 1.1) setTimeout(() => toast(L('Im Querformat siehst du mehr vom Kessel')), 3000);
+  /* Fassung 45: erst nach drei Sekunden prüfen – beim Start meldet das Fenster auf manchen Geräten noch das Hochformat */
+  setTimeout(() => { if (innerHeight > innerWidth * 1.1 && UI.g && !UI.attract) toast(L('Im Querformat siehst du mehr vom Kessel')); }, 3000);
   SND.init();
   MUS.start(UI.P.faction, true);
   keepAwake();
