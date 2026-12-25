@@ -95,7 +95,7 @@ function cached(key, make) { return CACHE[key] || (CACHE[key] = make()); }
 export const PAL = {
   alliance: { hull: '#e6ecf3', hull2: '#8496ab', dark: '#2f3946', trim: '#3f8cff', glow: '#8fe3ff', plume: '#9fdcff', win: ['#c8f4ff', '#ffe2b0'], light: '#ffffff' },
   mars: { hull: '#8a7d70', hull2: '#4d4843', dark: '#24221f', trim: '#c8402a', glow: '#ffb070', plume: '#cfe0ff', win: ['#ffd27a', '#fff1d0'], light: '#ffb070', hazard: '#e8b923' },
-  legion: { hull: '#eadfc6', hull2: '#7a6545', dark: '#2a2016', trim: '#d4a53a', glow: '#ffd27a', plume: '#ffe2a0', win: ['#ffd9a0', '#c9a0ff'], light: '#ffe9b0', gold: '#d9aa3c' },
+  legion: { hull: '#f6e8cd', hull2: '#503127', dark: '#2a2016', trim: '#d4a53a', glow: '#ffd27a', plume: '#ffe2a0', win: ['#ffd9a0', '#c9a0ff'], light: '#ffe9b0', gold: '#e39729' },
   nexus: { hull: '#ece6ff', hull2: '#9a86c9', dark: '#2a2140', trim: '#b48cff', glow: '#e4d4ff', plume: '#d8c8ff', win: ['#ffffff', '#d9c8ff'], light: '#f0e8ff' },
   brood: { hull: '#4a2c5a', hull2: '#2b1a35', dark: '#140b18', trim: '#b4ff3c', glow: '#b4ff3c', plume: '#d6ff6a', win: ['#b4ff3c', '#ff9ad6'], light: '#b4ff3c', flesh: '#c46a8a', bone: '#d9c9b0' },
   guardian: { hull: '#8fa39b', hull2: '#4a5c55', dark: '#1f2a26', trim: '#9ff0c0', glow: '#9ff0c0', plume: '#b8ffd8', win: ['#b8ffd8', '#ffffff'], light: '#9ff0c0' }
@@ -446,11 +446,11 @@ function stationMat(m, u, ctx) {
   /* Uniforms aus dem Material selbst (this.userData.u): ein Klon (cloneMat) mit eigenem u gehört zu einer anderen Station */
   c.onBeforeCompile = function (sh) {
     const uu = this.userData.u || u;
-    sh.uniforms.uAim = uu.uAim; sh.uniforms.uCharge = uu.uCharge;
+    sh.uniforms.uKick61=uu.uKick61; sh.uniforms.uAim = uu.uAim; sh.uniforms.uCharge = uu.uCharge;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aimIdx; attribute vec3 aimPivot; attribute float cAt; uniform float uAim[' + AIM_N + ']; varying float vCAt;')
+      .replace('#include <common>', '#include <common>\nuniform vec2 uKick61; attribute float aimIdx; attribute vec3 aimPivot; attribute float cAt; uniform float uAim[' + AIM_N + ']; varying float vCAt;')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ float nA = uAim[int(aimIdx + 0.5)]; float nC = cos(nA), nS = sin(nA); objectNormal = vec3(nC * objectNormal.x + nS * objectNormal.z, objectNormal.y, -nS * objectNormal.x + nC * objectNormal.z); }')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float pA = uAim[int(aimIdx + 0.5)]; float pC = cos(pA), pS = sin(pA); vec3 d = transformed - aimPivot; transformed = aimPivot + vec3(pC * d.x + pS * d.z, d.y, -pS * d.x + pC * d.z); vCAt = cAt; }');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float pA = uAim[int(aimIdx + 0.5)]; float pC = cos(pA), pS = sin(pA); vec3 d = transformed - aimPivot; transformed = aimPivot + vec3(pC * d.x + pS * d.z, d.y, -pS * d.x + pC * d.z); if(aimIdx < 0.5) transformed.xz -= uKick61; vCAt = cAt; }');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uCharge; varying float vCAt;')
       .replace('#include <clipping_planes_fragment>', 'if (vCAt >= 0.0 && vCAt > uCharge) discard;\n#include <clipping_planes_fragment>');
@@ -469,7 +469,7 @@ export function cloneStation(T) {
      (gleiches Material hintereinander → three.js spart das Neusetzen aller Uniforms je Draw-Call) */
   if (T.userData.cAt === undefined) { let c = false; T.traverse(o => { if (o.geometry && o.geometry.attributes.cAt && o.geometry.attributes.cAt.array.some(v => v >= 0)) c = true; }); T.userData.cAt = c; }
   if (!heads.length && !T.userData.cAt) { g.userData.u = u; g.userData.heads = heads; return g; }
-  const U = { uAim: { value: new Float32Array(AIM_N) }, uCharge: { value: 1 } }, map = new Map();
+  const U = { uKick61:{value:new THREE.Vector2()}, uAim: { value: new Float32Array(AIM_N) }, uCharge: { value: 1 } }, map = new Map();
   g.traverse(o => { if (o.material && o.material.userData.isStation) { let c = map.get(o.material); if (!c) { c = cloneMat(o.material); c.userData.u = U; map.set(o.material, c); } o.material = c; } });
   g.userData.u = U; g.userData.heads = heads;
   return g;
@@ -539,7 +539,7 @@ export function bake(root, opts = {}) {
   let heads = null, U = null; const ctx = new Map();
   if (opts.station) {
     heads = []; root.traverse(o => { if (o.userData.aim && heads.length < AIM_N - 1) { heads.push({ node: o, base: o.rotation.y }); o.userData.aimHold = true; } });
-    U = { uAim: { value: new Float32Array(AIM_N) }, uCharge: { value: 1 } };
+    U = { uKick61:{value:new THREE.Vector2()}, uAim: { value: new Float32Array(AIM_N) }, uCharge: { value: 1 } };
     root.userData.u = U; root.userData.heads = heads;
   }
   if (opts.drop) root.traverse(o => { for (const k of opts.drop) delete o.userData[k]; });

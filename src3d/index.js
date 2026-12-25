@@ -25,13 +25,43 @@ import * as effects from './effects/index.js';
 import { updateDust, disposeDust } from './dust.js';   /* Fassung 38 */
 import { preview } from './preview.js';   /* Fassung 40: Flottenkodex */
 
+import { alloy56 } from './models/factions/alloy56.js';
+import { life56 } from './models/factions/life56.js';
+import { hull61, station61 } from './models/profile61.js';
+import { support56 } from './models/factions/support.js';
+
+// Erst nach der Registrierung aller Baureihen ergänzen. Ein Unterstützer ruft
+// intern das Basismodell mit seiner eigenen Definition auf. Dieses bleibt roh.
+for (const [id, make] of Object.entries(BUILD)) {
+  BUILD[id] = (M, def, tier = S.ultra ? 3 : S.detail) => {
+    const model = make(M, def);
+    if (!def || def.id !== id) return model;
+    const level = Math.max(1, Math.min(3, tier | 0));
+    if (!support56(id, model, M, level)) {
+      const refine = ['brood', 'nexus', 'guardian'].includes(def.f) ? life56 : alloy56;
+      refine(id, model, M, def, level);
+    }
+    hull61(model,M,def);
+    return model;
+  };
+}
+
+for (const [k,make] of Object.entries(BUILDB)) {
+  const [f,role]=k.split(':');
+  BUILDB[k]=(M,d,lv=1,...args)=>{
+    const m=make(M,d,lv,...args);
+    station61(m,M,f,role,d&&d.r,lv);
+    return m;
+  };
+}
+
 const FX = { ok: false, err: 0 };
 /* Vorlagen im Leerlauf vorbauen (entities.js prebuild): je Leerlauf-Rückruf so viele, wie Zeit bleibt */
 let idleOn = false;
 function idlePrebuild() {
   if (idleOn) return; idleOn = true;
   const ric = window.requestIdleCallback || (fn => setTimeout(() => fn({ timeRemaining: () => 16 }), 50));
-  const step = dl => { if (!S.ok) { idleOn = false; return; } const left = prebuild(() => dl.timeRemaining()); if (left) ric(step, { timeout: 1500 }); else idleOn = false; };
+  const step = dl => { if (!S.ok) { idleOn = false; return; } const left = prebuild(() => dl.timeRemaining(),1); if (left) ric(step, { timeout: 1500 }); else idleOn = false; };
   ric(step, { timeout: 1500 });
 }
 /* Zeiten der Abschnitte des letzten Bildes in ms (für Messungen, tools/perf3d.js) */

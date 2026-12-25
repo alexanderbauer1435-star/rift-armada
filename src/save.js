@@ -35,7 +35,20 @@ function saveGame(g) {
 function loadGame(d) {
   if (!d || d.v !== SAVE_V || !d.opts || !Array.isArray(d.ships)) return null;
   const g = createGame(d.opts);
-  if (d.players.length !== g.players.length || d.nodes.length !== g.nodes.length) return null;
+  if (!Array.isArray(d.players) || !Array.isArray(d.nodes) || !Array.isArray(d.bldgs) ||
+      d.players.length !== g.players.length || d.nodes.length !== g.nodes.length) return null;
+  /* Vor dem Laden die komprimierte Erkundung prüfen, damit ein abgebrochener
+     Export nie eine unvollständige Sichtkarte oder endlose Läufe produziert. */
+  for (const pd of d.players) {
+    if (!Array.isArray(pd?.ex)) return null;
+    let count = 0;
+    for (const run of pd.ex) {
+      if (!Number.isSafeInteger(run) || run < 0) return null;
+      count += run;
+      if (count > g.vw * g.vh) return null;
+    }
+    if (count !== g.vw * g.vh) return null;
+  }
   const dec = v => {
     if (v === null || typeof v !== 'object') return v;
     if (Array.isArray(v)) return v.map(dec);
@@ -55,7 +68,7 @@ function loadGame(d) {
   g.ships = d.ships.map(dec); g.bldgs = d.bldgs.map(dec);
   for (const u of g.ships) { if (!u.def) return null; u.path = null; u.beams = null; g.byId.set(u.id, u); }
   for (const b of g.bldgs) { if (!b.def) return null; b.beams = null; g.byId.set(b.id, b); navBlock(g.map, b.x, b.y, b.def.r, true); }
-  d.players.forEach((pd, i) => { const p = g.players[i], ex = pd.ex; delete pd.ex; const vis = p.vis, visN = p.visN, explored = p.explored; Object.assign(p, dec(pd)); p.vis = vis; p.visN = visN; p.explored = explored; explored.fill(0); rleDec(ex, explored, 1); p.F = FACTIONS[p.faction]; if (p.ai) p.ai.cfg = AI_LEVELS[p.ai.lvl] || AI_LEVELS[2]; });
+  d.players.forEach(({ex, ...pd}, i) => { const p = g.players[i]; const vis = p.vis, visN = p.visN, explored = p.explored; Object.assign(p, dec(pd)); p.vis = vis; p.visN = visN; p.explored = explored; explored.fill(0); rleDec(ex, explored, 1); p.F = FACTIONS[p.faction]; if (p.ai) p.ai.cfg = AI_LEVELS[p.ai.lvl] || AI_LEVELS[2]; });
   d.nodes.forEach((n, i) => { g.nodes[i].amount = n[0]; g.nodes[i].miners = n[1]; });
   g.proj = dec(d.proj || []); g.wrecks = dec(d.wrecks || []); g.reveals = dec(d.reveals || []); g.strikes = dec(d.strikes || []); g.log = d.log || [];
   /* Stätten und Tore behalten ihre Kennungen aus createGame, nur der Zustand kommt aus dem Spielstand */
@@ -96,3 +109,42 @@ function readSlot(n) { try { const d = JSON.parse(localStorage.getItem(SLOT_KEY 
 function clearSlot(n) { try { localStorage.removeItem(SLOT_KEY + n); } catch (e) { /* egal */ } }
 function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* egal */ } }
 function readSave() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return d && d.game ? d : null; } catch (e) { return null; } }
+
+/* A decision and the approach to a wave each get one independent rolling slot.
+   No changes to the autosave, manual saves, replay data or the simulation. */
+function campPointKey(kind) { return kind==='ask' || kind==='wave' ? 'ra.camp.'+kind : ''; }
+function campWaveTime(M) {
+  switch (M.id) {
+    case 'a1m2': return M.f.wave<6 && M.t.next;
+    case 'a1m3': return M.f.wave<3 && M.t.wave;
+    case 'a4m2': return M.t.surv && M.t.wave<M.t.surv && M.t.wave;
+    case 'a5m1': return !M.ask && M.goals.some(q=>q.id==='mat' && q.st!==2) && M.t.wave;
+    case 'bx1': return M.f.wave<3 && M.t.relief;
+    case 'bx2': return M.t.raid<M.f.T && M.t.raid;
+    case 'a1m1': case 'a4m1': return M.t.raid;
+    default: return 0;
+  }
+}
+function campPointDue(g) {
+  const M=g && g.mis;
+  if (!M || g.over || g.human<0 || !CAMP_ORDER.includes(M.id)) return null;
+  if (M.ask) return ['ask',M.ask.id];
+  const t=campWaveTime(M);
+  return t>g.time && t-g.time<=24 ? ['wave',t] : null;
+}
+function campPointWrite(g,kind,cam) {
+  const due=campPointDue(g), key=campPointKey(kind);
+  if (!key || !due || due[0]!==kind) return false;
+  try {
+    localStorage.setItem(key,JSON.stringify({game:saveGame(g),ui:{cam,kind:'mis',t:Date.now()}}));
+    return true;
+  } catch(e) { return false; }
+}
+function campPointRead(kind) {
+  try {
+    const key=campPointKey(kind), d=key && JSON.parse(localStorage.getItem(key) || 'null'), s=d && d.game;
+    if (!s || s.v!==SAVE_V || !s.mis || !s.opts || !s.opts.mis || s.mis.id!==s.opts.mis.id || !CAMP_ORDER.includes(s.mis.id) || !d.ui || d.ui.kind!=='mis' || s.over || !Number.isFinite(s.time) || ![1,2,3].includes(s.mis.lvl)) return null;
+    if (kind==='ask' && !s.mis.ask || kind==='wave' && !(campWaveTime(s.mis)>s.time)) return null;
+    return d;
+  } catch(e) { return null; }
+}

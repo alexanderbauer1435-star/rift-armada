@@ -50,11 +50,22 @@ export const Q = {
   auto: true, dev: 1, scale: 1, max: 1, start: 1, steps: [1], level: 0, top: 0, bloom: false, bloomReady: false, bloomWant: false, msaa: true,
   ema: 0, n: 0, last: 0, changed: 0, block: {}, blockT: {}, floorUntil: 0, probe: null, init: false
 };
-const SCALE_CB = [];
-export function onScale(fn) { SCALE_CB.push(fn); fn(Q.scale); }
+/* Fassung 47: Die Sterne gehören nur zur aktuellen Karte. */
+const SCALE_CB = new Set();
+export function onScale(fn) {
+  SCALE_CB.add(fn); fn(Q.scale);
+  return () => SCALE_CB.delete(fn);
+}
 
 export function supported() {
-  try { const c = document.createElement('canvas'); return !!(window.WebGL2RenderingContext && c.getContext('webgl2')); } catch (e) { return false; }
+  if (S.ok) return true;
+  try {
+    if (!window.WebGL2RenderingContext) return false;
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch (e) { return false; }
 }
 
 /* Fassung 24: Leistungsklasse der Grafikeinheit (vor dem Anlegen des Kontexts geprüft, weil die Kantenglättung eine
@@ -83,7 +94,12 @@ export function initScene(canvas, opts = {}) {
   S.scene.add(S.camera);
   /* Umgebung für Reflexe (Metall, Glas, Kristall) */
   S.pmrem = new THREE.PMREMGenerator(r);
-  try { S.scene.environment = S.pmrem.fromScene(new RoomEnvironment(), 0.04).texture; S.scene.environmentIntensity = 0.3; } catch (e) { console.warn('RA3D: Umgebung', e); }
+  const room = new RoomEnvironment();
+  try {
+    S.envTarget = S.pmrem.fromScene(room, 0.04);
+    S.scene.environment = S.envTarget.texture; S.scene.environmentIntensity = 0.3;
+  } catch (e) { console.warn('RA3D: Umgebung', e); }
+  finally { room.dispose(); S.pmrem.dispose(); S.pmrem = null; }
   /* Licht wie im Hangar; die Richtungsleuchten folgen in camera.js dem Zielpunkt (ohne Schatten, siehe oben) */
   S.key = new THREE.DirectionalLight('#fff1dc', 2.6); S.key.position.set(120, 160, 90); S.scene.add(S.key); S.scene.add(S.key.target);
   S.rim = new THREE.DirectionalLight('#6fa8ff', 1.6); S.rim.position.set(-140, 60, -160); S.scene.add(S.rim); S.scene.add(S.rim.target);
@@ -154,18 +170,45 @@ function setScale(sc) {
   S.camera.aspect = S.cssW / S.cssH; S.camera.updateProjectionMatrix();
   for (const fn of SCALE_CB) fn(sc);
 }
+/* compileAsync in der eingebetteten Three-Version fragt auch nach einem
+   Kartenwechsel das bereits freigegebene Programm ab. Dieselbe Vorübersetzung
+   ohne Polling auf gelöschten Materialien, mit begrenzter Wartezeit. */
+let warmGeneration = 0;
+export function warmPrograms(renderer, object, camera, scene = null) {
+  const gen = warmGeneration, until = performance.now() + 4500;
+  const mats = renderer.compile(object, camera, scene);
+  if (!mats?.size || !renderer.properties || !renderer.extensions.has('KHR_parallel_shader_compile')) return Promise.resolve();
+  return new Promise(resolve => {
+    function poll() {
+      if (gen !== warmGeneration || renderer !== S.renderer || performance.now() > until) return resolve();
+      for (const mat of mats) {
+        const prog = renderer.properties.get(mat)?.currentProgram;
+        if (!prog || !prog.isReady || prog.isReady()) mats.delete(mat);
+      }
+      if (!mats.size) return resolve();
+      setTimeout(poll, 16);
+    }
+    poll();
+  });
+}
 /* Shader für den Bloom-Weg (Rendern in ein Ziel: ohne Tone-Mapping im Material) im Hintergrund übersetzen */
 function prewarmBloom() {
   if (Q.probe) return;
   const r = S.renderer; if (!r) { Q.bloomReady = true; return; }
   try {
     r.setRenderTarget(S.composer.readBuffer);
-    Q.probe = r.compileAsync(S.scene, S.camera).then(() => { Q.bloomReady = true; Q.probe = null; if (Q.bloomWant) Q.bloom = true; }, () => { Q.bloomReady = true; Q.probe = null; });
+    const task = warmPrograms(r, S.scene, S.camera);
+    Q.probe = task;
+    const ready = () => {
+      if (Q.probe !== task || r !== S.renderer) return;
+      Q.bloomReady = true; Q.probe = null; Q.bloom = Q.bloomWant;
+    };
+    task.then(ready, ready);
   } catch (e) { Q.bloomReady = true; Q.probe = null; }
   r.setRenderTarget(null);
 }
 /* Szene neu (setGame): Bloom-Shader neu vorbereiten, Messung ruhen lassen */
-export function sceneChanged() { Q.bloomReady = false; Q.bloom = false; Q.changed = performance.now(); Q.n = 0; if (Q.bloomWant) prewarmBloom(); }
+export function sceneChanged() { Q.probe = null; Q.down = null; Q.last = 0; Q.bloomReady = false; Q.bloom = false; Q.changed = performance.now(); Q.n = 0; if (Q.bloomWant) prewarmBloom(); }
 
 /* Größe der Leinwand (CSS-Pixel) und Geräte-DPR. Die Skalierung bleibt erhalten (nur auf die neuen Grenzen geklemmt). */
 export function resize(cssW, cssH, dev) {
@@ -233,7 +276,7 @@ export function setQuality(o) {
   if (o.bloom !== undefined) { Q.bloomWant = !!o.bloom; if (Q.bloomWant && !Q.bloomReady) prewarmBloom(); Q.bloom = Q.bloomWant && Q.bloomReady; }
 }
 export const _Q = Q;
-export function quality() { return { auto: Q.auto, scale: +Q.scale.toFixed(3), max: +Q.max.toFixed(3), level: Q.level, top: Q.top, bloom: Q.bloom, msaa: Q.msaa, ema: +Q.ema.toFixed(1), MP: +(S.cssW * S.cssH * Q.scale * Q.scale / 1e6).toFixed(2), steps: Q.steps }; }
+export function quality() { return { auto: Q.auto, scale: +Q.scale.toFixed(3), max: +Q.max.toFixed(3), level: Q.level, top: Q.top, bloom: Q.bloom, msaa: Q.msaa, ema: +Q.ema.toFixed(1), MP: +(S.cssW * S.cssH * Q.scale * Q.scale / 1e6).toFixed(2), steps: Q.steps, scaleListeners: SCALE_CB.size }; }
 
 /* Bild zeichnen: über den Composer nur mit Bloom, sonst direkt */
 export function render() {
@@ -244,10 +287,47 @@ export function render() {
   S.info.calls = info.render.calls; S.info.tris = info.render.triangles;
 }
 
+/* Freigabe gemeinsam genutzter Ressourcen: Jeder GPU-Puffer nur einmal. Was in
+   der verbleibenden Szene noch verwendet wird, bleibt bis zum letzten Besitzer aktiv.
+   Die JS-Vorlagen im Modellbaukasten bleiben auch nach dem GPU-Abbau verwendbar. */
+export function releaseTree(root, keep = null) {
+  warmGeneration++;
+  const geo = new Set(), mats = new Set(), tex = new Set(), instances = new Set();
+  function visit(o, add) {
+    const op = add ? 'add' : 'delete';
+    if (o.isInstancedMesh) instances[op](o);
+    if (o.geometry && !o.isSprite) geo[op](o.geometry);
+    if (!o.material) return;
+    const scan = m => {
+      if (!m || (add && mats.has(m))) return;
+      mats[op](m);
+      for (const key of Object.keys(m)) {
+        const val = m[key];
+        if (val?.isTexture && !val.isRenderTargetTexture) tex[op](val);
+      }
+      if (m.uniforms) for (const u of Object.values(m.uniforms)) {
+        if (u?.value?.isTexture && !u.value.isRenderTargetTexture) tex[op](u.value);
+      }
+    };
+    if (Array.isArray(o.material)) o.material.forEach(scan); else scan(o.material);
+  }
+  root.traverse(o => visit(o, true));
+  if (keep) keep.traverse(o => visit(o, false));
+  for (const group of [instances, geo, mats, tex]) for (const item of group) item.dispose();
+}
 export function disposeScene() {
   if (!S.ok) return;
-  S.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-  if (S.pmrem) S.pmrem.dispose();
-  S.composer.dispose(); S.renderer.dispose();
-  S.ok = false; S.scene = null; S.renderer = null; Q.init = false;
+  S.ok = false;
+  SCALE_CB.clear(); Q.probe = null;
+  releaseTree(S.scene);
+  S.envTarget?.dispose(); S.key?.shadow?.dispose();
+  for (const composer of [S.composer, S.fx]) if (composer) {
+    for (const pass of composer.passes) pass.dispose?.();
+    composer.dispose();
+  }
+  S.renderer.dispose();
+  for (const key of ['envTarget', 'composer', 'fx', 'fxaa', 'bloom', 'clean', 'key', 'rim', 'fill', 'hemi',
+                     'camera', 'scene', 'renderer', 'canvas', 'g', 'view']) S[key] = null;
+  Object.assign(Q, { init: false, bloom: false, bloomReady: false, bloomWant: false,
+    down: null, floorUntil: 0, block: {}, blockT: {}, last: 0, n: 0, scale: -1 });
 }

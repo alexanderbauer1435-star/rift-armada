@@ -15,8 +15,8 @@ function fx(M) {
   /* Fassung 45 (Entwurf): scharfe Plattentextur (fx2) statt der Tarnflecken für alle Schiffe der Allianz */
   const V = fx2(M), std = (col, met, rough, src = V.white) => new THREE.MeshStandardMaterial({ map: src.map, bumpMap: src.bumpMap, bumpScale: 0.6, color: col, metalness: met, roughness: rough });
   M._halo = {
-    hull: std('#c2cad3', 0.32, 0.55),
-    armor: std('#7d8792', 0.42, 0.55),
+    hull: std('#ccdced', 0.38, 0.43),
+    armor: std('#435e7c', 0.57, 0.38),
     olive: std('#99a08a', 0.35, 0.6),
     dark: new THREE.MeshStandardMaterial({ color: '#23292f', metalness: 0.75, roughness: 0.4 }),
     glowE: new THREE.MeshBasicMaterial({ color: C('#b8e4ff', 2.6) }),
@@ -123,7 +123,7 @@ function fx2(M) {
   const cv = v2tex(), mk2 = srgb => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
   const map = mk2(true), bump = mk2(false);
   const std = (col, met, rough) => new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.6, color: col, metalness: met, roughness: rough });
-  M._v2 = { white: std('#c4ccd4', 0.3, 0.55), gun: std('#69727c', 0.4, 0.55), stealth: std('#454c55', 0.35, 0.6), deck: std('#50575f', 0.25, 0.7) };
+  M._v2 = { white: std('#c4ccd4', 0.3, 0.55), gun: std('#405575', 0.52, 0.4), stealth: std('#454c55', 0.35, 0.6), deck: std('#50575f', 0.25, 0.7) };
   return M._v2;
 }
 /* Platte mit freiem Grundriss [[x, z], …] in der Ebene y, Dicke t, umlaufende Fase */
@@ -294,6 +294,18 @@ register('bulwark', M => {
     g.add(at(pdc(M, 0.9), sx * 10.6, 2.9, 12)); g.add(at(pdc(M, 0.9), sx * 4.5, 4.4, -24));
     const e2 = engines(M, 1, 2, 1.3, 3, 2.8, 5); e2.position.set(sx * 10.2, -0.4, -25); g.add(e2);
   }
+  /* Schräg zurückgezogene Schildschultern mit freiliegenden Kühlrippen. */
+  for (const sx of [-1, 1]) {
+    g.add(at(hl([[-24, 1.3, 1, .1, .2, 6.6], [-15, 3.8, 4, .5, .5, 4.7],
+      [3, 3.3, 2.1, .4, .4, 3.55], [10, 1.4, 1.2, .2, .3, 2.8]], F.hull), sx * 14.15, 0, 0));
+    g.add(at(blk(1.7, .3, 17, M.trim), sx * 14.15, 5.7, -6, .116));
+    g.add(at(blk(.8, 1.6, 12, F.dark), sx * 15.75, 4.05, -7, .07));
+    for (let z = -11; z <= -3; z += 2)
+      g.add(at(blk(.2, 1.1, .65, F.bore), sx * 16.15, 4.05 - .07 * (z + 7), z, -.35));
+    g.add(at(blk(1.2, .4, 6.8, M.trim), sx * 3.7, 3.87, 23.5));
+  }
+  g.add(at(blk(3.2, .5, 6.8, F.dark), 0, 3.97, 23.5));
+  for (let z = 21.25; z < 26; z += 1.5) g.add(at(blk(2.2, .16, .48, F.bore), 0, 4.22, z));
   /* Doppelaufbau */
   const t1 = tower(M, [[8, 2.4, 16, 0], [6, 2.2, 9, -2], [4, 2, 4, -1]]); t1.position.set(0, 4.5, -12); g.add(t1);
   const t2 = tower(M, [[6, 1.8, 8, 0]]); t2.position.set(0, 4.5, 6); g.add(t2);
@@ -384,6 +396,19 @@ register('haven', M => {
   for (const sx of [-1, 1]) { const a = archer(M, 3.4, 8, 2, 4); a.position.set(sx * 4.6, 6.4, -33.4); g.add(a); }
   /* Haupttriebwerk im Mittelteil */
   const e = engines(M, 2, 1, 2.5, 5.4, 4, 11); e.position.set(0, -0.4, -39); g.add(e);
+  // Mehr Länge für beide Rümpfe, Flugdeck und Schienen. Ausrüstung behält ihre Größe.
+  for (const child of g.children) {
+    child.position.z *= 1.23;
+    if (!child.isMesh || child.userData.pulse || child.userData.spin) continue;
+    const geo=child.geometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    if (geo.boundingBox.max.z-geo.boundingBox.min.z>8 && Math.abs(child.rotation.x)<0.001 && Math.abs(child.rotation.y)<0.001) child.scale.z*=1.23;
+  }
+  for(const sx of [-1,1]) {
+    // Deckkante und Startfreigabe neben den beiden Bugbahnen.
+    for(let i=0;i<5;i++) g.add(at(blk(0.58,0.2,1.6,i===4 ? F.amber : F.bore),sx*8.15,6.66,6+i*3.7));
+    g.add(at(blk(.38,.22,31,F.slit),sx*13.8,6.58,12));
+  }
   return g;
 });
 
@@ -412,6 +437,19 @@ register('archipelago', M => {
   const b = bore(M, 5, 3.4); b.position.set(0, 0.6, 43.1); g.add(b);
   for (const sx of [-1, 1]) { const b2 = bore(M, 1.8, 1.2); b2.position.set(sx * 8, 0.8, 42.8); g.add(b2); }
   g.add(at(box(30, 1, 14, F.armor, 0.3), 0, 4.8, 31));
+  /* Abgesetzte Kühlrippen am MAC-Kanal und geschützte Außenstege der Brücke. */
+  for (const s of [-1, 1]) {
+    g.add(at(box(3, 1.25, 30, F.armor, .3), s * 7.65, 6, -8));
+    g.add(at(blk(1.3, .24, 28, M.trim), s * 7.65, 6.72, -8));
+    for (let k=0;k<6;k++) g.add(at(blk(2.6,.32,.6,F.slit), s*7.65,6.83,-20+k*4.5));
+    g.add(at(box(2.5, 1.4, 12, F.hull, .28), s*11.4,5.75,31.7));
+    g.add(at(blk(1.3,.24,10.6,M.trim),s*11.4,6.53,31.7));
+    for(let k=0;k<5;k++) g.add(at(blk(1.3,.25,.6,F.bore), s*3.35,5.55,32+k*1.35));
+    g.add(at(blk(.36,1.05,5.5,F.dark),s*2.94,24.3,-17.6));
+    g.add(at(blk(.38,.47,5,F.bore),s*2.98,24.4,-17.6));
+  }
+  g.add(at(blk(5.5, .82, .4, F.dark), 0,24.4,-14.85));
+  g.add(at(blk(5, .36, .44, F.bore), 0,24.4,-14.78));
   /* Spinalkanal der MAC und schwere Drillingstürme */
   g.add(at(blk(4.4, 0.4, 12, F.dark), 0, 5.4, 37)); for (const z of [33, 36.5, 40]) g.add(at(strip(M, 3.4, 0.15, 0.5, F.bore), 0, 5.65, z));
   for (const sx of [-1, 1]) g.add(at(blk(0.6, 0.2, 13, M.trim), sx * 14.2, 5.4, 31));

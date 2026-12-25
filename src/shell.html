@@ -99,7 +99,9 @@ button { font: inherit; color: inherit; }
 #abils .key small { font-size: 0.75em; opacity: 0.8; text-transform: none; }
 #abils .key.ab { position: relative; overflow: hidden; border-color: var(--acc2); }
 #abils .key.ab.cd { opacity: 0.75; border-color: var(--line); }
-#abils .key.ab .cdb { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--acc2); }
+#abils .key.ab .fleetCd{position:absolute;top:1px;right:1px;padding:1px 3px;border-radius:4px;background:#061221ee;color:#97f4e3;font:600 10px/1.1 sans-serif;pointer-events:none}
+.key.ab.cd .fleetCd{color:#ffd497}
+.key.ab .cdb { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--acc2); }
 #abils .key.ab.cd .cdb { background: var(--dim); }
 #cmds .key { width: 3.4em; min-height: 2.9em; padding: 0.2em; flex-direction: column; gap: 0; font-size: 0.9em; line-height: 1.1; }
 #cmds .key small { font-size: 0.75em; opacity: 0.8; text-transform: none; }
@@ -648,6 +650,64 @@ body.clip #hud, body.clip #rpBar { visibility: hidden; } .cardWin { text-align: 
 .dailyCard.done { border-color: rgba(125,220,107,0.45); background: linear-gradient(90deg, rgba(125,220,107,0.13), rgba(125,220,107,0.02)); } .dailyCard.done small { color: var(--good); }
 #sortDaily { margin-bottom: 0.5em; }
 .dailyMut { color: var(--acc2); }
+/* Kompakte Bedienung im Querformat, auch mit ausgeklappter Baukarte. */
+#pHome #vers { position:static; margin:.6em 0 0; font-size:.75em; opacity:.72; }
+#facCards .card::after { right:0; width:45%; }
+#facCards .card h4, #facCards .card p { overflow-wrap:anywhere; }
+@media (pointer:coarse) {
+  #hpBar .tb, #abils .key { min-width:42px; min-height:42px; }
+  #hpBar { width:auto; }
+  #hpBar .tb::before, #abils .key::before { inset:-1px; }
+}
+@media (orientation:landscape) and (max-height:510px) {
+  #groups { top:calc(45px + env(safe-area-inset-top)); left:calc(7px + env(safe-area-inset-left)); display:grid; grid-template-columns:repeat(2, 40px);gap:5px; transform:none; }
+  #groups .grp { width:40px;height:40px; border-radius:11px; opacity:.84; color:#bcd3ec; background:linear-gradient(150deg,#16283de8,#0b1528df); border-color:#47617d; }
+  #groups .grp::before { inset:-2px; border-radius:11px; }
+  #groups .grp.has { opacity:1; color:#aefff0; border-color:#6bf2ce; }
+  #groups .grp:active { background:#295264; }
+  #groups .grp:last-child { grid-column:1/3; width:85px; }
+  #abils { max-width:calc(100vw - 202px); flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; justify-content:flex-start; }
+  #selCard { max-width:min(13.5em, 25vw); }
+  #cmds .key { min-height:42px; }
+}
+@media (orientation:landscape) and (max-height:330px) {
+  #groups { top:40px; grid-template-columns:repeat(3,38px); }
+  #groups .grp:last-child { grid-column:2/4; width:81px; }
+}
+#idle .idC::before { top:-3px; bottom:-3px; }
+#idle .idC { min-height:36px; }
+#idle { top:calc(12.3em + 47px + env(safe-area-inset-top)); }
+@media (max-height:460px) { #hpBar { top:calc(10.4em + env(safe-area-inset-top)); } #idle { top:calc(10.4em + 47px + env(safe-area-inset-top)); } }
+@media (orientation:landscape) and (max-height:510px) { #misBox { left:calc(100px + env(safe-area-inset-left)); } }
+@media (orientation:landscape) and (max-height:330px) { #misBox { left:calc(141px + env(safe-area-inset-left)); } }
+/* Aufrecht bleibt die Karte frei, auch solange das Werftmenü geöffnet ist. */
+@media (orientation:portrait) and (max-width:600px) {
+  #top { min-height:42px; gap:3px; padding:0 4px; }
+  #top .key { flex:0 0 40px; min-width:40px; min-height:40px; padding:0; }
+  #top .key::before { inset:0; }
+  #top .res { letter-spacing:-.02em; }
+  #top .ico { width:1em; }
+  #groups { top:calc(47px + env(safe-area-inset-top));left:5px;flex-direction:row;gap:3px;transform:none; }
+  #groups .grp { width:40px;height:40px;border-radius:10px;opacity:.87; }
+  #groups .grp::before { inset:-1px; }
+  #mini { top:calc(47px + env(safe-area-inset-top));right:5px;width:min(34vw,130px);height:min(34vw,130px); }
+  #hpBar { top:calc(181px + env(safe-area-inset-top)); }
+  #idle { top:calc(229px + env(safe-area-inset-top)); }
+  #misBox { top:calc(93px + env(safe-area-inset-top));left:5px;width:calc(100vw - 150px);font-size:.87em; }
+  #cmds { gap:4px; scroll-snap-type:x proximity; }
+  #cmds .key { width:calc((100% - 20px) / 6); min-width:46px; min-height:42px; scroll-snap-align:start; }
+  #settings .win { max-height:min(96vh,100%); }
+  #settings .setSec .row { padding-block:.45em; }
+}
+@media (orientation:portrait) and (max-width:385px) {
+  #top { font-size:11px; gap:2px; }
+  #clock { font-size:10px; }
+}
+@media (orientation:portrait) and (max-width:337px) {
+  #groups { display:grid; grid-template-columns:repeat(3,40px); }
+  #misBox { top:calc(136px + env(safe-area-inset-top)); }
+  #clock { display:none; }
+}
 </style>
 </head>
 <body>
@@ -724,6 +784,7 @@ body.clip #hud, body.clip #rpBar { visibility: hidden; } .cardWin { text-align: 
         <div class="titleLine"></div>
         <p class="fine" id="mNote" hidden></p>
         <button class="dailyCard" id="mDaily"></button>
+        <div id="vers">Rift Armada · Fassung %V%</div>
       </div>
       <div class="homeR">
         <div class="tiles menuBtns">
@@ -786,7 +847,6 @@ body.clip #hud, body.clip #rpBar { visibility: hidden; } .cardWin { text-align: 
       <p class="chron" id="campChron" hidden></p>
       <div class="sheetFoot"><button class="key" id="campBack">Zurück</button><button class="key" id="campAll">Alle freischalten</button></div>
     </div>
-    <div id="vers">Rift Armada · Fassung %V%</div>
   </div>
 
   <div id="mpWait" hidden><span id="mpWaitT"></span></div>

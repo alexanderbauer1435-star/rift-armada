@@ -43,6 +43,8 @@ const ship = (g, type, pi, x, y, ang) => X.addShip(g, type, pi, x, y, ang || 0);
   const t = ship(g, 'lancer', 0, cx(g), cy(g), 0); t.stance = 2; t.crew = 20; t.shield = 0;
   const b1 = ship(g, 'boarder', 1, cx(g) + 150, cy(g), Math.PI), b2 = ship(g, 'boarder', 1, cx(g) + 150, cy(g) + 40, Math.PI);
   b1.auto = b2.auto = false;
+  for (const u of g.ships) if (g.players[u.owner].neutral) u.stance = 2;  // Neutraler Drohnenturm würde die Enterer nach der Übernahme abschießen.
+  X.ctx.updateVision(g);   // Sicht neu eingesetzter Enterschiffe vor dem ersten Befehl.
   const cp0 = g.players[1].shipCount;
   ok(!X.execCmd(g, { p: 1, t: 'board', u: [b1.id, b2.id], e: t.id }), 'Enterbefehl angenommen');
   let captured = false;
@@ -98,10 +100,11 @@ const ship = (g, type, pi, x, y, ang) => X.addShip(g, type, pi, x, y, ang || 0);
   const foe = ship(g, 'spear', 1, cx(g) + 300, cy(g), Math.PI); foe.stance = 2; run(g, 1); const h0 = foe.hull;
   fs.auto = false; ok(!X.cmdAbility(g, 0, [fs.id], 'lance') && foe.hull < h0 - 300, 'Lanzenschlag trifft (' + Math.round(h0 - foe.hull) + ' Schaden)');
   /* Truce */
-  const foe2 = ship(g, 'spear', 1, cx(g) + 280, cy(g) + 60, Math.PI); foe2.stance = 2; run(g, 1); foe2.stance = 0; foe2.o = { t: 'attack', tid: fs.id, x: fs.x, y: fs.y }; fs.stance = 2;
+  /* Beide Schiffe bleiben während der Messung in der 320er Aura, auch mit aktivem Gegenschub. */
+  const foe2 = ship(g, 'spear', 1, fs.x + 150, fs.y + 60, Math.PI); foe2.stance = 2; run(g, 1); foe2.stance = 0; foe2.o = { t: 'attack', tid: fs.id, x: fs.x, y: fs.y }; fs.stance = 2;
   X.cmdAbility(g, 0, [fs.id], 'truce'); run(g, 2); ok(foe2.truce > 0 && !foe2.dead && fs.hull === fs.hullMax, 'Waffenstillstand: Gegner feuert nicht');
   /* Olympus mark */
-  const ol = ship(g, 'olympus', 1, cx(g) + 300, cy(g) + 300, Math.PI); ol.auto = false; run(g, 1);
+  const ol = ship(g, 'olympus', 1, fs.x + 180, fs.y + 160, Math.PI); ol.auto = false; run(g, 1);
   ok(!X.cmdAbility(g, 1, [ol.id], 'mark') && fs.marked > g.time, 'Zielmarkierung auf Archipelago');
 }
 /* 6. Superwaffen: Exodus-Tor versetzt, Massetreiber trifft */

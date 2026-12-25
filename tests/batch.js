@@ -1,10 +1,10 @@
 'use strict';
 /* Reihe von KI-Partien: Siegquoten je Fraktion und Stufe, Dauer, Fehler.
-   node tests/batch.js [stufe] [partienJePaarung] [karte] [sekunden] [fraktionen durch Komma, Vorgabe alle vier] */
+   node tests/batch.js [stufe] [partienJePaarung] [karte] [sekunden] [fraktionen durch Komma, Vorgabe alle fünf] */
 const { loadSim, runGame } = require('./harness');
 const X = loadSim();
 const lvl = +process.argv[2] || 2, n = +process.argv[3] || 4, map = process.argv[4] || 'haven', secs = +process.argv[5] || 1500;
-const facs = (process.argv[6] || 'alliance,mars,legion,nexus').split(',');
+const facs = (process.argv[6] || 'alliance,mars,legion,nexus,brood').split(',');
 const wins = {}, played = {}, earned = {};
 for (const f of facs) { wins[f] = 0; played[f] = 0; earned[f] = 0; }
 let draw = 0, totalMs = 0, games = 0;

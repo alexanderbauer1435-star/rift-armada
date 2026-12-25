@@ -77,7 +77,7 @@ MISSIONS.p1 = {
     const gt = g.gates[0]; gt.owner = 2;
     const v = misSpawn(g, 1, lv(g, ['needle', 'needle', 'hedgehog'], ['needle', 'needle', 'hedgehog', 'hedgehog', 'needle'], ['needle', 'needle', 'needle', 'hedgehog', 'hedgehog', 'hedgehog', 'spear']), gt.x + 240, gt.y, Math.PI, { hold: true });
     misTag(g, 'van', v);
-    misSet(g, 'gate', 1); misSet(g, 'keep', 1, fleet.length, 4);
+    misSet(g, 'gate', 1); misSet(g, 'keep', 1, 0, 4);
     misMark(g, 'gate', gt.x, gt.y, 300, 'Tor von Calder');
     misCam(g, gt.x, gt.y, 0.6, 2.5);
     misSay(g, 'Staffel Voss, hier spricht die Garde. Das Tor von Calder ist frei? Dann bringen Sie uns nach Hause.', 'seraph', 1);
@@ -132,11 +132,24 @@ MISSIONS.p1 = {
     if (M.f.phase === 4) {
       if (g.tick % 60 === 5) misHunt(g, M.tag.main);
       const own = g.ships.filter(u => !u.dead && !u.derelict && u.owner === g.human);
-      misGoal(g, 'keep').v = own.length; misGoal(g, 'keep').n = 4;
+      const home = own.filter(u => hyp(u.x - M.S.rally.x, u.y - M.S.rally.y) <= 320).length;
+      misGoal(g, 'keep').v = home;
       if (own.length < 4 && misOn(g, 'keep')) misSet(g, 'keep', 3);
-      const home = own.filter(u => hyp(u.x - M.S.rally.x, u.y - M.S.rally.y) < 320).length;
       misGoal(g, 'flee').v = home; misGoal(g, 'flee').n = Math.max(1, Math.min(3, own.length));
-      if (home >= Math.min(3, own.length) && home > 0) misWin(g);
+      if (home >= Math.min(3, own.length) && home > 0) {
+        if (home === 3 && own.length > 3 && !M.f.evac && !M.ask) {
+          misAsk(g, 'evac', 'Drei Schiffe sind am Sammelpunkt. Warten wir auf ein viertes?',
+            [['leave', 'Jetzt abfliegen', ''], ['wait', 'Auf Nachzügler warten', '']], 'vossY');
+        }
+        if (M.f.evac === 'wait' && home < 4 && own.length >= 4) {
+          if (!M.t.evac) M.t.evac = g.time + 25;
+          if (g.time >= M.t.evac) { M.f.evac = ''; M.t.evac = 0; }
+          return;
+        }
+        if (M.ask) return;
+        misSet(g, 'keep', home >= 4 ? 2 : 3);
+        misWin(g, 'flee');
+      }
     }
   }
 };
@@ -178,22 +191,25 @@ MISSIONS.a1m1 = {
   },
   step(g, M) {
     const pi = g.human;
-    if (misOn(g, 'build')) { const v = (misHas(g, pi, 'yard') ? 1 : 0) + (misHas(g, pi, 'reactor') ? 1 : 0); misGoal(g, 'build').v = v; if (v === 2) { misSet(g, 'build', 2); misMark(g, 'vex', g.map.starts[1].x, g.map.starts[1].y, 420, 'Basis von Vex'); misSay(g, 'Werft und Reaktor stehen. Die Basis von Vex liegt im Osten – wir brauchen eine Flotte.', 'voss'); } }
-    const alive = misCount(g, M.tag.col);
+    if (misOn(g, 'vex') && !g.bldgs.some(b => !b.dead && b.owner === 1 && b.role === 'base')) {
+      misSet(g, 'vex', 2); misUnmark(g, 'vex');
+    }
+    if (misOn(g, 'build')) { const v = (misHas(g, pi, 'yard') ? 1 : 0) + (misHas(g, pi, 'reactor') ? 1 : 0); misGoal(g, 'build').v = v; if (v === 2) { misSet(g, 'build', 2); if (!misDone(g, 'vex')) { misMark(g, 'vex', g.map.starts[1].x, g.map.starts[1].y, 420, 'Basis von Vex'); misSay(g, 'Werft und Reaktor stehen. Die Basis von Vex liegt im Osten – wir brauchen eine Flotte.', 'voss'); } } }
+    const alive = misLive(g, M.tag.col).filter(b => b.owner === pi).length;
     misGoal(g, 'col').v = alive;
     if (alive < 3 && misOn(g, 'all')) { misSet(g, 'all', 3); misSay(g, 'Eine Kolonie ist gefallen. Das wird der Rat nicht vergessen.', 'dal'); }
     if (alive < 2) { misLose(g, 'Zu viele Kolonien sind gefallen'); return; }
     /* Überfälle auf die Kolonien */
-    if (g.time >= M.t.raid && g.players[1].alive) {
+    if (g.time >= M.t.raid && g.players[1].alive && !misDone(g, 'vex')) {
       M.f.raids = (M.f.raids || 0) + 1; M.t.raid = g.time + lv(g, 160, 140, 135);
-      const live = misLive(g, M.tag.col), tg = live[M.f.raids % live.length];
+      const live = misLive(g, M.tag.col).filter(b => b.owner === pi), tg = live[M.f.raids % live.length];
       const list = ['needle', 'needle'].concat(M.f.raids > 2 && g.mis.lvl > 1 ? ['hedgehog'] : []).concat(M.f.raids > 4 && g.mis.lvl > 2 ? ['needle', 'boarder'] : []);
       const r = misTag(g, 'raid', misSpawn(g, 1, list, 3100, tg.y < 1300 ? 400 : 2200, Math.PI));
       for (const u of r) { u.o = { t: 'amove', x: tg.x, y: tg.y }; }
       misSay(g, ['{0} meldet Piraten im Anflug!', tg.label], 'hq');
     }
     if (g.tick % 90 === 5) misHunt(g, M.tag.raid);
-    if (!g.bldgs.some(b => !b.dead && b.owner === 1)) misWin(g);
+    if (misDone(g, 'build') && misDone(g, 'vex')) misWin(g, 'col');
   },
   auto(g, M) {
     /* nur für den Test: je zwei Kampfschiffe halten Wache an jeder Kolonie */
@@ -238,18 +254,24 @@ MISSIONS.a1m2 = {
   },
   step(g, M) {
     const gt = g.gates[0], h = g.human;
-    if (misOn(g, 'fast') && g.time > 720) misSet(g, 'fast', 3);
+    if (misOn(g, 'fast') && g.time >= 720) misSet(g, 'fast', 3);
     /* Konvoi: fliegt ab der zweiten Welle, solange kein Feind vor ihm steht */
     const cv = misLive(g, M.tag.convoy);
     if (misOn(g, 'escort')) {
-      if (!cv.length) { misLose(g, 'Der Konvoi ist verloren'); return; }
+      if (!cv.length && M.ch.save === 'gate') { misSet(g, 'escort', 3); misUnmark(g, 'east'); M.t.lost = 0; M.f.applied = 1; }
+      else if (!cv.length) { misLose(g, 'Der Konvoi ist verloren'); return; }
+    }
+    if (misOn(g, 'escort')) {
       const lead = cv.reduce((a, u) => u.x > a.x ? u : a, cv[0]);
       const danger = g.ships.some(u => !u.dead && u.owner === 1 && hyp(u.x - lead.x, u.y - lead.y) < 420);
       if (M.f.go && !danger) { M.f.cvx = Math.min(3350, Math.max(M.f.cvx, lead.x) + 80); for (const u of cv) { u.hold = false; u.o = { t: 'move', x: M.f.cvx + (u.id % 5) * 12, y: 2250 + (u.id % 3 - 1) * 40 }; u.path = null; } }
       else for (const u of cv) if (u.o.t !== 'hold') { u.o = { t: 'hold' }; u.hold = true; }
       if (cv.every(u => u.x > 3150)) { misSet(g, 'escort', 2); misUnmark(g, 'east'); for (const u of cv) { ev(g, 'jump', { x: u.x, y: u.y, owner: h, r: u.def.r, from: 1 }); removeShip(g, u); } misSay(g, 'Konvoi Achtzehn ist durch. Danke, Admiralin.', 'hq'); }
     }
-    if (misOn(g, 'guard') && !misLive(g, M.tag.ward).length) { misLose(g, 'Die Torwache ist gefallen'); return; }
+    if (misOn(g, 'guard') && !misLive(g, M.tag.ward).length) {
+      if (M.ch.save !== 'convoy') { misLose(g, 'Die Torwache ist gefallen'); return; }
+      misSet(g, 'guard', 3); M.t.lost = 0; M.f.applied = 1;
+    }
     /* Wellen aus dem Tor */
     if (g.time >= M.t.next && M.f.wave < 6) {
       M.f.wave++; M.t.next = g.time + lv(g, 80, 70, 62);
@@ -263,8 +285,12 @@ MISSIONS.a1m2 = {
           [['convoy', 'Den Konvoi retten', 'Das Eis versorgt die Kolonien – und den Handel mit dem Mars.'], ['gate', 'Die Torwache halten', 'Wer das Tor hält, sieht, was als Nächstes kommt.']], 'voss');
       }
     }
-    /* Entscheidung: das andere geht verloren */
-    if (M.ch.save && !M.f.applied) {
+    /* Die Entscheidung schickt Hilfe. Ein inzwischen durchgebrochener Konvoi bleibt gerettet. */
+    if (M.ch.save === 'gate' && misDone(g, 'escort')) {
+      M.ch.save = 'both'; M.f.applied = 1; M.t.lost = 0;
+      M.rq = M.rq.filter(r => r[1] !== 'Konvoi Achtzehn an Flotte – wir werden – (Rauschen)');
+    }
+    if ((M.ch.save === 'gate' || M.ch.save === 'convoy') && !M.f.applied) {
       M.f.applied = 1; M.t.lost = g.time + 12;
       misSay(g, M.ch.save === 'convoy' ? 'Torwache … wir halten nicht – sie sind überall –' : 'Konvoi Achtzehn an Flotte – wir werden – (Rauschen)', 'hq', 4);
     }
@@ -331,7 +357,10 @@ MISSIONS.a1m3 = {
     const s = g.map.starts[1], pi = g.human;
     if (misOn(g, 'arch') && !misCount(g, M.tag.arch)) misSet(g, 'arch', 3);
     /* Aufklärung: eine getarnte Wren erreicht den Rand des Nests */
-    if (misOn(g, 'scout') && (misLive(g, M.tag.nest).length === 0 || g.ships.some(u => !u.dead && u.owner === pi && u.type === 'wren' && u.abT.cloak > 0 && hyp(u.x - (s.x - 100), u.y - s.y) < 700))) {
+    if (misOn(g, 'scout') && !misCount(g, M.tag.nest)) {
+      M.f.direct = 1; misSet(g, 'scout', 3); misUnmark(g, 'scout');
+      misSay(g, 'Das Nest ist zerstört. Haltet Haven gegen die restlichen Wellen.', 'voss');
+    } else if (misOn(g, 'scout') && g.ships.some(u => !u.dead && !u.derelict && u.owner === pi && u.type === 'wren' && u.abT.cloak > 0 && hyp(u.x - (s.x - 100), u.y - s.y) <= 700)) {
       misSet(g, 'scout', 2); misUnmark(g, 'scout'); M.f.intel = 1;
       misReveal(g, s.x, s.y, 700, 45);
       misSay(g, 'Wren an Haven: Nest gesichtet. Drei Brutkammern, ein Säuregeschütz – und sie sammeln sich. Übertrage alles.', 'hq');
@@ -376,7 +405,7 @@ MISSIONS.a1m3 = {
       misTag(g, 'own', rf);
     }
     if (misGoal(g, 'nest').st <= 1 && !misCount(g, M.tag.nest)) misSet(g, 'nest', 2);
-    if (misDone(g, 'nest') && misDone(g, 'hold') && misDone(g, 'scout')) misWin(g);
+    if (misDone(g, 'nest') && misDone(g, 'hold') && (misDone(g, 'scout') || M.f.direct)) misWin(g);
   },
   auto(g, M) {
     /* nur für den Test: eine Wren tarnt sich und fliegt an den Rand des Nests */
@@ -395,13 +424,13 @@ MISSIONS.a1m3 = {
 const MARS_CORE = ['prospector', 'icehauler', 'needle', 'hedgehog', 'spear', 'hammer', 'boarder'];
 const MARS_BLDG = ['base', 'yard', 'refinery', 'reactor', 'lab', 'turret', 'flak', 'relay'];
 /* a2m1: Mittelpunkt des Nebelbogens um die Kaskade (unterhalb des Kartenrands), Bauplatz und Wrackfeld */
-const M_A2M1_K = { x: 1900, y: 2650, bx: 1920, by: 2130, wx: 1150, wy: 1250 };
+const M_A2M1_K = { x: 1900, y: 2650, bx: 1920, by: 2130, r: 330, wx: 1150, wy: 1250 };
 MISSIONS.a2m1 = {
   act: 'a2', name: 'Ankunft', f: 'mars', who: 'kessler', seed: 307,
   brief: ['Sieben Jahre Flug unter Fackelantrieb. Die Flotte der Republik erreicht den Kessel, ohne ein einziges Tor zu benutzen – der Mars hat ihnen nie getraut. Kommandantin Mara Kessler soll einen Brückenkopf errichten.',
     'Doch nicht alle in der Charta freuen sich über die Ankunft. Ratsherr Aren Dal hat eigenmächtig eine Kampfgruppe geschickt, um »die Imperialisten von gestern« aufzuhalten.',
     'Nach sieben Jahren sind die Lager leer. Vor dem Landeplatz treibt ein Wrackfeld aus der Nacht der Stille – Bergungsgut. Die reichen Eisfelder der Kaskade im Süden liegen hinter einem Ionennebel, in dem nichts gebaut werden kann: Dort hilft nur eine Außenbasis.'],
-  hints: ['Mars-Schiffe haben keine Schilde, aber dicke Panzerung. Hedgehogs schießen Torpedos und Jäger ab.', 'Bergung: Frachter wählen und ein Wrack antippen – sie zerlegen es und bringen Erz heim.', 'Außenbasis: Das Bauschiff kann eine weitere Kommandobasis überall errichten, auch fern der eigenen Stationen. Um sie herum lässt sich wieder bauen.', 'Boarder entern Schiffe, deren Crew geschwächt ist.'],
+  hints: ['Halte die erste Basis, während das Bauschiff zur Kaskade fliegt.', 'Mars-Schiffe haben keine Schilde, aber dicke Panzerung. Hedgehogs schießen Torpedos und Jäger ab.', 'Bergung: Frachter wählen und ein Wrack antippen – sie zerlegen es und bringen Erz heim.', 'Außenbasis: Das Bauschiff kann eine weitere Kommandobasis überall errichten, auch fern der eigenen Stationen. Um sie herum lässt sich wieder bauen.', 'Boarder entern Schiffe, deren Crew geschwächt ist.'],
   goals: [{ id: 'base', t: 'Baue die Werft auf Stufe II aus' }, { id: 'outpost', t: 'Errichte eine Außenbasis an der Kaskade' }, { id: 'dal', t: 'Zerstöre die Kommandobasis der Hardliner' },
     { id: 'salv', t: 'Berge Erz aus dem Wrackfeld', side: 1, n: 900 }, { id: 'board', t: 'Kapere ein Schiff der Alliance', side: 1 }],
   map: { w: 3600, h: 2600, starts: [{ x: 520, y: 1700, ang: -0.3 }, { x: 3080, y: 900, ang: Math.PI - 0.3 }],
@@ -431,7 +460,7 @@ MISSIONS.a2m1 = {
     M.S.wr = [];
     wl.forEach((t, i) => { const a = i * 2.2, d = 60 + (i % 3) * 70, w = { x: K.wx + dcos(a) * d, y: K.wy + dsin(a) * d, ang: a * 1.7, type: t, owner: -1, until: 1e9, id: g.nextId++, sal: [420, 260, 180, 180, 300, 220][i] }; g.wrecks.push(w); M.S.wr.push([w.id, w.sal]); });
     misSet(g, 'base', 1); misSet(g, 'outpost', 1); misSet(g, 'dal', 1); misSet(g, 'salv', 1, 0, 900); misSet(g, 'board', 1);
-    misMark(g, 'kas', K.bx, K.by + 120, 330, 'Kaskade'); misMark(g, 'wr', K.wx, K.wy, 220, 'Wrackfeld');
+    misMark(g, 'kas', K.bx, K.by + 120, K.r, 'Kaskade'); misMark(g, 'wr', K.wx, K.wy, 220, 'Wrackfeld');
     misReveal(g, K.bx, K.by + 150, 450, 30);
     if (c.save === 'gate' || c.save === 'both') M.t.rf = 90;
     misSay(g, 'Flotte, hier Kessler. Willkommen im Kessel. Errichtet den Brückenkopf, bevor uns jemand willkommen heißt.', 'kessler', 1);
@@ -442,9 +471,16 @@ MISSIONS.a2m1 = {
   },
   step(g, M) {
     const pi = g.human, K = M_A2M1_K;
+    const home = g.bldgs.find(b => b.owner===pi && b.role==='base' && !b.dead && hyp(b.x-g.map.starts[pi].x,b.y-g.map.starts[pi].y)<350);
+    if (home && !M.f.guardHome && (home.hull<home.hullMax || g.ships.some(u=>!u.dead && u.owner===1 && u.def.wpn.length && hyp(home.x-u.x,home.y-u.y)<900 && canSee(g,pi,u)))) {
+      M.f.guardHome=1; M.t.guard=g.time+20;
+      misMark(g,'guardHome',home.x,home.y,185,'Kommandobasis');
+      misSay(g,'Gefahr an der ersten Basis! Lass zwei Hedgehogs bei den Frachtern.','kessler');
+    }
+    if (M.t.guard && (!home || g.time>=M.t.guard)) { misUnmark(g,'guardHome'); M.t.guard=0; }
     if (misOn(g, 'base') && misHasLv(g, pi, 'yard', 2)) { misSet(g, 'base', 2); misMark(g, 'dal', g.map.starts[1].x, g.map.starts[1].y, 420, 'Hardliner'); misSay(g, 'Werft Stufe II. Jetzt bauen wir Kreuzer.', 'kessler'); }
     /* Außenbasis an der Kaskade: eine fertige eigene Kommandobasis innerhalb des Nebelbogens */
-    if (misOn(g, 'outpost') && g.bldgs.some(b => !b.dead && b.done && b.owner === pi && b.role === 'base' && hyp(b.x - K.x, b.y - K.y) < 640)) {
+    if (misOn(g, 'outpost') && g.bldgs.some(b => !b.dead && b.done && b.owner === pi && b.role === 'base' && hyp(b.x - K.bx, b.y - (K.by + 120)) <= K.r)) {
       misSet(g, 'outpost', 2); misUnmark(g, 'kas');
       misSay(g, 'Die Außenbasis an der Kaskade steht. Raffinerie daneben, und die Frachter haben Arbeit für Jahre.', 'kessler');
     }
@@ -462,12 +498,12 @@ MISSIONS.a2m1 = {
       misSay(g, 'Hier spricht Aren Dal. Das wird Folgen haben, Republik.', 'dal');
       if (misOn(g, 'outpost')) misSay(g, 'Die Hardliner sind fort. Jetzt die Außenbasis an der Kaskade – ohne Eis hält kein Brückenkopf.', 'kessler', 5);
     }
-    if (misDone(g, 'dal') && misDone(g, 'outpost')) misWin(g);
+    if (misDone(g, 'base') && misDone(g, 'dal') && misDone(g, 'outpost')) misWin(g);
   },
   auto(g, M) {
     /* nur für den Test: wie Kessler rät, setzt das Bauschiff die Außenbasis an die Kaskade, sobald sie bezahlbar ist */
     const pi = g.human, p = g.players[pi], K = M_A2M1_K;
-    if (!misOn(g, 'outpost') || g.bldgs.some(b => !b.dead && b.owner === pi && b.role === 'base' && hyp(b.x - K.x, b.y - K.y) < 640)) return;
+    if (!misOn(g, 'outpost') || g.bldgs.some(b => !b.dead && b.owner === pi && b.role === 'base' && hyp(b.x - K.bx, b.y - (K.by + 120)) <= K.r)) return;
     const b = g.ships.find(u => !u.dead && u.owner === pi && u.def.build && u.o.t !== 'build');
     if (b && canPay(p, bcost(p, BLDG.mars.base)) && g.time > 20) execCmd(g, { t: 'build', p: pi, u: [b.id], role: 'base', x: K.bx, y: K.by });
   }
@@ -527,18 +563,19 @@ MISSIONS.a2m2 = {
     g.sites.forEach((st, i) => { if (st.kind === 'ruin' && st.scanned) misUnmark(g, 'ruin' + i); if (st.kind === 'ruin' && st.scanned && !M.f.scan[i] && st.owner === pi) { M.f.scan[i] = 1; grantRelics(g, pi, 1, st.x, st.y, 'Relikt der Erbauer'); } });
     if (misOn(g, 'relics')) { misGoal(g, 'relics').v = Math.min(3, h.relics); if (h.relics >= 3) { misSet(g, 'relics', 2); misSet(g, 'gate', 1); misMark(g, 'gate', gt.x, gt.y, 200, 'Totes Tor'); misReveal(g, gt.x, gt.y, 400, 60); misSay(g, g.fort.done ? 'Drei Relikte. Jetzt das Tor: zwanzig Sekunden halten, dann erwacht es.' : 'Drei Relikte. Jetzt die Festung – das Tor liegt in ihrer Mitte. Danach zwanzig Sekunden am Tor halten.', 'kessler'); } }
     /* die Festung: fällt der Kern (zerstört oder geentert), gehört Vex' Beute dem Eroberer (fortFall in sim.js) */
+    if (misOn(g, 'fast') && g.time >= 900) misSet(g, 'fast', 3);
     if (misOn(g, 'fort') && g.fort.done) {
       misSet(g, 'fort', 2); misUnmark(g, 'fort');
+      if (misOn(g, 'gate')) misMark(g, 'gate', gt.x, gt.y, 200, 'Totes Tor');
       if (misOn(g, 'fast')) misSet(g, 'fast', 2);
       misSay(g, 'Der Kern brennt! Und seht euch das an – Relikte, Eis, Erz. Vex hat gut gesammelt.', 'bricks');
       misSay(g, 'Nimm die Steine, Kommandantin. Ich habe noch andere Festungen. Wir sehen uns.', 'vex', 6);
       if (misOn(g, 'gate')) misSay(g, 'Die Geschütze am Tor räumen, dann zwanzig Sekunden halten.', 'kessler', 10);
     }
-    if (misOn(g, 'fast') && g.time > 900) misSet(g, 'fast', 3);
     /* solange der Kern steht, schirmt er das Tor ab: die Aktivierung bleibt kurz vor dem Ende stehen */
     if (!g.fort.done && gt.state !== 'active' && gt.prog > 0.9) {
       gt.prog = 0.9;
-      if (!M.f.shield) { M.f.shield = 1; misSay(g, 'Das Tor reagiert nicht! Der Festungskern schirmt es ab – erst muss der Kern fallen.', 'bricks'); }
+      if (!M.f.shield) { M.f.shield = 1; misMark(g, 'gate', gt.x, gt.y, 200, 'Kern aktiv · Tor gesperrt'); misSay(g, 'Das Tor reagiert nicht! Der Festungskern schirmt es ab – erst muss der Kern fallen.', 'bricks'); }
     }
     if (misGoal(g, 'relics').st === 1 && misOn(g, 'gate') === false && h.relics < 3 && M.f.scan.every(x => x) && !M.f.gift) { M.f.gift = 1; grantRelics(g, pi, 3 - h.relics, gt.x, gt.y, 'Ein Relikt von Vex\' Leuten, eingesammelt'); }
     if (misOn(g, 'gate') && gt.state === 'active' && gt.owner === pi) {
@@ -559,7 +596,7 @@ MISSIONS.a2m2 = {
       M.tag.leg = (M.tag.leg || []).concat(pack.map(u => u.id));
     }
     if (g.tick % 60 === 5) { misHunt(g, M.tag.leg); }
-    if (misOn(g, 'legion') && M.f.leg1 && !M.t.leg && !misLive(g, M.tag.leg).some(u => u.owner === 2)) misWin(g);
+    if (misOn(g, 'legion') && M.f.leg1 && !M.t.leg && !misLive(g, M.tag.leg).some(u => u.owner === 2)) misWin(g, 'legion');
     /* Raubzüge mit gestohlenen Alliance-Schiffen, solange die Festung steht */
     if (g.time >= M.t.raid && !g.fort.done) {
       M.t.raid = g.time + lv(g, 190, 160, 130);
@@ -620,9 +657,15 @@ MISSIONS.a3m1 = {
     M.t.core = 0;
   },
   step(g, M) {
-    const woke = M.tag.dorm.filter(id => { const u = g.byId.get(id); return u && !u.dead && !u.derelict; }).length;
-    misGoal(g, 'wake').v = Math.max(misGoal(g, 'wake').v, woke);
-    M.tag.dorm.forEach((id, i) => { const u = g.byId.get(id); if (u && !u.dead && u.derelict && misOn(g, 'wake')) misMark(g, 'h' + i, u.x, u.y, 90, u.hero || 'Held'); else misUnmark(g, 'h' + i); });
+    // Each original hero counts once. A second period of dormancy does not undo a rescue.
+    const rescued = M.f.awakened || (M.f.awakened = []);
+    M.tag.dorm.forEach((id, i) => {
+      const u=g.byId.get(id);
+      if (u && !u.dead && u.owner===g.human && !u.derelict && !rescued.includes(id)) rescued.push(id);
+      if (u && !u.dead && u.derelict && !rescued.includes(id) && misOn(g,'wake')) misMark(g,'h'+i,u.x,u.y,90,u.hero||'Held');
+      else misUnmark(g,'h'+i);
+    });
+    misGoal(g,'wake').v=Math.max(misGoal(g,'wake').v,rescued.length);
     if (misOn(g, 'fast') && g.time > 360) misSet(g, 'fast', 3);
     if (misOn(g, 'wake') && misGoal(g, 'wake').v >= 5) {
       misSet(g, 'wake', 2); if (misOn(g, 'fast')) misSet(g, 'fast', 2);
@@ -631,12 +674,12 @@ MISSIONS.a3m1 = {
       misSay(g, 'Alle fünf sind wach. Der Nexus will unsere Toten? Dann zeigen wir ihm die Lebenden.', 'seraph');
     }
     if (misGoal(g, 'wake').v > (M.f.lastW || 0)) { M.f.lastW = misGoal(g, 'wake').v; if (M.f.lastW < 5) misSay(g, ['', 'Ein Bruder erwacht.', 'Zwei. Die Legion wächst.', 'Drei. Ich erinnere mich an seinen Namen.', 'Vier. Noch einer, Restorer.'][M.f.lastW], 'seraph'); }
-    if (!g.bldgs.some(b => !b.dead && b.owner === 1 && b.role === 'base')) { if (misOn(g, 'core') || misGoal(g, 'wake').st === 2) misWin(g); else if (!M.f.coreEarly) { M.f.coreEarly = 1; misSet(g, 'core', 2); } }
+    if (!g.bldgs.some(b => !b.dead && b.owner === 1 && b.role === 'base')) { if (misOn(g, 'core') || misGoal(g, 'wake').st === 2) misWin(g, 'core'); else if (!M.f.coreEarly) { M.f.coreEarly = 1; misSet(g, 'core', 2); } }
     if (misGoal(g, 'core').st === 2 && misGoal(g, 'wake').st === 2) misWin(g);
   },
   auto(g, M) {
     const r = g.ships.find(u => !u.dead && u.owner === g.human && u.type === 'restorer');
-    const dorm = M.tag.dorm.map(id => g.byId.get(id)).filter(u => u && !u.dead && u.derelict);
+    const dorm = M.tag.dorm.map(id => g.byId.get(id)).filter(u => u && !u.dead && u.derelict && !(M.f.awakened || []).includes(u.id));
     if (r && dorm.length && (r.o.t === 'idle' || r.o.t === 'move')) { const t = dorm[0]; r.o = { t: 'move', x: t.x + 40, y: t.y }; r.path = null; }
     const nb = g.bldgs.find(b => !b.dead && b.owner === 1 && b.role === 'base');
     misAutoArmy(g, M, misDone(g, 'wake') ? nb : null, lv(g, 24, 30, 36));
@@ -677,7 +720,7 @@ MISSIONS.a3m2 = {
   },
   step(g, M) {
     const v = misLive(g, M.tag.voss)[0];
-    if (misOn(g, 'voss') && v && v.hull <= v.hullMax * 0.26) {
+    if (misOn(g, 'voss') && v && v.hull < v.hullMax * 0.25) {
       misSet(g, 'voss', 2);
       v.abT.invuln = 999; v.stance = 2; v.o = { t: 'hold' }; v.hold = true;
       misSay(g, 'Seraph. Ich hätte wissen müssen, dass du es bist. Hast du ihnen erzählt, wer den Befehl gab?', 'voss');
@@ -702,7 +745,7 @@ MISSIONS.a3m2 = {
       misTag(g, 'own', misSpawn(g, g.human, M.f.rf % 2 ? ['paladin', 'paladin', 'herald'] : ['bastion', 'paladin', 'herald'], 300, 1300 + (M.f.rf % 2 ? -250 : 250), 0));
       misSay(g, M.f.rf === 1 ? 'Weitere Geister erwachen in ihren Hüllen. Sie folgen dem Ruf, Seraph.' : 'Noch eine Staffel. Die Legion vergisst ihre Toten nicht.', M.f.rf === 1 ? 'cassius' : 'seraph');
     }
-    const fin = () => { if (g.ships.some(u => !u.dead && u.owner === g.human && u.derelict && u.dormant)) misSet(g, 'heroes', 3); misWin(g); };
+    const fin = () => { if (g.ships.some(u => !u.dead && u.owner === g.human && u.derelict && u.dormant)) misSet(g, 'heroes', 3); misWin(g, 'base'); };
     if (!g.bldgs.some(b => !b.dead && b.owner === 1 && b.role === 'base')) { if (misGoal(g, 'voss').st === 2 && M.f.vdone) { fin(); return; } else if (misGoal(g, 'base').st === 0) misSet(g, 'base', 2); }
     if (misGoal(g, 'base').st === 2 && M.f.vdone) fin();
   },
@@ -783,19 +826,21 @@ MISSIONS.a4m1 = {
   },
   auto(g, M) {
     /* nur für den Test: Netzkette zu den Markierungen, Binder sammelt angeschlagene Schiffe ein */
-    const pi = g.human, p = g.players[pi], seed = g.ships.find(u => !u.dead && u.owner === pi && u.type === 'seed');
-    const mk = M.marks.find(m => !m.done);
-    if (seed && mk && seed.o.t === 'idle' && canPay(p, bcost(p, BLDG.nexus.relay))) {
-      let near = null, nd = 1e9;
-      for (const b of g.bldgs) if (!b.dead && b.done && b.owner === pi) { const d = hyp(b.x - mk.x, b.y - mk.y); if (d < nd) { nd = d; near = b; } }
-      if (near) {
-        const a = datan2(mk.y - near.y, mk.x - near.x), step = Math.min(380, nd);
-        for (let k = 0; k < 12; k++) { const aa = a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.25, x = near.x + dcos(aa) * step, y = near.y + dsin(aa) * step; if (!canPlace(g, pi, 'relay', x, y)) { execCmd(g, { t: 'build', p: pi, u: [seed.id], role: 'relay', x, y }); break; } }
+    const pi = g.human, p = g.players[pi], mk = M.marks.find(m => !m.done);
+    if (mk && canPay(p, bcost(p, BLDG.nexus.relay))) {
+      const seeds = g.ships.filter(u => !u.dead && !u.derelict && u.owner === pi && u.type === 'seed');
+      const seed = seeds.find(u => u.o.t === 'idle' || u.o.t === 'hold');
+      if (!seeds.length && !g.bldgs.some(b => b.owner === pi && !b.dead && (b.q || []).some(x => x.id === 'seed'))) aiTrain(g, pi, 'seed');
+      if (seed && !g.bldgs.some(b => !b.dead && !b.done && b.owner === pi && b.role === 'relay' && hyp(b.x - mk.x, b.y - mk.y) <= mk.r)) {
+        /* Der Seed trägt selbst einen Knoten. Erst den Zielkreis anfliegen, dann einen freien Bauplatz darin wählen. */
+        const at = aiSpot(g, pi, 'relay', mk.x, mk.y, 0, mk.r);
+        if (at) execCmd(g, { t: 'build', p: pi, u: [seed.id], role: 'relay', x: at.x, y: at.y });
+        else if (hyp(seed.x-mk.x, seed.y-mk.y) > 160) execCmd(g, { t: 'move', p: pi, u: [seed.id], x: mk.x, y: mk.y });
       }
     }
     for (const b of g.ships) if (!b.dead && b.owner === pi && b.type === 'binder' && !(b.abcd.bind > 0)) {
       let tg = null;
-      for (const e of g.ships) if (!e.dead && e.owner === 1 && e.def.role !== 'fighter' && e.hull / e.hullMax < (b.def.bindAt || 0.25) + p.tfx.bindAt && hyp(e.x - b.x, e.y - b.y) < 1600) { tg = e; break; }
+      for (const e of g.ships) if (!e.dead && e.owner === 1 && e.def.role !== 'fighter' && e.hull <= e.hullMax * bindAt(g, b) + 1e-8 && canSee(g, pi, e) && hyp(e.x - b.x, e.y - b.y) < 1600) { tg = e; break; }
       if (tg) { b.task = 1; if (tdist(b, tg) < 130) abilityUse(g, b, 'bind', tg); else { b.o = { t: 'move', x: tg.x, y: tg.y }; b.path = null; } }
       else { const mate = g.ships.find(u => !u.dead && u.owner === pi && u !== b && u.o.t === 'attack'); if (mate && b.o.t !== 'move') { b.task = 1; b.o = { t: 'move', x: mate.x, y: mate.y }; b.path = null; } else if (!mate) b.task = 0; }
     }
@@ -821,7 +866,7 @@ MISSIONS.a4m2 = {
     } },
   sides: [{ f: 'nexus' }, { f: 'mars', name: 'Martian Republic', ai: [1, 1, 2] }, { f: 'nexus', name: 'Knoten K-7', base: false, team: 0, color: '#9ff0c0' }, { f: 'brood', name: 'Die Stimme', base: false }],
   lock: { ships: NEX_CORE.concat(['facet', 'conduit', 'spire']), bldgs: NEX_BLDG },
-  outro(g) { return (g.mis.ch.node === 'live' ? 'K-7 hat recht behalten. Die Stimme ist das Signal der Brood Matriarch, die den Nexus benutzt hat, um die Tore zu öffnen. Prime Facet schaltet das Signal ab – und hört zum ersten Mal die Stille. »Wir waren nie allein. Wir waren benutzt.«' : 'Durch das Tor kam die Brut, und mit ihr die Wahrheit: Die Stimme ist das Signal der Brood Matriarch. Sie hat den Nexus benutzt, um die Tore zu öffnen. Prime Facet hat den einzigen Knoten gelöscht, der es ihm sagen wollte.'); },
+  outro(g) { if (g.mis.ch.node === 'lost') return 'K-7 ist verloren. Die Stimme war das Signal der Brood Matriarch.'; return (g.mis.ch.node === 'live' ? 'K-7 hat recht behalten. Die Stimme ist das Signal der Brood Matriarch, die den Nexus benutzt hat, um die Tore zu öffnen. Prime Facet schaltet das Signal ab – und hört zum ersten Mal die Stille. »Wir waren nie allein. Wir waren benutzt.«' : 'Durch das Tor kam die Brut, und mit ihr die Wahrheit: Die Stimme ist das Signal der Brood Matriarch. Sie hat den Nexus benutzt, um die Tore zu öffnen. Prime Facet hat den einzigen Knoten gelöscht, der es ihm sagen wollte.'); },
   setup(g, M) {
     const h = g.players[g.human];
     h.ice = lv(g, 2800, 2300, 1900); h.ore = lv(g, 1500, 1250, 1000);
@@ -832,6 +877,7 @@ MISSIONS.a4m2 = {
     const ks = g.map.starts[2];
     const k = misBldg(g, 2, 'relay', ks.x - 600, ks.y + 200); k.label = 'Knoten K-7'; misTag(g, 'k7', [k]);
     M.S.k7 = { x: k.x, y: k.y };
+    M.f.coreId = g.bldgs.find(b => b.owner === g.human && b.role === 'base').id;
     misMark(g, 'k7', k.x, k.y, 300, 'K-7');
     misFortify(g, 1);
     misSet(g, 'k7', 1); misSet(g, 'core', 1);
@@ -840,8 +886,14 @@ MISSIONS.a4m2 = {
   },
   step(g, M) {
     const pi = g.human, gt = g.gates[0];
-    if (misOn(g, 'core') && !g.bldgs.some(b => !b.dead && b.owner === pi && b.role === 'base')) misSet(g, 'core', 3);
-    if (misOn(g, 'k7') && misNear(g, pi, M.S.k7.x, M.S.k7.y, 420) >= 1) {
+    if (!M.f.coreId) { const initial = g.bldgs.find(b => b.owner === pi && b.role === 'base' && b.id < M.tag.k7[0]); M.f.coreId = initial ? initial.id : -1; }
+    const core = g.byId.get(M.f.coreId), linked = misLive(g, M.tag.k7).some(b => b.owner === 2);
+    if (misOn(g, 'core') && (!core || core.dead || core.owner !== pi || core.hull < core.hullMax)) misSet(g, 'core', 3);
+    if (!M.f.ndone && !linked && !M.ch.node) {
+      if (M.ask && M.ask.id === 'node') M.ask = null;
+      M.ch.node = 'lost';
+    }
+    if (misOn(g, 'k7') && linked && misNear(g, pi, M.S.k7.x, M.S.k7.y, 300) >= 1) {
       misSet(g, 'k7', 2); misUnmark(g, 'k7');
       misSay(g, 'Prime Facet. Hör mir zu. Die Stimme hat kein Muster, das wir kennen. Sie wächst. Sie frisst.', 'node');
       misAsk(g, 'node', 'K-7 bittet um sein Leben. Die Stimme verlangt seine Löschung. Was tut Prime Facet?',
@@ -849,7 +901,10 @@ MISSIONS.a4m2 = {
     }
     if (M.ch.node && !M.f.ndone) {
       M.f.ndone = 1;
-      if (M.ch.node === 'kill') { for (const b of misLive(g, M.tag.k7)) { ev(g, 'lance', { x: b.x - 200, y: b.y - 200, tx: b.x, ty: b.y, owner: pi }); kill(g, b, null, pi); } misSay(g, 'Gelöscht. Das Netz ist wieder eins.', 'facet'); misSay(g, 'Gut. Jetzt das Tor.', 'voice', 4); }
+      if (M.ch.node === 'lost') {
+        misSet(g, 'k7', 3); misUnmark(g, 'k7'); M.rq = M.rq.filter(r => r[2] !== 'node');
+        misSay(g, 'K-7 ist verloren. Öffne das Tor.', 'voice');
+      } else if (M.ch.node === 'kill') { for (const b of misLive(g, M.tag.k7)) { ev(g, 'lance', { x: b.x - 200, y: b.y - 200, tx: b.x, ty: b.y, owner: pi }); kill(g, b, null, pi); } misSay(g, 'Gelöscht. Das Netz ist wieder eins.', 'facet'); misSay(g, 'Gut. Jetzt das Tor.', 'voice', 4); }
       else { misSay(g, 'Danke. Wenn das Tor aufgeht, sei bereit. Ich werde dich warnen.', 'node'); misSay(g, 'Ungehorsam. Öffne das Tor.', 'voice', 5); }
       misSet(g, 'gate', 1); misReveal(g, gt.x, gt.y, 500, 120); misCam(g, gt.x, gt.y, 0.7, 2); misMark(g, 'gate', gt.x, gt.y, 200, 'Tor im Süden');
     }
@@ -864,7 +919,7 @@ MISSIONS.a4m2 = {
       misGoal(g, 'survive').v = misGoal(g, 'survive').n - misLeft(g, M, 'surv');
       if (g.time >= M.t.wave) {
         M.f.w++; M.t.wave = g.time + lv(g, 55, 48, 45);
-        const val = lv(g, 900, 1200, 1500) + M.f.w * lv(g, 350, 450, 600) + (M.ch.node === 'kill' && M.f.w === 1 ? 800 : 0);
+        const val = lv(g, 900, 1200, 1500) + M.f.w * lv(g, 350, 450, 600) + (M.ch.node !== 'live' && M.f.w === 1 ? 800 : 0);
         misTag(g, 'brood', misBreach(g, 3, broodPack(g, val, M.f.w >= 2), gt, -Math.PI / 2));
         if (M.f.w === 1) misSay(g, 'Das … ist keine Verbindung. Das ist Hunger.', 'facet');
       }
@@ -876,12 +931,23 @@ MISSIONS.a4m2 = {
 };
 
 /* ================================================================== AKT 5: QUARANTINE (Finale) ================ */
+/* K-7 nennt das Ziel vor dem Austritt. Nur die Nummer speichern, keine Referenz auf den Spieler. */
+function gateWaveTarget(g, M) {
+  const allies = g.players.filter(p => p.team === 0 && p.alive && !p.neutral);
+  return allies.find(p => p.id === M.f.k7Target) || allies[(M.f.w + 1) % allies.length] || g.players[g.human];
+}
+function gateWaveLabel(g, p) { return p.id === g.human ? 'deine Basis' : p.name || 'die Verbündeten'; }
+function gateClearWarning(g, M) {
+  if (M.f.k7Target === undefined) return;
+  misUnmark(g, 'k7aim');
+  delete M.f.k7Target;
+}
 MISSIONS.a5m1 = {
   act: 'a5', name: 'Das Haupttor', f: '', pick: 1, who: 'echo', seed: 601,
   brief: ['Die Matriarch hat den Kessel gefunden. Am Haupttor der Erbauer wächst ihr Nest, und mit jeder Stunde kommen mehr Schwärme durch. Wer jetzt noch gegeneinander kämpft, kämpft für sie.',
     'Wähle deine Fraktion. Kessler und die Republik stehen an deiner Seite, und wer in diesem Krieg verschont wurde, kommt vielleicht zu Hilfe. Brenne das Nest aus, töte die Matriarch – und entscheide dann, was mit den Toren geschieht.'],
-  hints: ['Die Nester rund um das Tor zuerst: Solange sie stehen, kommen die Schwärme schneller.', 'Die Matriarch wächst mit jedem Abschuss. Nicht mit kleinen Gruppen angreifen.'],
-  goals: [{ id: 'nests', t: 'Zerstöre die Nester am Haupttor' }, { id: 'mat', t: 'Vernichte die Brood Matriarch', later: 1 }, { id: 'end', t: 'Entscheide über die Tore', later: 1 },
+  hints: ['Übernimm oder zerstöre das Ziel.', 'Die Nester rund um das Tor zuerst: Solange sie stehen, kommen die Schwärme schneller.', 'Die Matriarch wächst mit jedem Abschuss. Nicht mit kleinen Gruppen angreifen.'],
+  goals: [{ id: 'nests', t: 'Neutralisiere die Nester am Haupttor' }, { id: 'mat', t: 'Bezwinge die Brood Matriarch', later: 1 }, { id: 'end', t: 'Entscheide über die Tore', later: 1 },
     { id: 'allies', t: 'Alle Verbündeten überleben', side: 1, keep: 1 }],
   map: { w: 4200, h: 3000, starts: [{ x: 700, y: 2450, ang: -0.6 }, { x: 2100, y: 650, ang: Math.PI / 2 }, { x: 3500, y: 2450, ang: -2.5 }, { x: 550, y: 1250, ang: 0 }],
     build(m, rng) {
@@ -923,17 +989,29 @@ MISSIONS.a5m1 = {
   },
   step(g, M) {
     const gt = g.gates[0], c = M.carry;
-    const left = misCount(g, M.tag.nest);
+    const left = misHostile(g, M.tag.nest).length;
     misGoal(g, 'nests').v = misGoal(g, 'nests').n - left;
     if (misOn(g, 'allies') && g.players.some(p => p.team === 0 && p.ai && !p.alive)) misSet(g, 'allies', 3);
+    /* Das Warnfenster ist Spielzeit. Auch nach dem Laden bleibt das angekündigte Ziel erhalten. */
+    const ended = misDone(g, 'mat') || (misOn(g, 'mat') && M.tag.mat && !misHostile(g, M.tag.mat).length);
+    if (ended) gateClearWarning(g, M);
+    else if (c.node === 'live' && g.time >= M.t.wave - 15 && g.time < M.t.wave) {
+      const tp = gateWaveTarget(g, M);
+      if (M.f.k7Target !== tp.id) {
+        M.f.k7Target = tp.id;
+        misMark(g, 'k7aim', tp.start.x, tp.start.y, 240, ['K-7 · {0}', gateWaveLabel(g, tp)]);
+        misSay(g, ['Schwarm im Anflug auf {0}.', gateWaveLabel(g, tp)], 'node');
+      }
+    }
     /* Schwärme aus dem Tor, schneller solange die Nester stehen */
-    if (g.time >= M.t.wave && !misDone(g, 'mat')) {
+    if (g.time >= M.t.wave && !ended) {
+      const tp = gateWaveTarget(g, M);
+      if (M.f.k7Target === tp.id) M.f.k7Warnings = (M.f.k7Warnings || 0) + 1;
+      gateClearWarning(g, M);
       M.f.w++; M.t.wave = g.time + (left ? lv(g, 75, 65, 55) : lv(g, 110, 95, 80));
       const val = lv(g, 1000, 1400, 1800) + M.f.w * lv(g, 300, 420, 550);
       const pack = misTag(g, 'brood', misBreach(g, 1, broodPack(g, val, M.f.w >= 3), gt, Math.PI / 2));
-      const allies = g.players.filter(p => p.team === 0 && p.alive && !p.neutral), tp = allies[M.f.w % allies.length];
       for (const u of pack) u.o = { t: 'amove', x: tp.start.x, y: tp.start.y };
-      if (c.node === 'live') misSay(g, tp.id === g.human ? 'K-7: Schwarm durch das Tor, Kurs auf euch.' : ['K-7: Schwarm durch das Tor, Kurs auf {0}.', tp.name || 'die Verbündeten'], 'node');
     }
     if (g.tick % 60 === 5) misHunt(g, M.tag.brood);
     if (misOn(g, 'nests') && !left) {
@@ -949,12 +1027,13 @@ MISSIONS.a5m1 = {
       misTag(g, 'mat', [pack[0]]); misTag(g, 'brood', pack);
       misSay(g, '(Ein Signal ohne Worte. Jeder Bildschirm im Kessel zeigt für einen Augenblick dasselbe Muster.)', 'voice');
     }
-    if (misOn(g, 'mat') && M.tag.mat && !misCount(g, M.tag.mat)) {
+    if (misOn(g, 'mat') && M.tag.mat && !misHostile(g, M.tag.mat).length) {
       misSet(g, 'mat', 2); misSet(g, 'end', 1);
-      misSay(g, 'Sie ist tot. Die Schwärme zerfallen. Aber das Tor ist offen – und dahinter sind mehr.', 'echo');
-      misAsk(g, 'end', 'Die Matriarch ist tot. Das Echo der Erbauer bietet an, alle Tore für immer zu schließen. Oder ihr lasst sie offen und tragt den Krieg dorthin, woher die Brood kam.',
+      M.f.matBound = misCount(g, M.tag.mat) > 0;
+      misSay(g, M.f.matBound ? 'Die Matriarch ist gebunden. Die Tore liegen in eurer Hand.' : 'Sie ist tot. Die Schwärme zerfallen. Aber das Tor ist offen – und dahinter sind mehr.', 'echo');
+      misAsk(g, 'end', M.f.matBound ? 'Die Matriarch ist gebunden. Was geschieht mit den Toren?' : 'Die Matriarch ist tot. Das Echo der Erbauer bietet an, alle Tore für immer zu schließen. Oder ihr lasst sie offen und tragt den Krieg dorthin, woher die Brood kam.',
         [['seal', 'Die Tore versiegeln', 'Getrennt vom Rest der Galaxis, aber sicher.'], ['open', 'Die Tore offen lassen', 'Die Brood an ihrem Ursprung bekämpfen.']], 'echo');
-      for (const u of misLive(g, M.tag.brood)) { u.hull *= 0.3; }
+      for (const u of misHostile(g, M.tag.brood)) { u.hull *= 0.3; }
     }
     if (M.ch.end && !M.f.edone) { M.f.edone = 1; misSet(g, 'end', 2); misWin(g); }
   }
@@ -997,7 +1076,7 @@ MISSIONS.bx1 = {
   },
   step(g, M) {
     const gt = g.gates[0], h = g.human, P = g.players[h];
-    if (misOn(g, 'fast') && g.time > 420) misSet(g, 'fast', 3);
+    if (misOn(g, 'fast') && g.time >= 420) misSet(g, 'fast', 3);
     /* Verstärkung aus dem Tor, solange das Nest nicht steht */
     /* (steht kein Kampfschiff mehr, kommt sie sofort – das Tor ist offen, der Einsatz endet nicht am ersten Rückschlag) */
     const none = !g.ships.some(u => !u.dead && !u.derelict && u.owner === h && u.def.wpn.length);
@@ -1046,7 +1125,7 @@ MISSIONS.bx1 = {
       }
       const q = misGoal(g, 'hold'); q.v = q.n - misCount(g, M.tag.relief);
       if (g.tick % 60 === 5) misHunt(g, M.tag.relief, { x: 1750, y: 1550 });
-      if (M.f.wave >= 3 && !misCount(g, M.tag.relief)) misWin(g);
+      if (M.f.wave >= 3 && !misCount(g, M.tag.relief)) misWin(g, 'hold');
     }
   },
   auto(g, M) {
@@ -1062,7 +1141,7 @@ MISSIONS.bx2 = {
   act: 'b', name: 'Die Häutung', f: 'brood', who: 'voice', seed: 677,
   brief: ['Das Nest ist gewachsen, und in seinem Kokon häutet sich die Matriarch zur Schlachtform. Sie braucht Zeit. Die Republik hat das Nest gefunden und wird ihr keine lassen.',
     'Schütze den Kokon, bis sie schlüpft. Danach gehört die Flotte der Republik dir.'],
-  hints: ['Säurekrater und ein Sporennest am Kokon halten die schnellen Angreifer auf.', 'Der Vorposten in der Kartenmitte lenkt die Überfälle. Fällt er, kommen sie seltener.', 'Nach dem Schlüpfen kann die Brutgrube auch Leviathane züchten.'],
+  hints: ['Säurekrater und ein Sporennest am Kokon halten die schnellen Angreifer auf.', 'Der Vorposten in der Kartenmitte lenkt die Überfälle. Fällt er, kommen sie seltener.', 'Nach dem Schlüpfen kann die Brutgrube auch Leviathane züchten.', 'Fällt der Vorposten, kann nach dem Schlüpfen Verstärkung aus Nordosten angreifen.'],
   goals: [{ id: 'coc', t: 'Schütze den Kokon, bis die Matriarch schlüpft', time: 1, n: 420 }, { id: 'eat', t: 'Verschlinge die Kommandobasis der Republik', later: 1 },
     { id: 'hull', t: 'Der Kokon behält mehr als die halbe Hülle', side: 1, keep: 1 }, { id: 'post', t: 'Zerstöre den Vorposten der Republik', side: 1, n: 3 }],
   map: { w: 4000, h: 2800, starts: [{ x: 650, y: 2150, ang: -0.6 }, { x: 3350, y: 650, ang: 2.5 }],
@@ -1099,7 +1178,7 @@ MISSIONS.bx2 = {
     if (misOn(g, 'coc')) {
       if (!c || c.dead) { misLose(g, 'Der Kokon ist zerstört'); return; }
       misGoal(g, 'coc').v = Math.min(M.f.T, Math.floor(g.time));
-      if (misOn(g, 'hull') && c.hull < c.hullMax * 0.5) misSet(g, 'hull', 3);
+      if (misOn(g, 'hull') && c.hull <= c.hullMax * 0.5) misSet(g, 'hull', 3);
       /* Überfälle auf den Kokon: mit Vorposten häufiger */
       if (g.time >= M.t.raid && g.time < M.f.T - 20) {
         const k = ++M.f.raid; M.t.raid = g.time + (left ? lv(g, 80, 68, 58) : lv(g, 125, 110, 95));
@@ -1121,12 +1200,19 @@ MISSIONS.bx2 = {
         misSay(g, 'Alle Staffeln zurück zur Basis! Es ist geschlüpft, ich wiederhole, es ist –', 'foe', 5);
       }
     } else if (misOn(g, 'eat')) {
-      if (!g.bldgs.some(b => !b.dead && b.owner === 1 && b.role === 'base')) { misUnmark(g, 'foe'); misWin(g); }
+      if (!g.bldgs.some(b => !b.dead && b.owner === 1 && b.role === 'base')) { misUnmark(g, 'foe'); misWin(g, 'eat'); }
+    }
+    // Beide Ziele dürfen in beliebiger Reihenfolge fallen. M.f bleibt im Spielstand erhalten.
+    if (!g.over && M.f.mat && !left && !M.f.flank61 && misOn(g, 'eat')) {
+      M.f.flank61 = 1;
+      misTag(g, 'own', misSpawn(g, h, ['leviathan', 'leviathan', 'boomer', 'boomer', 'boomer', 'boomer'], 3800, 250, 2.4));
+      ev(g, 'breach', { x: 3800, y: 250, r: 150 });
+      misSay(g, '(Die Flanke ist offen. Zwei Leviathane und vier Boomer greifen von Nordosten an.)', 'voice', g.time - M.f.T < 8 ? 9 : 2);
     }
   },
   auto(g, M) {
     const c = g.byId.get(M.f.coc), fb = g.bldgs.find(b => !b.dead && b.owner === 1 && b.role === 'base');
-    misAutoArmy(g, M, misOn(g, 'eat') && fb ? fb : null, 26, null, c && !c.dead ? { x: c.x + 120, y: c.y - 80 } : null);
+    misAutoArmy(g, M, misOn(g, 'eat') && fb ? fb : (misLive(g, M.tag.post)[0] || null), 38, null, c && !c.dead ? { x: c.x + 120, y: c.y - 80 } : null);
   }
 };
 /* ================================================================== BONUS: THE HUNGER (The Brood) ================ */
@@ -1159,7 +1245,7 @@ MISSIONS.b1 = {
     const n = [1, 2, 3].filter(pi => !g.bldgs.some(b => !b.dead && b.owner === pi && b.role === 'base')).length;
     misGoal(g, 'eat').v = n;
     if (misOn(g, 'fast') && g.time > 1500) misSet(g, 'fast', 3);
-    if (n >= 3) misWin(g);
+    if (n >= 3) misWin(g, 'eat');
   }
 };
 
@@ -1180,6 +1266,38 @@ const TUT_STEPS = [
   { id: 'ability', hl: 'ab', say: ['Viele Schiffe haben eine Spezialfähigkeit, die orangene Taste. Wähle einen Lancer und setze »Lanzenüberladung« ein. Langes Drücken auf eine Taste erklärt sie.', 'Lancer wählen, dann die orangene Taste.'] },
   { id: 'defend', hl: '', say: ['Ernstfall! Piraten im Anflug auf die Basis. Alle Kampfschiffe wählen und abwehren.', 'Alle Schiffe mit einem Rahmen wählen und die Piraten antippen.'] }
 ];
+/* Die Simulation bestätigt ausschließlich erfolgreiche Spielerbefehle der aktuellen Lektion.
+   Auswahl und Minikarte werden als UI-Ereignisse ins Befehlsprotokoll geschrieben. */
+function tutorialTarget(g) {
+  const t = misSpawn(g, 1, ['needle'], 1380, 700, Math.PI, { hold: true })[0];
+  t.stance = 2; t.abT.invuln = 1e6; g.mis.tag.t1 = [t.id];
+}
+function tutorialCommand(g, c) {
+  const M = g.mis, st = TUT_STEPS[M.f.k];
+  if (!st || M.t.next || !misOn(g, st.id)) return;
+  const ids = Array.isArray(c.u) ? c.u : [];
+  const own = type => ids.some(id => { const u = g.byId.get(id); return u && u.owner === g.human && !u.dead && !u.derelict && u.type === type; });
+  let ok = false;
+  switch (st.id) {
+    case 'move': ok = c.t === 'move' && own('wren'); break;
+    case 'shoot': ok = c.t === 'attack' && M.tag.t1.includes(c.e) && own('wren'); break;
+    case 'group': {
+      const ships = misLive(g, M.tag.lan);
+      ok = c.t === 'move' && ships.length === 3 && ships.every(u => ids.includes(u.id));
+      break;
+    }
+    case 'amove': ok = c.t === 'move' && !!c.am && own('lancer'); break;
+    case 'selhow': case 'mini':
+      ok = c.t === 'tutAction' && c.id === st.id;
+      if (ok && c.skip) { M.f.skipped = M.f.skipped || {}; M.f.skipped[st.id] = true; }
+      break;
+    case 'train': ok = c.t === 'train' && c.id === 'lancer'; break;
+    case 'ability': ok = c.t === 'ab' && c.id === 'overload' && own('lancer'); break;
+  }
+  if (!ok) return;
+  M.f.did = st.id;
+  if (st.id === 'shoot') for (const t of misLive(g, M.tag.t1)) t.abT.invuln = 0;
+}
 MISSIONS.tut = {
   act: 't', name: 'Grundausbildung', f: 'alliance', who: 'voss', seed: 77, quiet: 1,
   brief: ['Bevor du eine Flotte führst, lernst du sie zu bedienen. Admiralin Voss nimmt dich auf dem Übungsgelände von Haven unter ihre Fittiche.',
@@ -1205,23 +1323,25 @@ MISSIONS.tut = {
     M.f.k = -1; M.t.next = 1.5;
   },
   step(g, M) {
-    const pi = g.human, h = g.players[pi], S = TUT_STEPS;
+    const pi = g.human, S = TUT_STEPS;
     const own = t => g.ships.filter(u => !u.dead && !u.derelict && u.owner === pi && u.type === t);
     /* nächster Schritt */
     if (M.t.next && g.time >= M.t.next) {
       M.t.next = 0; M.f.k++;
       const st = S[M.f.k];
-      misSet(g, st.id, 1); M.S.hl = st.hl; M.t.k0 = g.time; M.f.hint = 0;
+      misSet(g, st.id, 1); M.S.hl = st.hl; M.t.k0 = g.time; M.f.hint = 0; M.f.did = '';
       ev(g, 'radio', { k: st.say[0], who: st.id === 'defend' ? 'hq' : 'voss', flush: 1 });
       if (st.id === 'move') { const w = own('wren')[0]; if (w) misCam(g, w.x + 250, w.y - 120, 1.1, 1.5); misMark(g, 'm', 1050, 700, 130, 'Ziel'); }
-      if (st.id === 'shoot') { const t = misSpawn(g, 1, ['needle'], 1380, 700, Math.PI, { hold: true }); for (const u of t) u.stance = 2; misTag(g, 't1', t); misMark(g, 'm', 1380, 700, 70, 'Zielscheibe'); }
+      if (st.id === 'shoot') { tutorialTarget(g); misMark(g, 'm', 1380, 700, 70, 'Zielscheibe'); }
       if (st.id === 'group') { const l = misSpawn(g, pi, ['lancer', 'lancer', 'lancer'], 760, 1380, 0, { gap: 60 }); for (const u of l) u.auto = false; misTag(g, 'lan', l); misMark(g, 'm', 1350, 1350, 190, 'Sammelpunkt'); misCam(g, 1050, 1350, 0.9, 1.5); }
       if (st.id === 'amove') { const t = misSpawn(g, 1, ['needle', 'needle', 'hedgehog', 'needle'], 2000, 1150, Math.PI, { hold: true, gap: 70 }); for (const u of t) u.stance = 2; misTag(g, 't2', t); misMark(g, 'm', 2000, 1150, 200, 'Zielgruppe'); }
-      if (st.id === 'mini') { misUnmark(g, 'm'); M.t.mini = g.time + 9; }
-      if (st.id === 'selhow') { misUnmark(g, 'm'); M.t.selhow = g.time + 14; }
+      if (st.id === 'mini' || st.id === 'selhow') misUnmark(g, 'm');
       if (st.id === 'yard' || st.id === 'reactor') { const b = own('pathfinder')[0]; if (b) { misMark(g, 'b', b.x, b.y, 50, 'Bauschiff'); misCam(g, b.x + 150, b.y, 1, 1.5); } }
-      if (st.id === 'train') { misUnmark(g, 'b'); M.f.built0 = h.stats.built; const y = g.bldgs.find(b => !b.dead && b.owner === pi && b.role === 'yard'); if (y) misMark(g, 'b', y.x, y.y, y.def.r + 30, 'Werft'); }
-      if (st.id === 'ability') { misUnmark(g, 'b'); M.f.ab0 = 1; for (const u of g.ships) if (u.owner === pi && u.abcd) for (const k in u.abcd) u.abcd[k] = 0; }
+      if (st.id === 'train') { misUnmark(g, 'b'); const y = g.bldgs.find(b => !b.dead && b.owner === pi && b.role === 'yard'); if (y) misMark(g, 'b', y.x, y.y, y.def.r + 30, 'Werft'); }
+      if (st.id === 'ability') {
+        misUnmark(g, 'b');
+        for (const u of own('lancer')) { u.abcd.overload = 0; u.dis = 0; }
+      }
       if (st.id === 'defend') { const p = misSpawn(g, 1, ['needle', 'needle', 'hedgehog'], 2800, 1000, Math.PI); misTag(g, 'raid', p); misHunt(g, M.tag.raid); misCam(g, 1300, 1000, 0.7, 2); }
       return;
     }
@@ -1232,24 +1352,100 @@ MISSIONS.tut = {
     if (st.say[1] && g.time - M.t.k0 > 40 + M.f.hint * 40) { M.f.hint++; misSay(g, ['Tipp: {0}', st.say[1]], 'hq'); }
     if (st.id === 'yard' || st.id === 'reactor') { const b = own('pathfinder')[0]; if (b) misMark(g, 'b', b.x, b.y, 50, 'Bauschiff'); }
     if (st.id === 'defend' && g.tick % 90 === 5) misHunt(g, M.tag.raid);
+    const did = M.f.did === st.id;
     let done = false;
-    if (st.id === 'move') done = own('wren').some(u => hyp(u.x - 1050, u.y - 700) < 150);
-    else if (st.id === 'shoot') done = !misCount(g, M.tag.t1);
-    else if (st.id === 'group') { const l = misLive(g, M.tag.lan); done = l.length > 0 && l.every(u => hyp(u.x - 1350, u.y - 1350) < 230); }
-    else if (st.id === 'amove') done = !misCount(g, M.tag.t2);
-    else if (st.id === 'mini') done = g.time >= M.t.mini;
-    else if (st.id === 'selhow') done = g.time >= M.t.selhow;
+    if (st.id === 'move') done = did && own('wren').some(u => hyp(u.x - 1050, u.y - 700) < 150);
+    else if (st.id === 'shoot') {
+      if (!did && !misCount(g, M.tag.t1)) tutorialTarget(g);
+      done = did && !misCount(g, M.tag.t1);
+    }
+    else if (st.id === 'group') { const l = misLive(g, M.tag.lan); done = did && l.length === 3 && l.every(u => hyp(u.x - 1350, u.y - 1350) < 230); }
+    else if (st.id === 'amove') done = did && !misCount(g, M.tag.t2);
+    else if (st.id === 'mini' || st.id === 'selhow') done = did;
     else if (st.id === 'yard') done = misHas(g, pi, 'yard');
     else if (st.id === 'reactor') done = misHas(g, pi, 'reactor');
-    else if (st.id === 'train') done = h.stats.built > M.f.built0;
-    else if (st.id === 'ability') done = g.ships.some(u => !u.dead && u.owner === pi && u.abcd && Object.values(u.abcd).some(v => v > 0));
+    else if (st.id === 'train' || st.id === 'ability') done = did;
     else if (st.id === 'defend') done = !misCount(g, M.tag.raid);
     if (done) {
       misSet(g, st.id, 2); M.S.hl = '';
       if (st.id === 'defend') { misSay(g, 'Sauber abgewehrt. Willkommen in der Flotte, Kommandant.', 'voss'); misWin(g); return; }
-      const ok = ['Gut so.', 'Treffer.', 'Sauber.', 'Genau so.', 'Verstanden?', 'Die Werft steht.', 'Strom ist da.', 'Er läuft vom Band.', 'Spürst du die Wucht?'][k] || 'Gut.';
+      const ok = ['Gut so.', 'Treffer.', 'Sauber.', 'Genau so.', 'Gut.', 'Verstanden?', 'Die Werft steht.', 'Strom ist da.', 'Auftrag bestätigt.', 'Spürst du die Wucht?'][k] || 'Gut.';
       misSay(g, ok, 'voss');
       M.t.next = g.time + 2.5;
     }
+  }
+};
+
+/* Freiwilliger Trainingsflug vor dem Prolog. Jeder Fortschritt setzt einen Spielerbefehl
+   und ein im Spiel eingetretenes Ergebnis voraus. Kein Zeitlimit, kein Auto-Pilot. */
+const FLIGHT61 = [
+  { id: 'wedge', t: 'Wähle die beiden Bulwarks und fliege im Keil zum Sammelpunkt.', x: 775, r: 130, mark: 'Sammelpunkt' },
+  { id: 'medic', t: 'Wähle beide Bulwarks und den Mender. Nutze »Vorstoß« zum zweiten Ring.', x: 1175, r: 145, mark: 'Vorstoß' },
+  { id: 'sight', t: 'Schicke die Wren zum nächsten Ring, bis sie das Ziel sieht.', x: 1650, r: 140, mark: 'Aufklärung' },
+  { id: 'range', t: 'Wähle die Bulwarks und greife die Anvil an. Lass den Abstand automatisch regeln.', x: 1940, r: 75, mark: 'Anvil' }
+];
+function flight61Cue(g, M) {
+  const q = FLIGHT61[M.f.phase];
+  if (!q) { misWin(g); return; }
+  M.f.sent = false; M.f.stable = 0;
+  misSet(g, q.id, 1); misMark(g,'flight',q.x,760,q.r,q.mark);
+  misSay(g, q.t, 'hq');
+  const left = Math.min(q.x,...misLive(g,M.f.phase===2?M.tag.scout:M.tag.front.concat(M.tag.med)).map(u=>u.x));
+  misCam(g,(q.x+left)/2,760,Math.min(.83,540/(q.x-left+180)),1);
+}
+function flight61Command(g,c) {
+  const M=g.mis, q=FLIGHT61[M.f.phase];
+  if (!q) return;
+  if (c.t==='flightSkip') { M.f.skip=1; return; }
+  const both=M.tag.front.every(id => Array.isArray(c.u) && c.u.includes(id));
+  if (q.id==='range') {
+    if (c.t==='attack' && both && c.e===M.tag.foe[0] && canSee(g,g.human,g.byId.get(c.e))) M.f.sent=true;
+    return;
+  }
+  if (c.t!=='move' || hyp(c.x-q.x,c.y-760)>q.r+18) return;
+  if (q.id==='wedge' && both && c.form==='wedge') M.f.sent=true;
+  if (q.id==='medic' && both && c.am && c.u.includes(M.tag.med[0])) {
+    M.f.sent=true;
+    const u=g.byId.get(M.tag.front[0]);
+    u.hull=Math.min(u.hull,u.hullMax*0.68);
+  }
+  if (q.id==='sight' && c.u.includes(M.tag.scout[0])) M.f.sent=true;
+}
+MISSIONS.flight = {
+  act:'t', name:'Flugschule', f:'alliance', who:'hq', seed:6101, quiet:1, supply:false,
+  brief:['Führe eine Staffel vom Sammelpunkt bis zum ersten gezielten Schuss. Du kannst jede Übung überspringen.'],
+  hints:['Mit der Formationstaste wechselst du zum Keil. Der Mender repariert im Vorstoß hinter der Front.'],
+  goals: FLIGHT61.map((q,i)=>({id:q.id,t:q.t,later:i>0})),
+  map:{w:2400,h:1520,starts:[{x:440,y:760,ang:0},{x:1940,y:760,ang:Math.PI}],build(){}},
+  sides:[{f:'alliance',base:false},{f:'mars',base:false}],
+  setup(g,M) {
+    M.f.phase=0; M.f.skipped={};
+    misTag(g,'front',misSpawn(g,0,['bulwark','bulwark'],450,760,0,{gap:105}));
+    misTag(g,'med',misSpawn(g,0,['mender'],345,760,0));
+    misTag(g,'scout',misSpawn(g,0,['wren'],490,645,0));
+    const a=misTag(g,'foe',misSpawn(g,1,['anvil'],1940,760,Math.PI,{hold:1}))[0];
+    a.hull=a.hullMax=1e6; a.auto=false; a.stance=2;
+    flight61Cue(g,M);
+  },
+  step(g,M) {
+    const q=FLIGHT61[M.f.phase];
+    if (!q || !(M.f.sent || M.f.skip)) return;
+    const pair=misLive(g,M.tag.front), b=pair[0], med=g.byId.get(M.tag.med[0]), w=g.byId.get(M.tag.scout[0]), t=g.byId.get(M.tag.foe[0]);
+    let reached=false;
+    if (q.id==='wedge') reached=pair.length===2 && pair.every(u=>hyp(u.x-q.x,u.y-760)<q.r+40);
+    if (q.id==='medic') reached=b && med.o.t==='escort' && med.x+26<b.x && med.heals && med.heals.includes(b.id) && b.hull>b.hullMax*.68 && hyp(b.x-q.x,b.y-760)<q.r+72;
+    if (q.id==='sight') reached=w && hyp(w.x-q.x,w.y-760)<q.r+22 && hyp(w.x-t.x,w.y-t.y)<w.def.sensor && canSee(g,0,t);
+    if (q.id==='range') {
+      const locked=pair.length===2 && pair.every(u=>u.tgt===t.id && u.o.t==='attack' && tdist(u,t)>=.84*maxRange(u.def) && tdist(u,t)<=maxRange(u.def)+2);
+      M.f.stable=locked?M.f.stable+1:0;
+      reached=M.f.stable>=3 && t.hull<t.hullMax;
+    }
+    if (!reached && !M.f.skip) return;
+    if (M.f.skip) {
+      M.f.skipped[q.id]=1; M.f.skip=0;
+      // Ein übersprungener Aufklärungsschritt darf den nächsten Auftrag nicht blockieren.
+      if (q.id==='sight') misReveal(g,t.x,t.y,120,3600);
+    }
+    misSet(g,q.id,2); misUnmark(g,'flight'); M.f.phase++; flight61Cue(g,M);
   }
 };

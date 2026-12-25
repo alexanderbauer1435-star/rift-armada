@@ -79,8 +79,8 @@ function mm(M0) {
   const v = (m, col, o) => { const c = m.clone(); c.map = ctex(tintS(pc, col)); c.color = new THREE.Color(1, 1, 1); Object.assign(c, o); return c; };
   const dark = M0.dark.clone(); dark.color = new THREE.Color(P.dark).lerp(new THREE.Color('#3d3c3b'), 0.6); dark.metalness = 0.65; dark.roughness = 0.62; dark.bumpMap = null;
   M = Object.assign({}, M0, {
-    hull: v(M0.hull, gun(P.hull, 0.45, 1.05), { metalness: 0.35, roughness: 0.74 }),
-    hull2: v(M0.hull2, gun(P.hull2, 0.4, 0.78), { metalness: 0.45, roughness: 0.7 }),
+    hull: v(M0.hull, gun('#a3654e', 0.27, .88), { metalness: 0.35, roughness: 0.74 }),
+    hull2: v(M0.hull2, gun('#332725', 0.34, .55), { metalness: 0.45, roughness: 0.7 }),
     dark
   });
   MMC.set(M0, M); return M;
@@ -574,6 +574,17 @@ reg('hammer', M => {
   for (const [x, rr] of [[0, 3.4], [-6.2, 2.4], [6.2, 2.4]]) { const e = torch(M, rr, rr * 7.5); e.position.set(x, 0, -41); g.add(e); }
   for (const sy of [-1, 1]) { const f = finArray(M, 5, 3.4, 7, 1.9); f.position.set(0, sy * 5.7, -36.5); if (sy < 0) f.rotation.z = PI; g.add(f); }
   for (const s of [-1, 1]) { const w = radPanel(M, 5.5, 6.5); w.rotation.z = -s * HP; w.position.set(s * 10.4, 0, -36.2); g.add(w); }
+  /* Gepfeilte Heckradiatoren und versenkte Wärmetauscher auf dem Hammerkopf. */
+  for (const s of [-1, 1]) {
+    const radiator = wing(M, 11.6, 7, .44, .39, s);
+    radiator.position.set(s * 7.5, 5.3, -34);
+    g.add(radiator);
+    g.add(beam([s * 7.5, 4, -30.8], [s * 18.6, 9.86, -35.77], .7, X.steel));
+    g.add(at(slab(6.6, .95, 6.8, M.dark, .25, .75), s * 13.5, 6.1, 30));
+    for (let z = 28; z <= 32; z += 2)
+      g.add(at(bar(4.1, .25, .64, X.hotRim), s * 13.5, 6.57, z));
+    g.add(at(slab(1.5, .9, 7.8, X.steel, .15, .55), s * 8.6, 6.1, 30));
+  }
   numAt(g, 'MRN 7701', 24.95, -4.3, 30.4, 1.3);
   for (const s of [-1, 1]) for (const y of [-1.25, 2.05]) g.add(at(glowLine(M, .1, .1, 32), s * 7.85, y, -2));
   emblem(M, g, side(P, -24, 0).x + .72, 3.9, -24, 1.2);
@@ -594,6 +605,17 @@ reg('olympus', M => {
   g.add(at(slab(7.0, 4.4, 6, M.hull2, .5, .8, .8), 0, 1.0, 26));
   for (const s of [-1, 1]) g.add(at(hazBar(M, .5, 3.8, 5.6, .3), s * 3.6, 1.0, 26));
   for (const s of [-1, 1]) g.add(at(slab(3.0, 2.4, 14, M.hull2, .4, .8), s * 4.4, topY(P, 13) - .2, 13));
+  /* Seitliche Wärmetauscher an den Schultern, dunkle Längsträger. */
+  for (const s of [-1,1]) {
+    const x=s*9.65;
+    g.add(at(slab(4.3,2.4,21,M.hull2,.4,.7),x,7.44,-9));
+    g.add(at(bar(1, .32, 20, M.trim),x+s*1.42,8.74,-9));
+    for (let k=0;k<8;k++) {
+      g.add(at(bar(2,.62,1.35,M.hull),x-s*.49,8.8,-17.5+2.3*k));
+      g.add(at(bar(1.65,.23,.32,M.glow),x-s*.49,8.7,-16.52+2.3*k));
+    }
+  }
+  g.add(band(P, -31, 1.9, .12, M.trim));
   /* Zikkurat-Kommandoturm: drei Stufen, Brücke, Mastblock */
   const L1 = [[-31, 15, 17, 3.2, .7, 9.0], [-5, 13, 15, 3.2, .7, 9.0], [-1, 8, 11, 2.4, .5, 8.8]];
   const L2 = [[-29, 11, 13, 3.2, .6, 12.2], [-9, 10, 12, 3.2, .6, 12.2], [-6, 7, 9, 2.4, .5, 12.0]];

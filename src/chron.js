@@ -15,7 +15,7 @@ Object.assign(CHARS, {
   adm: { name: 'Der Admiral', role: 'Flotte der Republik', f: 'mars' },
   nex: { name: 'Der Nexus', role: 'Das Netz der Tore', f: 'nexus' }
 });
-CAMPAIGN[0].ms = ['tut', 'cA', 'cM', 'cL', 'cN', 'cB'];
+CAMPAIGN[0].ms = ['tut', 'flight', 'cA', 'cM', 'cL', 'cN', 'cB'];
 const CHRON_IDS = ['cA', 'cM', 'cL', 'cN', 'cB'];
 const CH_W = 3600, CH_H = 2200, CH_Y = 1100;
 function chronMap(extra) {
@@ -106,7 +106,7 @@ const CH_M = [
     done: g => chUsed(g, 'flak'), ok: 'Sperrfeuer liegt.' },
   { id: 'clear', goal: 'Vernichte Prismen und Schwarm', say: ['Räumt auf. Der Mars weicht nicht.'], tick(g, M) { if (g.tick % 90 === 5) misHunt(g, M.tag.w2); },
     done: (g, M) => chDead(g, M, 'w2') && chDead(g, M, 'w3'), ok: 'Der Himmel ist frei.' },
-  { id: 'broad', goal: 'Feuere die »Breitseite« der Hammer', hl: 'ab', say: ['Jetzt kommen ihre schweren Kristalle. Wähle die Hammer und feuere die »Breitseite«: alle Geschütze, ohne Nachladen.', 'Hammer antippen (das schwere Schlachtschiff), nah an den Feind, dann »Breitseite«.'],
+  { id: 'broad', goal: 'Feuere die »Breitseite« mit Hammer oder Olympus', hl: 'ab', say: ['Jetzt kommen ihre schweren Kristalle. Wähle Hammer oder Olympus und feuere die »Breitseite«: alle Geschütze, ohne Nachladen.', 'Hammer oder Olympus antippen, nah an den Feind, dann »Breitseite«.'],
     on(g, M) { for (const u of chOwn(g)) u.hull = Math.max(u.hull, u.hullMax * 0.75);   /* Schadenstrupps: die Flotte geht geflickt ins letzte Gefecht */
       chWave(g, M, 'w4', lv(g, ['prism', 'prism', 'lattice'], ['prism', 'prism', 'mirror', 'lattice'], ['prism', 'prism', 'prism', 'mirror', 'lattice']), 2600); },
     done: g => chUsed(g, 'broadside'), ok: 'Breitseite liegt im Ziel.' },
@@ -122,7 +122,19 @@ MISSIONS.cM = {
   goals: chGoals(CH_M), map: chronMap(), sides: [{ f: 'mars', base: false }, { f: 'nexus', name: 'Vorhut des Nexus', color: '#b07cf0', base: false }], supply: false,
   outro: 'Die Vorhut ist Staub. So kämpft die Republik: keine Schilde, nur Panzerung – und Rails. Der Mars beugt sich nicht.',
   setup(g, M) { chSetup(g, M); chFleet(g, ['olympus', 'hammer', 'spear', 'spear', 'hedgehog', 'hedgehog', 'needle', 'needle']); },
-  step(g, M) { chronRun(g, M, CH_M, 'adm'); }
+  step(g, M) {
+    chronRun(g, M, CH_M, 'adm');
+    if (g.over || M.t.next || M.f.k < 0) return;
+    const id = CH_M[M.f.k].id;
+    const type = { pierce: 'spear', flak: 'hedgehog', broad: 'hammer', salvo: 'olympus' }[id];
+    if (!type || chOwn(g, type).length || (id === 'broad' && chOwn(g, 'olympus').length)) return;
+    if (!chOwn(g).length) return;  // Bei Totalverlust greift die normale Niederlage.
+    if (M.f.reserve === id) { misLose(g, 'Das letzte Übungsschiff ist gefallen.'); return; }
+    M.f.reserve = id;
+    const u = chFleet(g, [type], 500)[0];
+    misCam(g, u.x, u.y, 1, 2);
+    misSay(g, ['Reserve eingetroffen. Wähle {0}.', u.def.name], 'adm');
+  }
 };
 
 /* ------------------------------------------------------------------ Legion: Keine Seele geht verloren */
@@ -170,9 +182,26 @@ const CH_N = [
     done: g => chUsed(g, 'fcSync'), ok: 'Ein Takt. Eine Stimme.' },
   { id: 'w1', goal: 'Schlage den Gegenangriff zurück', say: ['Trennung ist die Ursache allen Leids. Beende sie.'], done: (g, M) => chDead(g, M, 'w1'), ok: 'Stille.' },
   { id: 'res', goal: 'Löse die Resonanz über dem Schwarm aus', say: ['Ein Schwarm kleiner Schiffe sammelt sich. Löse die Resonanz aus und tippe auf den Schwarm: Alle kleinen Schiffe im Kreis wechseln die Seite.', 'Die Taste der Superwaffe drücken, dann mitten in den Schwarm rechts tippen.'],
-    on(g, M) { chWave(g, M, 'x1', ['needle', 'needle', 'needle', 'hedgehog', 'needle', 'hedgehog', 'needle', 'needle'].slice(0, lv(g, 6, 7, 8)), 2500, CH_Y, true); chWave(g, M, 'w2', lv(g, ['spear'], ['spear', 'spear'], ['hammer', 'spear']), 2800); for (const u of misLive(g, M.tag.w2)) { u.hold = true; u.o = { t: 'hold' }; }
+    on(g, M) {
+      const b = g.bldgs.find(x => !x.dead && x.owner === g.human && x.role === 'super');
+      if (b) b.charge = 1;
+      chWave(g, M, 'x1', ['needle', 'needle', 'needle', 'hedgehog', 'needle', 'hedgehog', 'needle', 'needle'].slice(0, lv(g, 6, 7, 8)), 2500, CH_Y, true); chWave(g, M, 'w2', lv(g, ['spear'], ['spear', 'spear'], ['hammer', 'spear']), 2800); for (const u of misLive(g, M.tag.w2)) { u.hold = true; u.o = { t: 'hold' }; }
       misMark(g, 'm', 2500, CH_Y, 260, 'Schwarm'); misReveal(g, 2500, CH_Y, 520, 600); misCam(g, 2500, CH_Y, 0.8, 2.5); },
-    done(g, M) { const b = g.bldgs.find(x => !x.dead && x.owner === g.human && x.role === 'super'); return !b || b.charge < 1; }, ok: 'Sie gehören jetzt zum Netz.' },
+    tick(g, M) {
+      if (M.f.resHit) return;
+      const b = g.bldgs.find(x => !x.dead && x.owner === g.human && x.role === 'super');
+      if (!b) { misLose(g, 'Keine Superwaffe'); return; }
+      if (b.charge < 1) {
+        b.charge = 1;
+        misSay(g, 'Kein Treffer. Resonanz ist bereit. Ziele auf den markierten Schwarm.', 'nex');
+      }
+      const free = misLive(g, M.tag.x1).filter(u => u.owner !== g.human);
+      if (!free.length) {
+        chWave(g, M, 'x1', ['needle', 'needle', 'needle'], 2500, CH_Y, true);
+        misMark(g, 'm', 2500, CH_Y, 260, 'Schwarm');
+      } else misMark(g, 'm', free[0].x, free[0].y, 260, 'Schwarm');
+    },
+    done(g, M) { return !!M.f.resHit; }, ok: 'Sie gehören jetzt zum Netz.' },
   { id: 'end', vo: 'n_vo11', goal: 'Vernichte, was sich noch widersetzt', say: ['Bald ist nichts mehr getrennt.'], on(g, M) { misUnmark(g, 'm'); for (const u of misLive(g, M.tag.w2)) u.hold = false; misHunt(g, M.tag.w2); },
     done(g, M) { return !misLive(g, M.tag.w2).some(u => u.owner !== g.human) && !misLive(g, M.tag.x1).some(u => u.owner !== g.human); } }
 ];
@@ -202,7 +231,13 @@ const CH_B = [
     on(g, M) { chWave(g, M, 'w1', ['lancer', 'wren', 'wren', 'lancer', 'lancer'].slice(0, lv(g, 3, 4, 5)), 2100); },
     done: (g, M) => chDead(g, M, 'w1'), ok: 'Und alles, was sie verlieren, wird unser.' },
   { id: 'eat', vok: 'b_vo11', goal: 'Lass den Grazer das Wrack fressen', say: ['Ein totes Schiff ist Nahrung. Wähle den Grazer und tippe auf das Wrack.', 'Grazer antippen (das runde Sammeltier), dann das graue Wrack antippen.'],
-    on(g, M) { const u = misSpawn(g, 1, ['lancer'], 1250, CH_Y - 120, 2.2)[0]; makeDerelict(g, u); M.f.wr = u.id; M.f.ice0 = g.players[g.human].ice; misMark(g, 'm', u.x, u.y, 90, 'Wrack'); misCam(g, u.x, u.y, 1.1, 2); },
+    on(g, M) {
+      /* Ohne eigene Basis kann ein Grazer nicht entladen. Das Übungswrack passt in eine Ladung. */
+      const grazer = chOwn(g, 'grazer').find(z => !z.cargo) || chFleet(g, ['grazer'], 760)[0];
+      const u = misSpawn(g, 1, ['lancer'], 1250, CH_Y - 120, 2.2)[0];
+      makeDerelict(g, u); u.hull = Math.min(u.hull, grazer.def.cargo * 1.6);
+      M.f.wr = u.id; misMark(g, 'm', u.x, u.y, 90, 'Wrack'); misCam(g, u.x, u.y, 1.1, 2);
+    },
     tick(g, M) { const u = g.byId.get(M.f.wr); if (u && !u.dead) u.derT = g.time; },
     done(g, M) { const u = g.byId.get(M.f.wr); return !u || u.dead; }, ok: 'Alles ist Biomasse.' },
   { id: 'call', vo: 'b_vo10', goal: 'Lass die Matriarchin den Schwarm rufen', hl: 'ab', say: ['Die Mutter ist erwacht. Wähle die Matriarchin und rufe den Schwarm: Sie gebiert drei Schwärme auf einmal.', 'Matriarchin antippen (das größte Tier), dann die Taste »Schwarmruf«.'],
@@ -222,7 +257,7 @@ MISSIONS.cB = {
   outro: 'Von ihrem Verband bleibt nichts. So wächst die Brood: Sie baut nicht, sie frisst – und alles ist Biomasse.',
   setup(g, M) {
     const pi = g.human, h = g.players[pi]; chSetup(g, M); h.ice = 2500; h.ore = 600;
-    chFleet(g, ['spitter', 'spitter', 'spitter', 'ravager', 'ravager', 'larva', 'larva', 'larva', 'larva', 'grazer'], 760);
+    chFleet(g, ['spitter', 'spitter', 'spitter', 'ravager', 'ravager', 'larva', 'larva', 'larva', 'larva', 'grazer'].concat(lv(g, [], ['spitter'], ['spitter', 'ravager'])), 760);
     misBldg(g, pi, 'reactor', 230, CH_Y - 200); misBldg(g, pi, 'yard', 330, CH_Y - 40); misBldg(g, pi, 'relay', 330, CH_Y + 130);
   },
   step(g, M) { chronRun(g, M, CH_B, 'hive'); }

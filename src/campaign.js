@@ -5,7 +5,7 @@
    im Gefecht, Entscheidungen, Kamerafahrten, Nachbesprechung und Fortschritt (localStorage 'ra.camp').
    Die Missionen selbst laufen deterministisch in mission.js / missions.js; hier wird nur angezeigt und befohlen.
    ===================================================================== */
-const CAMP = { done: {}, ch: {}, st: {}, bt: {}, lvl: 2, fac: 'alliance', all: false, last: '' };   /* st: Sterne der Einsätze (sorties.js) */
+const CAMP = { done: {}, ch: {}, st: {}, bt: {}, sideBest: {}, lvl: 2, fac: 'alliance', all: false, last: '' };   /* st: Sterne der Einsätze (sorties.js) */
 const CAMP_KEY = 'ra.camp';
 const MISUI = { brief: '', gh: '', cam: null, ask: '', fold: false, picT: 0, daily: null, best: false };
 const RADIO = { q: [], cur: null, age: 0, shown: -1, log: [] };
@@ -14,7 +14,7 @@ const RADIO_CPS = 52, LVL_NAME = ['', 'Leicht', 'Normal', 'Schwer'];
 const CARRY_TXT = {
   save: { convoy: 'Haven rettete den Konvoi, die Torwache fiel.', gate: 'Haven hielt die Torwache, der Konvoi ging verloren.', both: 'Haven rettete Konvoi und Torwache.' },
   voss: { spare: 'Die Legion verschonte Ilya Voss.', kill: 'Die Legion tötete Ilya Voss.' },
-  node: { live: 'Prime Facet ließ Knoten K-7 leben.', kill: 'Prime Facet löschte Knoten K-7.' },
+  node: { lost: 'K-7 ist verloren.', live: 'Prime Facet ließ Knoten K-7 leben.', kill: 'Prime Facet löschte Knoten K-7.' },
   end: { seal: 'Die Tore wurden für immer versiegelt.', open: 'Die Tore blieben offen.' }
 };
 /* was eine frühere Entscheidung in dieser Mission bewirkt */
@@ -22,19 +22,43 @@ const CARRY_EFFECT = {
   a2m1: { save: { convoy: ['Der gerettete Konvoi bringt dir 1500 Eis und 800 Erz.'], gate: ['Die gehaltene Torwache schickt nach 90 Sekunden Verstärkung.'], both: ['Der gerettete Konvoi bringt dir 1500 Eis und 800 Erz.', 'Die gehaltene Torwache schickt nach 90 Sekunden Verstärkung.'] } },
   a5m1: { save: { convoy: ['Der Konvoi von Haven bringt 1500 Eis und 800 Erz.'], both: ['Der Konvoi von Haven bringt 1500 Eis und 800 Erz.'] },
     voss: { spare: ['Ilya Voss kommt mit ihrer Flotte zu Hilfe.'], kill: ['Ohne Voss schickt die Alliance niemanden.'] },
-    node: { live: ['Knoten K-7 sieht das Tor für dich und warnt vor jedem Schwarm.'], kill: ['Ohne K-7 kommen die Schwärme ohne Vorwarnung.'] } }
+    node: { lost: ['Ohne K-7 kommen die Schwärme ohne Vorwarnung.'], live: ['K-7 markiert das Angriffsziel 15 Sekunden vor jeder Welle.'], kill: ['Ohne K-7 kommen die Schwärme ohne Vorwarnung.'] } }
 };
-function campLoad() { try { const d = JSON.parse(localStorage.getItem(CAMP_KEY) || '{}'); if (d && typeof d === 'object') { Object.assign(CAMP, d); CAMP.done = d.done || {}; CAMP.ch = d.ch || {}; CAMP.st = d.st || {}; CAMP.bt = d.bt || {}; } } catch (e) { /* kein Fortschritt */ } }
+/* Akte und Bonus: beste gemeinsame Ausbeute eines Sieges, bei Gleichstand die höhere Stufe.
+   Altdaten ohne Aufzeichnung bleiben leer. Die Sterne messen weiterhin den Schwierigkeitsgrad. */
+function campOptional(id) {
+  return CAMP_ORDER.includes(id) ? MISSIONS[id].goals.filter(d => d.side) : [];
+}
+function campBestText(id) {
+  const r = CAMP.sideBest[id], n = campOptional(id).length;
+  return n && r && Number.isInteger(r.n) && r.n >= 0 && r.n <= n && [1,2,3].includes(r.lvl)
+    ? L('Nebenziele · Bestwert {0}/{1} ({2})', r.n, n, L(LVL_NAME[r.lvl])) : '';
+}
+function campEffects(id, choices, M) {
+  const lines = [], use = CARRY_EFFECT[id] || {};
+  for (const k in use) {
+    const v = choices[k], effects = use[k][v];
+    if (!Array.isArray(effects)) continue;
+    for (const message of effects) {
+      if (M && id === 'a2m1' && M.t.rf && message === use.save.gate[0]) continue;
+      lines.push(L(message));
+    }
+  }
+  if (M && id === 'a5m1' && choices.node === 'live')
+    lines.push(L('Rechtzeitig gemeldete Wellen · {0}', M.f.k7Warnings || 0));
+  return lines;
+}
+function campLoad() { try { const d = JSON.parse(localStorage.getItem(CAMP_KEY) || '{}'); if (d && typeof d === 'object') { Object.assign(CAMP, d); CAMP.done = d.done || {}; CAMP.ch = d.ch || {}; CAMP.st = d.st || {}; CAMP.bt = d.bt || {}; CAMP.sideBest = d.sideBest && typeof d.sideBest === 'object' && !Array.isArray(d.sideBest) ? d.sideBest : {}; } } catch (e) { /* kein Fortschritt */ } }
 function campSave() { try { localStorage.setItem(CAMP_KEY, JSON.stringify(CAMP)); } catch (e) { /* Speicher gesperrt */ } }
 function campUnlocked(id) { if (CAMP.all) return true; const A0 = campAct(id); if (A0 && A0.free) return true; const i = CAMP_ORDER.indexOf(id); return i <= 0 || !!CAMP.done[CAMP_ORDER[i - 1]]; }
 function isSortie(id) { const A = id && campAct(id); return !!(A && A.sortie); }
-function campNext(id) { if (isSortie(id)) { const i = SORTIES.indexOf(id); return i < SORTIES.length - 1 ? SORTIES[i + 1] : ''; } if (id === 'tut') return CAMP.done.p1 ? '' : 'p1'; const i = CAMP_ORDER.indexOf(id); return i >= 0 && i < CAMP_ORDER.length - 1 ? CAMP_ORDER[i + 1] : ''; }
+function campNext(id) { if (isSortie(id)) { const i = SORTIES.indexOf(id); return i < SORTIES.length - 1 ? SORTIES[i + 1] : ''; } if (id === 'tut' && !CAMP.done.flight && !CAMP.done.p1) return 'flight'; if (id === 'flight' || id === 'tut') return CAMP.done.p1 ? '' : 'p1'; const i = CAMP_ORDER.indexOf(id); return i >= 0 && i < CAMP_ORDER.length - 1 ? CAMP_ORDER[i + 1] : ''; }
 function campAct(id) { return CAMPAIGN.find(a => a.ms.indexOf(id) >= 0); }
 function misLabel(id) {
   const A = campAct(id);
   if (!A) return '';
   if (A.id === 'p') return L('Prolog');
-  if (A.id === 't') return id === 'tut' ? L('Ausbildung') : L('Chronik');
+  if (A.id === 't') return id === 'tut' || id === 'flight' ? L('Ausbildung') : L('Chronik');
   if (A.id === 'b') return A.ms.length > 1 ? L('Bonus {0}', A.ms.indexOf(id) + 1) : L('Bonus');
   if (A.sortie) return L('Einsatz {0}', A.ms.indexOf(id) + 1);
   if (A.id === 'a5') return L('Finale');
@@ -48,6 +72,7 @@ function actColor(A) { const F = FACTIONS[A.f]; return F ? F.team : '#ffb86b'; }
 function campRender() {
   const box = $('campActs');
   box.textContent = '';
+  campPointsRender(box);
   const next = !CAMP.done.tut && !Object.keys(CAMP.done).length ? 'tut' : CAMP_ORDER.find(id => !CAMP.done[id] && campUnlocked(id));
   for (const A of CAMPAIGN) {
     if (A.sortie) continue;
@@ -59,6 +84,8 @@ function campRender() {
       const def = MISSIONS[id], open = campUnlocked(id), done = CAMP.done[id], b = document.createElement('button');
       b.className = 'mcard' + (done ? ' done' : '') + (!open ? ' lock' : '') + (id === next ? ' next' : '');
       b.innerHTML = '<small>' + esc(misLabel(id)) + (done ? '<span class="stars" title="' + esc(L(LVL_NAME[done])) + '">' + '★'.repeat(done) + '</span>' : '') + '</small><b>' + esc(L(def.name)) + '</b>';
+      const best = campBestText(id);
+      if (best) b.innerHTML += '<small>◇ ' + esc(best) + '</small>';
       b.addEventListener('click', () => { if (!campUnlocked(id)) { SND.play('err'); toast(L('Erst die vorige Mission abschließen')); return; } SND.play('click'); openBrief(id); });
       ms.appendChild(b);
     }
@@ -115,11 +142,18 @@ function openBrief(id) {
   const gl = def.goals.filter(d => !d.later);
   $('briefGoals').innerHTML = gl.map(d => '<li' + (d.side ? ' class="side"' : '') + '>' + esc(T(d.t)) + (d.side ? ' <small>(' + L('Nebenziel') + ')</small>' : '') + '</li>').join('') + (def.goals.some(d => d.later) ? '<li class="more">' + L('Weitere Ziele folgen im Einsatz.') + '</li>' : '');
   $('briefHints').innerHTML = (def.hints || []).map(h => '<li>' + esc(L(h)) + '</li>').join('');
-  const fx = [], use = CARRY_EFFECT[id] || {};
-  for (const k in use) { const v = CAMP.ch[k]; if (v && use[k][v]) for (const s of use[k][v]) fx.push(s); }
-  const cb = $('briefCarry'); cb.hidden = !fx.length; cb.innerHTML = fx.length ? '<b>' + L('Aus früheren Einsätzen') + '</b><br>' + fx.map(s => esc(L(s))).join('<br>') : '';
+  const fx = campEffects(id, CAMP.ch), best = campBestText(id);
+  const cb = $('briefCarry'), route=campRoute61(id,CAMP.ch,CAMP.fac);
+  cb.hidden = !fx.length && !best && !route && id!=='p1';
+  cb.innerHTML = (fx.length ? '<b>' + L('Aus früheren Einsätzen') + '</b><br>' + fx.map(s => esc(s)).join('<br>') : '') +
+    (best ? (fx.length ? '<br>' : '') + '<b>◇ ' + esc(best) + '</b>' : '');
+  if (route) { const map=document.createElement('div'); map.id='campRoute'; map.innerHTML=route; cb.prepend(map); }
+  if (id==='p1') {
+    const practice=document.createElement('button'); practice.className='key'; practice.type='button'; practice.textContent='⋀ '+L('Flugschule');
+    practice.onclick=()=>openBrief('flight'); cb.appendChild(practice);
+  }
   $('briefFacRow').hidden = !def.pick;
-  if (def.pick) { if (PLAYABLE.indexOf(CAMP.fac) < 0 || CAMP.fac === 'brood') CAMP.fac = 'alliance'; segInit('briefFac', PLAYABLE.filter(f => f !== 'brood').map(f => [f, FACTIONS[f].name]), () => CAMP.fac, v => { CAMP.fac = v; campSave(); }); }
+  if (def.pick) { if (PLAYABLE.indexOf(CAMP.fac) < 0 || CAMP.fac === 'brood') CAMP.fac = 'alliance'; segInit('briefFac', PLAYABLE.filter(f => f !== 'brood').map(f => [f, FACTIONS[f].name]), () => CAMP.fac, v => { CAMP.fac = v; campSave(); const map=$('campRoute'); if (map) map.innerHTML=campRoute61(id,CAMP.ch,v); }); }
   segInit('briefLvl', [[1, 'Leicht'], [2, 'Normal'], [3, 'Schwer']], () => CAMP.lvl, v => { CAMP.lvl = v; campSave(); });
   $('briefLvl').parentElement.hidden = isSortie(id);
   if (MISUI.daily && MISUI.daily.id === id) { const mu = SORTIE_MUTS[MISUI.daily.mut]; $('briefText').insertAdjacentHTML('afterbegin', '<p class="dailyMut"><b>' + esc(L('Tageseinsatz')) + ' · ' + esc(L(mu.name)) + ':</b> ' + esc(L(mu.desc)) + '</p>'); }   /* Einsätze laufen immer auf Normal, die Wertung sind die Sterne */
@@ -137,6 +171,11 @@ function misStart(id, daily) {
 /* ------------------------------------------------------------------ im Gefecht */
 function misUiStart(g, resumed) {
   const on = !!g.mis;
+  MISUI.pointTick=-1; MISUI.points={}; MISUI.cpWarn=false;
+  if (on && resumed) {
+    const due=campPointDue(g); if (due) MISUI.points[due[0]]=due[1];
+  }
+  if (on && g.mis.id==='flight') MISUI.fold=false;
   $('misBox').hidden = !on; $('radio').hidden = true; $('misTitle').hidden = true;
   $('hud').classList.toggle('mis', on);
   tutHL('');
@@ -154,7 +193,8 @@ function misUiStart(g, resumed) {
     tc.hidden = false; tc.style.animation = 'none'; void tc.offsetWidth; tc.style.animation = '';
     clearTimeout(MISUI.titleT); MISUI.titleT = setTimeout(() => { tc.hidden = true; }, 4600);
   }
-  if (g.mis.ask) setTimeout(() => { if (UI.g === g) openAsk(); }, 400);
+  if (g.mis.ask && resumed && UI.kind==='mis') openAsk();
+  else if (g.mis.ask) setTimeout(() => { if (UI.g === g) openAsk(); }, 400);
 }
 function radioPush(text, who, flush) {
   if (flush) { RADIO.q.length = 0; RADIO.cur = null; }
@@ -191,6 +231,7 @@ function misUiFrame(dt, run) {
   if (MISUI.brief && !$('brief').hidden && now - MISUI.picT > 0.05) { MISUI.picT = now; drawPortrait($('briefPic'), MISSIONS[MISUI.brief].who, now); }
   if (MISUI.ask && !$('ask').hidden && now - MISUI.picT > 0.05) { MISUI.picT = now; const A = UI.g && UI.g.mis && UI.g.mis.ask; if (A) drawPortrait($('askPic'), A.who, now); }
   if ((UI.kind !== 'mis' && UI.kind !== 'cq') || !UI.g) return;
+  campPointTick(UI.g);
   const r = RADIO.cur;
   if (r) {
     if (run) RADIO.age += dt;
@@ -223,11 +264,17 @@ function misUiHud() {
   if (!g || !g.mis) return;
   const M = g.mis, gd = misGoalDefs(g), compact = MISSIONS[M.id].quiet;
   let h = '', done = 0, total = 0, lastDone = -1;
+  if (M.id === 'a5m1' && M.f.k7Target !== undefined && M.t.wave > g.time) {
+    const name = L(gateWaveLabel(g, gateWaveTarget(g, M)));
+    const remaining = Math.max(1, Math.ceil(M.t.wave - g.time - 1e-6));
+    h = '<li style="color:var(--acc2)"><i>⚠</i><b>' + esc(L('K-7 · {0}', name)) + '</b><span class="v">' + clock(remaining) + '</span></li>';
+  }
   if (compact) M.goals.forEach((q, i) => { if (q.st === 2) lastDone = i; });
   for (const q of M.goals) {
     const d = gd.find(x => x.id === q.id);
     if (!d.side) { total++; if (q.st === 2) done++; }
     if (!q.st) continue;
+    if (M.id==='flight' && q.st===2) continue;
     if (compact && q.st === 2 && M.goals.indexOf(q) !== lastDone) continue;
     const cls = (q.st === 2 ? 'done' : q.st === 3 ? 'fail' : '') + (d.side ? ' side' : '');
     const ic = q.st === 2 ? '✓' : q.st === 3 ? '✗' : d.side ? '◇' : '◆';
@@ -235,6 +282,16 @@ function misUiHud() {
     if (q.st === 1) { if (d.time) v = clock(Math.max(0, q.n - q.v)); else if (d.min) v = L('{0} · mind. {1}', q.v, q.n); else if (q.n) v = q.v + '/' + q.n; }
     h += '<li class="' + cls + '"><i>' + ic + '</i><span>' + esc(T(d.t)) + '</span>' + (v ? '<span class="v">' + v + '</span>' : '') + '</li>';
   }
+  if (M.id === 'tut' && UI.kind !== 'replay' && (misOn(g, 'selhow') || misOn(g, 'mini'))) {
+    h += misOn(g, 'selhow') ? '<li><button type="button" class="btn" data-tut="selhow">' : '<li><button type="button" class="btn" data-tut="mini">';
+    h += esc(L('Hinweis überspringen')) + '</button></li>';
+  }
+  if (M.id==='flight' && UI.kind==='mis' && !g.over) {
+    const q=M.goals.find(q=>q.st===1);
+    if (q) h+='<li><button type="button" class="btn" data-flight="skip">'+esc(L('Hinweis überspringen'))+'</button></li>';
+  }
+  if (M.id==='a3m1' && UI.kind==='mis' && misOn(g,'wake') && g.ships.some(u=>u.type==='restorer' && !u.dead && !u.derelict && u.owner===g.human))
+    h+='<li><button type="button" class="btn" data-assign="wake">'+esc(L('Restorer zuweisen'))+'</button></li>';
   if (h !== MISUI.gh) { MISUI.gh = h; $('goalsList').innerHTML = h; }
   tutHL(M.S && M.S.hl || '');
   setText('goalsN', done + '/' + total);
@@ -321,6 +378,12 @@ function campRecord(M) {
     CAMP.st[M.id] = Math.max(CAMP.st[M.id] || 0, sortieStars(UI.g));
     const t = Math.round(UI.g.time), old = CAMP.bt[M.id]; if (!old || t < old) { CAMP.bt[M.id] = t; MISUI.best = !!old; }
   }
+  const optional = campOptional(M.id);
+  if (optional.length && M.res === 1) {
+    const n = optional.filter(d => M.goals.some(q => q.id === d.id && q.st === 2)).length;
+    const old = CAMP.sideBest[M.id];
+    if (!campBestText(M.id) || n > old.n || (n === old.n && M.lvl > old.lvl)) CAMP.sideBest[M.id] = { n, lvl: M.lvl };
+  }
   for (const k in M.ch) CAMP.ch[k] = M.ch[k];
   CAMP.last = M.id;
   campSave();
@@ -331,15 +394,21 @@ function misShowEnd() {
   if (UI.endShown) return;
   UI.endShown = true; UI.endAt = performance.now();
   $('ask').hidden = true; UI.askOpen = false;
-  if (won) rateWin();
-  if (won) campRecord(M);
-  $('endTitle').textContent = L(won ? 'Mission erfüllt' : 'Mission gescheitert'); $('endTitle').className = won ? 'good' : 'bad';
+  const incomplete=M.id==='flight' && Object.keys(M.f.skipped||{}).length>0;
+  if (won && M.id!=='flight') rateWin();
+  if (won && !incomplete) campRecord(M);
+  $('endTitle').textContent = incomplete ? L('Übung beendet') : L(won ? 'Mission erfüllt' : 'Mission gescheitert'); $('endTitle').className = won ? 'good' : 'bad';
   const so = isSortie(M.id), stars = so ? sortieStars(g) : 0;
   $('endText').textContent = misLabel(M.id) + ' · ' + L(def.name) + ' · ' + (so ? (won ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : L('kein Stern')) : L(LVL_NAME[M.lvl])) + ' · ' + L('Spielzeit {0}', clock(g.time)) + (won && MISUI.best ? ' · ' + L('Neue Bestzeit!') : '') + (!won && M.why ? ' · ' + T(M.why) : '');
   const gd = misGoalDefs(g);
-  $('endGoals').innerHTML = M.goals.map(q => { const d = gd.find(x => x.id === q.id); if (!q.st && d.later && !won) return ''; const ok = q.st === 2; return '<li class="' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? '✓' : '✗') + '</b>' + esc(T(d.t)) + (d.side ? ' <small>(' + L('Nebenziel') + ')</small>' : '') + '</li>'; }).join('');
+  $('endGoals').innerHTML = M.goals.map(q => { const d = gd.find(x => x.id === q.id); if (!q.st && d.later && !won) return ''; if ((M.id === 'tut'||M.id==='flight') && M.f.skipped && M.f.skipped[q.id]) return '<li><b>–</b>' + esc(T(d.t)) + ' · ' + esc(L('Hinweis übersprungen')) + '</li>'; const ok = q.st === 2; return '<li class="' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? '✓' : '✗') + '</b>' + esc(T(d.t)) + (d.side ? ' <small>(' + L('Nebenziel') + ')</small>' : '') + '</li>'; }).join('');
   const chs = Object.keys(M.ch).map(k => CARRY_TXT[k] && CARRY_TXT[k][M.ch[k]]).filter(x => x);
-  $('endChoice').hidden = !chs.length; $('endChoice').textContent = chs.map(s => L(s)).join(' ');
+  const effects = campEffects(M.id, M.carry || {}, M), best = campBestText(M.id);
+  const recap = [];
+  if (chs.length) recap.push(esc(chs.map(s => L(s)).join(' ')));
+  if (effects.length) recap.push('<b>' + esc(L('Aus früheren Einsätzen')) + '</b><br>' + effects.map(s => esc(s)).join('<br>'));
+  if (best) recap.push('<b>◇ ' + esc(best) + '</b>');
+  $('endChoice').hidden = !recap.length; $('endChoice').innerHTML = recap.join('<br>');
   const outro = won ? (typeof def.outro === 'function' ? def.outro(g) : def.outro) : (def.hints && def.hints.length ? L('Tipp') + ': ' + L(def.hints[(g.tick >> 4) % def.hints.length]) : '');
   $('endOutro').hidden = !outro; $('endOutro').textContent = outro ? T(outro) : '';
   $('endOutro').classList.toggle('tip', !won);
@@ -350,7 +419,7 @@ function misShowEnd() {
   setText('eAgain', L('Noch einmal')); setText('eMenu', so ? L('Einsätze') : L('Kampagne'));
   setTimeout(() => { $('end').hidden = false; MUS.sting(won ? 'win' : 'lose'); SND.play(won ? 'win' : 'lose'); clearSave(); VOX.say(won ? 'win' : 'lose', won ? 'Sieg! Das Feld gehört uns' : 'Niederlage. Unsere Flotte ist geschlagen', { prio: 5, wait: 1.2 }); }, won ? 1600 : 1800);
   /* Fassung 39: Siegkarte – Einsatz mit Sternen, Tageseinsatz mit Serie */
-  if (M.id !== 'tut') { const sd = so && g.opts.sdaily; cardSet(won, { title: L(won ? 'Mission erfüllt' : 'Mission gescheitert'), sub: (sd ? L('Tageseinsatz') + ' · ' : '') + L(def.name), stars: so ? stars : undefined, streak: sd ? -1 : 0 }); } else cardSet(false);
+  if (M.id !== 'tut' && M.id !== 'flight') { const sd = so && g.opts.sdaily; cardSet(won, { title: L(won ? 'Mission erfüllt' : 'Mission gescheitert'), sub: (sd ? L('Tageseinsatz') + ' · ' : '') + L(def.name), stars: so ? stars : undefined, streak: sd ? -1 : 0 }); } else cardSet(false);
 }
 function toCampaign(openId) {
   const so = isSortie(openId || (UI.g && UI.g.mis ? UI.g.mis.id : ''));
@@ -372,6 +441,91 @@ function initCampaign() {
   $('briefGo').addEventListener('click', () => { const id = MISUI.brief, dq = MISUI.daily; if (!id) return; SND.init(); closeBrief(); launch(() => misStart(id, dq)); });
   for (const k of ['mDaily', 'sortDaily']) $(k).addEventListener('click', () => { SND.init(); SND.play('click'); sortieOpenDaily(); });
   $('radio').addEventListener('click', e => { e.stopPropagation(); radioTap(); });
-  $('goalsBox').addEventListener('click', e => { e.stopPropagation(); MISUI.fold = !MISUI.fold; $('goalsBox').classList.toggle('fold', MISUI.fold); SND.play('click'); });
+  $('goalsBox').addEventListener('click', e => { e.stopPropagation();
+    const flight=e.target.closest('[data-flight]');
+    if (flight && UI.kind==='mis') { const q=UI.g.mis.goals.find(o=>o.st===1); if (q) issue({t:'flightSkip',id:q.id}); return; }
+    if (e.target.closest('[data-assign]') && UI.kind==='mis') {
+      const cmds=campWakeOrders(UI.g);
+      for (const c of cmds) issue(c);
+      if (cmds.length) R.ping(cmds[0].x,cmds[0].y,'#ffd674');
+      return;
+    }
+    const skip = e.target.closest('[data-tut]');
+    if (skip) { if (UI.kind !== 'replay') issue({ t: 'tutAction', id: skip.dataset.tut, skip: true }); return; }
+    MISUI.fold = !MISUI.fold; $('goalsBox').classList.toggle('fold', MISUI.fold); SND.play('click'); });
   $('eNext').addEventListener('click', () => { if (UI.kind === 'cq') { cqLeave(UI.cqR); return; } const nx = UI.g && UI.g.mis ? campNext(UI.g.mis.id) : ''; toCampaign(nx); });
+}
+
+/* Die Schlaglichter zeigen nur bekannte Entscheidungen und freundliche Startpunkte. */
+function campRoute61(id, ch, fac) {
+  const at=CAMP_ORDER.indexOf(id);
+  if (at<0) return '';
+  const legs=[['a1m2','save',L('Haven')],['a3m2','voss','Voss'],['a4m2','node','K-7'],['a5m1','end',L('Finale')]]
+    .filter(([mission,k])=>CAMP_ORDER.indexOf(mission)<at && CARRY_TXT[k][ch[k]]);
+  if (!legs.length && id!=='a5m1') return '';
+  const badges=legs.map(([mission,k,name])=>{
+    const v=ch[k], good=!['lost','kill'].includes(v), col=good?'#9be5cb':'#ffb488';
+    return '<div style="flex:1 1 124px;padding:.42em .6em;border-top:2px solid '+col+';background:#101f31;border-radius:4px"><strong style="color:'+col+'">◇ '+esc(name)+'</strong><br>'+esc(L(CARRY_TXT[k][v]))+'</div>';
+  });
+  let svg='';
+  if (id==='a5m1') {
+    const def=MISSIONS[id], sides=def.sides(fac,ch), mp=def.map;
+    const points=sides.map((s,i)=>({s,i,x:20+mp.starts[i].x/mp.w*420,y:8+mp.starts[i].y/mp.h*110})).filter(q=>!q.i || q.s.team===0);
+    svg='<svg aria-hidden="true" viewBox="0 0 460 148" style="display:block;width:100%;max-height:150px;background:#081628;border-radius:8px;margin:.45em 0">'+
+      '<path stroke="#20324a" fill="none" d="M0 37H460M0 74H460M0 111H460M115 0V148M230 0V148M345 0V148"/>'+
+      '<circle cx="230" cy="27" r="13" fill="none" stroke="#9cdedf" stroke-width="3"/><circle cx="230" cy="27" r="8" fill="#429091"/>'+
+      points.map(({x,y})=>`<path stroke="#86c0e0" opacity=".65" stroke-dasharray="4 5" d="M${x} ${y} L230 42"/>`).join('')+
+      points.map(({s,x,y})=>`<g transform="translate(${x} ${y})" fill="${s.color || FACTIONS[s.f].team}"><path d="M0 -9L8 7L0 3L-8 7Z"/><text y="23" text-anchor="middle" font-family="sans-serif" font-weight="600" font-size="13">`+esc(s.name || FACTIONS[s.f].name)+'</text></g>').join('')+'</svg>';
+  }
+  return '<div style="display:flex;flex-wrap:wrap;gap:.45em;margin:.45em 0;font-size:.95em">'+badges.join('')+'</div>'+svg;
+}
+function campPointTick(g) {
+  if (UI.kind!=='mis' || UI.attract || UI.endShown || g.over || !g.mis) return;
+  if (MISUI.pointTick===g.tick) return;
+  MISUI.pointTick=g.tick;
+  const due=campPointDue(g);
+  if (!due || MISUI.points[due[0]]===due[1]) return;
+  MISUI.points[due[0]]=due[1];
+  const c=R.s2w(R.cssW/2,R.cssH/2);
+  if (!campPointWrite(g,due[0],[c.x,c.y,R.cam.z]) && !MISUI.cpWarn) {
+    MISUI.cpWarn=true; toast(L('Kontrollpunkt konnte nicht gespeichert werden.'),'warn');
+  }
+}
+function campPointsRender(box) {
+  const ms=document.createElement('div');ms.className='mis';
+  for (const kind of ['ask','wave']) {
+    const d=campPointRead(kind);
+    if (!d || !campUnlocked(d.game.mis.id)) continue;
+    const b=document.createElement('button'), m=d.game.mis;
+    b.className='mcard'; b.type='button';
+    b.innerHTML='<small>'+esc(L(kind==='ask'?'Entscheidung':'Vor der Welle'))+' · '+esc(L(LVL_NAME[m.lvl]))+'</small><b>↻ '+esc(L(MISSIONS[m.id].name))+' · '+clock(d.game.time)+'</b>';
+    b.onclick=()=>{
+      let g;
+      try { g=loadGame(d.game); } catch(e) {}
+      if (!g || g.over || g.human<0 || !g.players[g.human].alive) { toast(L('Kontrollpunkt nicht verfügbar.'),'warn'); return; }
+      SND.init(); launch(()=>beginGame(d.game.opts,'mis',{g,ui:d.ui}));
+    };
+    ms.appendChild(b);
+  }
+  if (!ms.children.length) return;
+  const row=document.createElement('div');row.className='act';row.id='campPoints';
+  row.innerHTML='<h3><small>'+esc(L('Fortsetzen'))+'</small>'+esc(L('Kontrollpunkte'))+'</h3>';
+  row.appendChild(ms);box.appendChild(row);
+}
+/* Direkte, bewusste Zuweisung. Jede Einheit erhält den nächsten noch freien
+   der bekannten Startmarker. Keine Generierung neuer Feindpositionen. */
+function campWakeOrders(g) {
+  const M=g.mis;
+  if (!M || M.id!=='a3m1' || !misOn(g,'wake')) return [];
+  const free=M.tag.dorm.map(id=>g.byId.get(id)).filter(u=>u && !u.dead && u.derelict && !(M.f.awakened||[]).includes(u.id));
+  const cmds=[];
+  for (const u of g.ships) {
+    if (!free.length) break;
+    if (u.type!=='restorer' || u.dead || u.derelict || u.owner!==g.human) continue;
+    const d=v=>hyp(u.x-v.x,u.y-v.y);
+    free.sort((a,b)=>d(a)-d(b)||a.id-b.id);
+    const target=free.shift();
+    cmds.push({t:'move',u:[u.id],x:target.x,y:target.y});
+  }
+  return cmds;
 }

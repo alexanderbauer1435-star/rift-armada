@@ -9,6 +9,7 @@ for (const f of Object.keys(ART)) {
   const t = X.addBldg(g, 'turret', 1, 1600, 1600, true); t.lv = 2; const l = C.lvOf(t); t.hull = t.hullMax = l.hull; t.shieldMax = l.shield; t.shield = t.shieldMax; t.wcd = l.wpn.map(() => 0);
   C.recalcPower(g, 1);
   for (let x = 0; x < g.vw; x++) for (let y = 0; y < g.vh; y++) g.players[0].explored[y * g.vw + x] = 1;
+  g.reveals.push({owner:0,x:t.x,y:t.y,r:240,until:g.time+1}); C.updateVision(g);
   const a = [X.addShip(g, ART[f], 0, 2500, 1600, Math.PI), X.addShip(g, ART[f], 0, 2500, 1660, Math.PI)];
   X.execCmd(g, { t: 'attack', p: 0, u: a.map(u => u.id), e: t.id });
   const t1 = g.time; while (!t.dead && g.time - t1 < 150) { X.stepGame(g); g.ev.length = 0; }

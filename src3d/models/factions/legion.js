@@ -446,6 +446,20 @@ reg('bastion', M => {
   /* Bug: Wappenschilde, Lanzenturm */
   for (const s of [-1, 1]) { const c = crest(M, 1.8); c.position.set(s * 4.7, 1, 22.5); c.rotation.y = s * 0.95; g.add(c); }
   const t = lturret(M, 1.7); t.position.set(0, 5.6, 15); g.add(t);
+  /* Auskragende Strebebögen tragen die Feldzeichen zwischen den Rundtürmen. */
+  for (const s of [-1, 1]) {
+    for (const z of [-11, 6.5]) {
+      const arc = G('bastArm' + s + ':' + z, () =>
+        tube([[s * 8.6, 4, z], [s * 11.4, 5, z], [s * 14.2, .2, z]], .55, .37, M.gold, 8, 5).geometry);
+      g.add(mesh(arc, M.gold));
+      g.add(at(blk(1.6, 1.6, 1.6, M.gold), s * 14.2, .2, z, .785));
+    }
+    g.add(at(blk(.8, .8, 17.5, M.gold), s * 14.2, .2, -2.25));
+    g.add(at(blk(.9, .4, 14, X.crimson), s * 14.2, .6, -2.25));
+    const flag = banner(M, 8.8, 10.2, s * .8);
+    flag.position.set(s * 14.2, -.2, -2.25);
+    g.add(flag);
+  }
   /* Heck: Rosenfenster, vier Triebwerke */
   const ro = rose(M, 2.4, 10); ro.position.set(0, 1.6, -27.05); ro.rotation.y = PI; g.add(ro);
   for (const sx of [-1, 1]) for (const y of [-1.6, 2.6]) { const e = lengine(M, 1.6, 2, 9); e.position.set(sx * 4, y, -27); g.add(e); }
@@ -646,6 +660,17 @@ reg('sovereign', M => {
   for (const s of [-1, 1]) g.add(mesh(G('sve' + s, () => tube([[s * 6.6, 0, 8], [s * 5.1, 0, 26], [s * 2.1, 0, 40], [s * 0.2, 0, 46]], 0.38, 0.12, M.gold, 20, 5).geometry), M.gold));
   g.add(mesh(G('svf', () => tube([[0, 4.3, 9], [0, 3.6, 18], [0, 2.75, 26], [0, 1.6, 38], [0, 0.4, 45.6]], 0.32, 0.12, M.glowSoft, 24, 5).geometry), M.glowSoft, false));
   for (const s of [-1, 1]) g.add(at(blk(0.22, 0.22, 26, M.gold), s * 2.2, 3.2, 22, -0.1, -s * 0.09));
+  /* Emaille auf dem Schwertblatt, gotische Bögen mit vergoldetem Schlussstein. */
+  for (const s of [-1,1]) {
+    const q=ghull([[11,2.4,.65,.16,.16,2.46],[23,1.95,.62,.15,.15,1.94],[37,.35,.4,.1,.1,1.19]],X.crimson);
+    q.position.x=s*2.9; q.rotation.y=-s*.047; g.add(q);
+    for(const z of [-11,-3,4]){
+      const foot=s*6.28, apex=s*3.1;
+      g.add(at(blk(1.3,4,3.8,X.crimson), foot,4.2,z));
+      g.add(mesh(G('svArch49'+s+':'+z,()=>tube([[foot,3,z],[s*6.1,7.2,z],[s*5.2,9,z],[apex,10.6,z]],.54,.34,M.gold,8,5).geometry),M.gold));
+      g.add(at(blk(1.15,1.5,1.15,X.crystal),apex,10.6,z));
+    }
+  }
   /* Parierstange */
   const gd = ghull([[-25, 1.4, 1.6, 0.4, 0.4], [-20, 4, 4, 1, 1], [-9, 6, 7, 1.6, 1.6], [9, 6, 7, 1.6, 1.6], [20, 4, 4, 1, 1], [25, 1.4, 1.6, 0.4, 0.4]], M.hull); gd.rotation.y = PI / 2; gd.position.set(0, 1, 9); g.add(gd);
   for (const x of [-20, -9, 9, 20]) { const b = ghull([[-0.3, 0, 0, 0, 0], [0.3, 0, 0, 0, 0]].map(([z]) => { const q = profAt([[-25, 1.4, 1.6, 0.4, 0.4], [-20, 4, 4, 1, 1], [-9, 6, 7, 1.6, 1.6], [9, 6, 7, 1.6, 1.6], [20, 4, 4, 1, 1], [25, 1.4, 1.6, 0.4, 0.4]], x); return [z, q[1] + 0.35, q[2] + 0.35, q[3] + 0.1, q[4] + 0.1]; }), M.gold); b.rotation.y = PI / 2; b.position.set(x, 1, 9); g.add(b); }

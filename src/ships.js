@@ -123,18 +123,32 @@ const SHIP_DRAW = {
     for (const s of [-1, 1]) light(ctx, 0, s * 8.5, 1, C.win);
   },
   haven(ctx, C) {
-    for (const [y, r] of [[-15, 3.2], [15, 3.2], [0, 2.6]]) { rrect(ctx, -41, y - r, 26, r * 2, r * 0.7); hull(ctx, C, r, y); nozzle(ctx, C, -41, y, r); }
-    rrect(ctx, -38, -7, 58, 14, 5); hull(ctx, C, 7);
-    panel(ctx, C, -20, -7, -20, 7); panel(ctx, C, -6, -7, -6, 7);
-    stripe(ctx, C, [-30, -3, -16, -3, -16, 3, -30, 3]);
-    circ(ctx, 10, 0, 27); hull(ctx, C, 27);
-    /* Hangarschächte oben und unten auf der Scheibe */
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { rrect(ctx, -2 + i * 7, s * 17 - 2, 5, 4, 1); ctx.fillStyle = '#1a2230'; ctx.fill(); light(ctx, 0.5 + i * 7, s * 17, 0.7, C.win); }
-    ring3d(ctx, C, 10, 0, 19.5, 3.4);
-    circ(ctx, 10, 0, 9); hull(ctx, C, 9);
-    stripe(ctx, C, [10, -9, 30, -3, 30, 3, 10, 9]);
-    light(ctx, 10, 0, 2.2, C.trim2);
-    windows(ctx, C, 14, -4, 4, 3); windows(ctx, C, 14, 4, 4, 3);
+    // Doppelrumpf, zwei getrennte Startbahnen und ein zurückgesetztes Landedeck.
+    const inset='#10243e', deck='#30485b', cyan='#9bf4ff';
+    poly(ctx,[-46,-16,-7,-19,8,-11,8,11,-7,19,-46,16]); hull(ctx,C,18);
+    rrect(ctx,-46,-8.4,47,16.8,2); ctx.fillStyle=deck;ctx.fill();
+    for (const sign of [-1,1]) {
+      ctx.save();ctx.scale(1,sign);
+      poly(ctx,[-48,7,-39,5,21,5,40,8,50,12,40,16,19,19,-34,19,-48,16]); hull(ctx,C,7,12);
+      poly(ctx,[-29,19,-18,23,5,22,17,18]);hull(ctx,C,3,20);
+      stripe(ctx,C,[-41,16,21,16,41,13,23,18,-34,18]);
+      poly(ctx,[-40,7,25,7,39,11,26,14,-40,14]);ctx.fillStyle=inset;ctx.fill();
+      stripe(ctx,C,[-37,8,26,8,33,10,26,9,-37,9]);
+      ctx.fillStyle=cyan;
+      for(let x=-35;x<26;x+=6)ctx.fillRect(x,12.2,3.8,.72);
+      for(let i=0;i<3;i++){const x=17+i*4;poly(ctx,[x,9.3,x+2.5,10.6,x,11.9,x+.7,10.6]);ctx.fillStyle='#ffcc75';ctx.fill();}
+      for(let i=0;i<4;i++){const x=-32+i*9;plate(ctx,C,x,14.4,6.6,1.3,1);panel(ctx,C,x,16,x,18);}
+      for(let i=0;i<3;i++){const x=-34+8*i;poly(ctx,[x,9.2,x+4.3,10.7,x,12,x+1,10.7]);ctx.fillStyle='#ccddec';ctx.fill();}
+      nozzle(ctx,C,-47,11.6,3.4);light(ctx,43,12,1.45,C.win);light(ctx,-32,20,1,C.trim2);
+      for(let i=0;i<6;i++)light(ctx,-42+i*5,4.7,.58,cyan);
+      ctx.restore();
+    }
+    for (const x of [8,25]) {plate(ctx,C,x,-6.8,2,13.6,1);ctx.fillStyle=cyan;ctx.fillRect(x+.55,-4,.8,8);}
+    rrect(ctx,-22,-5.7,18,11.4,2);hull(ctx,C,5);
+    plate(ctx,C,-18,-8,7.4,16,1);ring3d(ctx,C,-14.5,0,4,.9);
+    light(ctx,-14.5,0,1.6,C.win);
+    ctx.fillStyle=cyan;ctx.fillRect(-6,-3.6,1.4,7.2);
+    nozzle(ctx,C,-45,0,2.1);
   },
   pathfinder(ctx, C) {
     rrect(ctx, -17, -4, 10, 8, 2); hull(ctx, C, 4); nozzle(ctx, C, -17, 0, 2.6);
@@ -680,16 +694,147 @@ function finishSprite(c, lightCol, k) {
   ctx.restore();
   ctx.globalCompositeOperation = 'source-over';
 }
+/* Farbfelder und Einsätze werden nur beim Erstellen des Sprites gezeichnet.
+   Die Alphamaske erhält auch bei den filigranen Einheiten alle Zwischenräume. */
+const FIT56 = {};
+for (const [kind, ids] of Object.entries({
+  haul: 'hauler icehauler gleaner harvester grazer',
+  repair: 'mender anvil hospitaller lumen nurse',
+  mine: 'tripwire caltrop censer geode clutch',
+  troops: 'boarder dropship envoy breacher templar assimilator parasitepod',
+  siege: 'catapult mortar ballista lodestar boomer longshot',
+  bay: 'haven basilica broodmother beacon archipelago',
+  scout: 'fighter wren needle wasp cherub herald shard larva swarm swarmling drone',
+  lens: 'aegis oracle sanctum mirror lattice spire conduit reliquary binder'
+})) for (const id of ids.split(' ')) FIT56[id] = kind;
+function paintShip56(x, id, d, f, C, tier) {
+  const size = id === 'swarmling' ? 8 : d.len;
+  if (!size) return;
+  const job = FIT56[id] || d.role, high = tier > 1, ultra = tier > 2;
+  const cool = f === 'alliance', bio = f === 'brood', legion = f === 'legion', mars = f === 'mars';
+  const base = cool ? '#183652' : mars ? '#44292a' : legion ? '#682431' : bio ? '#361834' : f === 'guardian' ? '#123f43' : '#422369';
+  const accent = cool ? '#2684b2' : mars ? '#dc5834' : legion ? '#d89d32' : bio ? '#cf5878' : f === 'guardian' ? '#4cc8af' : '#975ddc';
+  const hot = C.glow || C.win;
+  x.save(); x.globalCompositeOperation = 'source-atop'; x.scale(size/100, size/100);
+  const blade = (pts,c,a=1) => { poly(x,pts); x.globalAlpha=a; x.fillStyle=c; x.fill(); };
+  const rect = (u,v,w,h,c,a=1) => { x.globalAlpha=a; x.fillStyle=c; x.fillRect(u,v,w,h); };
+  const dot = (u,v,r,c,a=1) => { x.globalAlpha=a; x.fillStyle=c; circ(x,u,v,r); x.fill(); };
+  for (const sign of [-1,1]) {
+    x.save(); x.scale(1,sign);
+    if (bio) {
+      // Chitinrippen laufen vom Rücken nach hinten aus.
+      const n = job==='scout'?2:4;
+      for(let j=0;j<n;j++){
+        const a=20-j*13;
+        blade([a,3, a-1,8, a-12,22, a-7,8],base,.78);
+        if(high) blade([a-1,4, a-2,8, a-10,17, a-5,8],accent,.87);
+        if(ultra)dot(a-3,6,1.15,hot);
+      }
+    } else if (f==='nexus'||f==='guardian') {
+      blade([-43,17,-8,4,32,8,4,12],base,.80);
+      blade([-33,14,-7,5,20,8,-2,9],accent,.83);
+      if (high) blade([-35,14,-6,6,15,8,-7,7.6],hot);
+      if (ultra) blade([-5,12,10,9,21,19,10,12],C.hi);
+    } else if (legion) {
+      blade([-35,12,-24,5,13,9,33,4,11,14,-21,9],base,.9);
+      if(high) blade([-35,12,-23,6,12,10,31,5,11,12,-22,8],C.gold);
+      if(ultra)for(let i=0;i<5;i++) dot(-19+7*i,7+i*.65,1,hot);
+    } else {
+      blade([-39,5,-12,5,-5,9,15,9,24,4,40,4,30,10,17,14,-9,14,-16,10,-39,10],base,.85);
+      blade([4,10,16,10,25,5,36,5,25,8,17,13,7,13],accent);
+      if(high) {
+        rect(-33,6,16,2.4,C.trim,.95);
+        for (let k=0;k<4;k++) rect(-6+k*2.7,10,1.4,2.4,hot,.88);
+        if(mars)for(let k=0;k<3;k++) blade([-33+k*4,5,-31+k*4,5,-33+k*4,9,-35+k*4,9],'#ffb046');
+      }
+      if(ultra)rect(13,10,5,.9,C.hi);
+    }
+    if (job==='haul'||job==='troops'||job==='bay') {
+      for(let i=0;i<(job==='bay'?5:3);i++) {
+        const a=-29+i*(job==='bay'?10:15);
+        rect(a,13,6,10,base,.68);rect(a+.7,13,1.3,9,job==='haul'?'#ffbf57':C.trim);
+        if(high)rect(a+3,14,1.5,4,hot);
+      }
+    } else if (job==='mine') {
+      for(let i=0;i<3;i++){dot(-34+i*12,15,4,base);dot(-34+i*12,15,high?2.45:1.55,i?'#ffb741':'#ff623f');}
+    } else if (job==='siege') {
+      rect(4,1.8,43,2.7,base);rect(6,2.4,36,1.1,hot);
+    } else if(job==='builder'||job==='repair'){
+      blade([4,9,18,8,34,17,15,13,5,14],base);
+      rect(11,10,12,2.25,job==='builder'?'#ffbf57':'#7ef6cb');
+    } else if(job==='scout'){
+      blade([-41,24,-15,6,14,3,-10,11],C.trim,.9);
+    }
+    x.restore();
+  }
+  if(job==='repair'){
+    rect(-18,-5,10,10,base);rect(-16.5,-1.2,7,2.4,'#70ffd0');rect(-14.2,-3.5,2.4,7,'#70ffd0');
+  } else if(job==='lens'){
+    dot(0,0,6,base);dot(0,0,4.7,accent);dot(0,0,2.7,hot);
+  } else if(high && job!=='scout'){
+    rect(17,-1.4,14,2.8,base,.82);rect(21,-.65,8,1.3,hot);
+  }
+  x.restore();
+}
+
+/* Eigene Konturen und Markierungen bleiben Teil des zwischengespeicherten
+   Modells. Die taktischen Radien und Schiffsdefinitionen bleiben unberührt. */
+function profile61(x,id,C,L,off) {
+  const role=FIT56[id], glow=off?C.dark:'#91ffe3', ink=off?C.dark:'#123340';
+  x.save();
+  if(id==='sovereign'){
+    poly(x,[36,-8,50,-5,59,0,50,5,36,8,42,0]);hull(x,C,8);
+    for(const s of [-1,1])spire(x,C,32,s*10,19,6,-s*.2);
+    poly(x,[41,-2,56,0,41,2,44,0]);x.fillStyle=C.trim;x.fill();
+  }
+  if(id==='basilica')for(const s of [-1,1]){
+    x.save();x.translate(-5,31*s);x.scale(1,s);
+    rrect(x,-12,-8,24,14,2);hull(x,C,6);
+    for(let i=-1;i<=1;i++)spire(x,C,i*8,3,10,6,Math.PI/2);
+    x.fillStyle=C.trim;x.fillRect(-10,-2,20,2);x.restore();
+  }
+  if(id==='facet'){
+    x.strokeStyle=C.trim;x.lineWidth=2.2;circ(x,0,0,32);x.stroke();
+    for(const s of [-1,1])facet(x,C,[-7,29*s,0,37*s,7,29*s,0,24*s],true);
+  }
+  if(id==='broodmother'){
+    blob(x,C,[-34,0,-29,-10,-15,-11,-7,0,-15,11,-29,10]);
+    for(const s of [-1,1])for(let i=0;i<3;i++)sac(x,C,-28+i*6,s*(5+i%2*4),4.3);
+    for(let i=0;i<3;i++)sac(x,C,-27+i*6,0,2.1);
+  }
+  if(role==='repair'){
+    x.fillStyle=ink;rrect(x,-12,-7,14,14,3);x.fill();
+    x.fillStyle=glow;x.fillRect(-11,-1.7,12,3.4);x.fillRect(-6.7,-6,3.4,12);
+    for(const s of [-1,1]){
+      poly(x,[0,s*7,10,s*11,14,s*17,8,s*17,-3,s*12]);hull(x,C,4,s*12);
+      x.fillStyle=glow;x.fillRect(8,s*14-1.6,4,3.2);
+    }
+  } else if(role==='mine'){
+    for(const s of [-1,1]){
+      x.fillStyle=C.line;x.fillRect(-15,s*11-3,18,6);
+      for(const z of [-11,-3]){sphere(x,C,z,s*13,4.4,C.trim);light(x,z,s*13,1.3,off?C.dark:'#ffc469')}
+    }
+  } else if(role==='troops'){
+    for(const s of [-1,1]){
+      poly(x,[.09*L,s*6,.3*L,s*11,.52*L,s*7,.45*L,s*4,.33*L,s*6]);hull(x,C,4,6*s);
+      x.fillStyle=off?C.dark:'#ffaf69';x.fillRect(.39*L,s*7-1,4,2);
+    }
+  }
+  x.restore();
+}
 function shipSprite(type, f, col, s) {
-  const def = SHIPS[type] || { len: 14 }, size = Math.ceil(def.len * 1.3 * SHIP_VIS * s) + 8;
-  return sprite('u|' + type + '|' + col + '|' + s, size, size, ctx => {
-    ctx.scale(s * SHIP_VIS, s * SHIP_VIS); ctx.lineJoin = 'round'; SHIP_DRAW[type](ctx, shipCols(f, col));
+  const def = SHIPS[type] || { len: 14 }, size = Math.ceil(Math.max(def.len*1.3,({zealot:56,sovereign:127,broodmother:78,haven:110})[type]||0) * SHIP_VIS * s) + 8;
+  const tier = R.detail || 1;
+  return sprite('u|' + tier + '|' + type + '|' + col + '|' + s, size, size, ctx => {
+    ctx.scale(s * SHIP_VIS, s * SHIP_VIS); ctx.lineJoin = 'round'; const paint = shipCols(f, col); SHIP_DRAW[type](ctx, paint);
+    if (col !== 'wreck' && type!=='haven') paintShip56(ctx, type, def, f, paint, tier);
+    profile61(ctx,type,paint,def.len,col==='wreck');
     if (col !== 'wreck') finishSprite(ctx.canvas, f === 'alliance' ? 'rgba(220,245,255,0.75)' : f === 'brood' ? 'rgba(214,255,106,0.45)' : 'rgba(255,225,200,0.6)', s);
   });
 }
 /* Triebwerkspositionen (hinten) je Typ: [x, y, Stärke] */
 const ENGINES = {
-  wren: [[-12, -5, 0.7], [-12, 5, 0.7]], lancer: [[-17, -8.5, 0.9], [-17, 8.5, 0.9]], bulwark: [[-24, -13, 1], [-24, 13, 1]], haven: [[-41, -15, 1], [-41, 15, 1], [-41, 0, 0.8]],
+  wren: [[-12, -5, 0.7], [-12, 5, 0.7]], lancer: [[-17, -8.5, 0.9], [-17, 8.5, 0.9]], bulwark: [[-24, -13, 1], [-24, 13, 1]], haven: [[-47, -11.6, 1], [-47, 11.6, 1], [-45, 0, 0.8]],
   pathfinder: [[-17, 0, 0.9]], hauler: [[-15, 0, 0.8]], fighter: [[-4, 0, 0.5]],
   needle: [[-15, 0, 1.4]], hedgehog: [[-18, 0, 1.3]], spear: [[-34, 0, 1.6]], hammer: [[-39, -6, 1.5], [-39, 6, 1.5]], prospector: [[-16, 0, 1]], icehauler: [[-16, 0, 1]],
   boarder: [[-16, 0, 1.2]], archipelago: [[-44, -18, 1], [-44, 18, 1], [-44, 0, 0.8]], olympus: [[-42, -9, 1.3], [-42, -3, 1.3], [-42, 3, 1.3], [-42, 9, 1.3]], aegis: [[-22, -11, 0.9], [-22, 11, 0.9]], beacon: [[-13, 0, 0.7]],
@@ -699,7 +844,7 @@ const ENGINES = {
   sanctum: [[-24, -11, 0.9], [-24, 11, 0.9]], zealot: [[-16, -5, 0.8], [-16, 5, 0.8]], oracle: [[-14, 0, 0.7]],
   seed: [[-15, 0, 0.6]], harvester: [[-14, 0, 0.6]], shard: [[-11, 0, 0.5]], prism: [[-22, 0, 0.8]], monolith: [[-38, 0, 1.1]], binder: [[-20, 0, 0.7]], lattice: [[-14, 0, 0.6]], mirror: [[-22, 0, 0.8]], facet: [[-40, 0, 1.2]], conduit: [[-22, 0, 0.7]], spire: [[-22, 0, 0.7]], colossus: [[-54, 0, 1.4]],
   swarmling: [], swarm: [], larva: [[-9, 0, 0.3]], seeder: [[-17, 0, 0.5]], grazer: [[-14, 0, 0.5]], spitter: [[-14, 0, 0.5]], ravager: [[-17, 0, 0.6]], leech: [[-15, 0, 0.4]], sporer: [[-19, 0, 0.6]], acidmaw: [[-22, 0, 0.7]],
-  leviathan: [[-42, -4, 0.9], [-42, 4, 0.9]], matriarch: [[-45, -6, 0.9], [-45, 6, 0.9]], broodmother: [[-21, 0, 0.6]], plaguebearer: [[-20, 0, 0.6]], behemoth: [[-44, -5, 0.9], [-44, 5, 0.9]],
+  leviathan: [[-42, -4, 0.9], [-42, 4, 0.9]], matriarch: [[-45, -6, 0.9], [-45, 6, 0.9]], broodmother: [[-33, 0, 0.6]], plaguebearer: [[-20, 0, 0.6]], behemoth: [[-44, -5, 0.9], [-44, 5, 0.9]],
   drone: [[-13, 0, 0.8]], warden: [[-40, -12, 1], [-40, 12, 1]], sentinel: [[-34, -12, 1], [-34, 12, 1]]
 };
 
@@ -916,7 +1061,55 @@ function drawSeal(ctx, lv, t, b) {
   core(ctx, C, 0, 0, 4);
   if (lv >= 2) { const aim = b && b.aimA !== undefined ? b.aimA : 0; for (let i = 0; i < (lv >= 3 ? 4 : 2); i++) { const a = i / (lv >= 3 ? 4 : 2) * TAU, x = Math.cos(a) * r * 0.82, y = Math.sin(a) * r * 0.82; turretS(ctx, C, x, y, 5, aim); } }
 }
-function drawBldg(ctx, role, f, lv, col, t, b) {
+function stationProfile61(x,C,f,role,r,lv) {
+  const industry=role==='yard'||role==='dock';
+  if(lv===1&&!industry)return;
+  const paired=role==='turret'||role==='radar'||role==='relay';
+  const n=industry?lv*2:paired?(lv===3?4:2):lv===3?(role==='base'?8:6):3;
+  const k=lv===3?1.26:1.08;
+  for(let i=0;i<n;i++){
+    const a=industry?(i%2===0?0:Math.PI)+([0,-.55,.55][i>>1])*(i%2===0?-1:1):TAU*i/n+(role==='turret'?Math.PI/4:role==='relay'?Math.PI/2:0);
+    x.save();x.rotate(a);x.scale(r/40,r/40);x.translate(40*k,0);
+    x.fillStyle=C.line;x.fillRect(-28,-3.6,24,7.2);
+    x.fillStyle=C.trim;x.fillRect(-26,-1.7,23,3.4);
+    if(f==='brood'){
+      for(const s of [-1,1])sac(x,C,-5,s*4,5.4);
+    }else if(f==='nexus'){
+      facet(x,C,[-15,0,-4,-8,4,0,-4,8],true);light(x,-4,0,1.6,C.glow);
+    }else if(f==='legion'){
+      spire(x,C,-13,0,17,13,0);spire(x,C,-13,-5,10,4,0);spire(x,C,-13,5,10,4,0);
+    }else if(f==='mars'){
+      for (const s of [-1,1]){rrect(x,-13,s*4-2.7,13,5.4,.9);hull(x,C,3,s*4);x.fillStyle=C.trim;x.fillRect(-6,s*4-2,3,4)}
+    }else{
+      rrect(x,-13,-6,13,12,2);hull(x,C,6);x.fillStyle=C.trim;x.fillRect(-4,-5,2.4,10);
+      x.fillStyle=C.dark;x.fillRect(-11,-4,4,8);
+    }
+    if(role==='dock'){x.fillStyle=C.line;x.fillRect(-12,-5,10,10);x.fillStyle='#82ffcc';x.fillRect(-11,-1,8,2);x.fillRect(-8,-4,2,8)}
+    x.restore();
+  }
+}
+function stationTools61(x,b,C,r,t){
+  if(!b||b.off||b.dead||!b.done)return;
+  const prod=b.role==='yard'&&b.q&&b.q.length>0, fix=b.role==='dock'&&b.work60&&R.g&&R.g.time-b.work60<.24;
+  if(!prod&&!fix)return;
+  const travel=.38*r*Math.sin(t*2.7+b.id);
+  x.save();x.translate(0,travel);
+  for(const s of [-1,1]){
+    x.save();x.scale(s,1);
+    rrect(x,.22*r,-.053*r,.6*r,.106*r,1.5);hull(x,C,.06*r);
+    x.fillStyle=C.trim;x.fillRect(.52*r,-.08*r,.18*r,.16*r);
+    light(x,.24*r,0,.048*r,prod?'#ffe9a4':'#81ffcc');x.restore();
+  }
+  x.restore();
+}
+function drawBldg(ctx,role,f,lv,col,t,b){
+  if(role==='seal')return drawSeal(ctx,lv,t,b);
+  const c=bldgCols(f,col),r=BLDG[f][role].r;
+  stationProfile61(ctx,c,f,role,r,lv);
+  drawCore61(ctx,role,f,lv,col,t,b);
+  if(role==='yard'||role==='dock')stationTools61(ctx,b,c,r,t);
+}
+function drawCore61(ctx, role, f, lv, col, t, b) {
   if (role === 'seal') { drawSeal(ctx, lv, t, b); return; }
   const C = bldgCols(f, col), mars = f === 'mars', R = BLDG[f][role].r;
   if (f === 'brood') { membrane(ctx, C, R * 0.98, hashStr(role) + lv * 17, t); drawNest(ctx, C, role, lv, t, b, R); return; }
@@ -987,6 +1180,7 @@ function drawBldg(ctx, role, f, lv, col, t, b) {
       ctx.strokeStyle = C.line; ctx.lineWidth = 0.7; ctx.globalAlpha = 0.5; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); ctx.lineTo(Math.cos(a) * 15, Math.sin(a) * 15); ctx.stroke(); } ctx.globalAlpha = 1;
       const nB = lv >= 2 ? 2 : 1, len = lv >= 3 ? 24 : 18, sp = b && b.spec;
       ctx.save(); ctx.rotate(aim);
+      if (b && b.spec!=='jam' && typeof recoil61==='function' && R.g) ctx.translate(-recoil61(b),0);
       /* Fassung 22: Zweige – Flak Vierlingskopf mit kurzen Läufen, Schwergeschütz ein langer dicker Lauf mit Mündungsbremse,
          Störsender ohne Lauf: Antennenschüssel mit pulsierenden Ringen */
       if (sp === 'flak') { rrect(ctx, -7, -8, 14, 16, 3); hull(ctx, C, 8); for (let i = 0; i < 4; i++) barrelS(ctx, C, 3, -6 + i * 4, lv >= 3 ? 15 : 13, 2.4, 0); light(ctx, -4, 0, 1.2, C.trim2); }
@@ -1239,7 +1433,7 @@ SHIP_DRAW.censer = supDraw('paladin', 1.05, (ctx, C) => { supMineRack(ctx, C, -2
 SHIP_DRAW.geode = supDraw('prism', 1.0, (ctx, C) => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const x = -20 + i * 6, y = s * 10; facet(ctx, C, [x - 2.6, y, x, y - 2.8 * s, x + 2.6, y, x, y + 2.8 * s], i === 1); } core(ctx, C, -6, 0, 1.6); });
 SHIP_DRAW.clutch = supDraw('spitter', 1.35, (ctx, C) => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) sac(ctx, C, -20 + i * 6.5, s * (8 + (i % 2) * 1.5), 3.1); eye(ctx, C, 8, 0, 1.4); });
 /* Reparaturschiffe */
-SHIP_DRAW.mender = supDraw('pathfinder', 1.3, (ctx, C) => { supArms(ctx, C, 6, 6, 10); supCross(ctx, C, -8, 0, 4); });
+SHIP_DRAW.mender = supDraw('pathfinder', 1.04, (ctx, C) => { supArms(ctx, C, 6, 6, 10); supCross(ctx, C, -8, 0, 4); });
 SHIP_DRAW.anvil = supDraw('prospector', 1.3, (ctx, C) => { supArms(ctx, C, 6, 7, 11); supCross(ctx, C, -9, 0, 4); });
 SHIP_DRAW.hospitaller = supDraw('restorer', 1.32, (ctx, C) => { supArms(ctx, C, 5, 6, 10); ctx.strokeStyle = C.gold || C.trim; ctx.lineWidth = 1.6; circ(ctx, -8, 0, 6); ctx.stroke(); supCross(ctx, C, -8, 0, 3.6); });
 SHIP_DRAW.lumen = supDraw('seed', 1.38, (ctx, C) => { for (const s of [-1, 1]) facet(ctx, C, [2, s * 6, 14, s * 13, 16, s * 10, 6, s * 4], true); core(ctx, C, -6, 0, 2.6); light(ctx, 16, 11.5, 1.2, '#9fffcf'); light(ctx, 16, -11.5, 1.2, '#9fffcf'); });
@@ -1251,7 +1445,7 @@ SHIP_DRAW.templar = supDraw('herald', 1.55, (ctx, C) => { supPods(ctx, C, -14, 3
 SHIP_DRAW.assimilator = supDraw('binder', 1.12, (ctx, C) => { for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const x = -16 + i * 7, y = s * 12; facet(ctx, C, [x - 3, y, x, y - 3.4 * s, x + 3, y, x, y + 3.4 * s], i % 2 === 0); light(ctx, x, y, 0.8, C.glow); } });
 SHIP_DRAW.parasitepod = supDraw('leech', 1.42, (ctx, C) => { sac(ctx, C, -6, 0, 7); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { circ(ctx, -12 + i * 6, s * 7.5, 1.6); ctx.fillStyle = '#ff9ad6'; ctx.fill(); } });
 Object.assign(ENGINES, { tripwire: [[-20, -9, 0.9], [-20, 9, 0.9]], caltrop: [[-21, 0, 1.3]], censer: [[-19, -8, 0.8], [-19, 8, 0.8]], geode: [[-22, 0, 0.8]], clutch: [[-19, 0, 0.6]],
-  mender: [[-22, 0, 1]], anvil: [[-21, 0, 1.2]], hospitaller: [[-21, 0, 1]], lumen: [[-21, 0, 0.7]], nurse: [[-20, 0, 0.6]],
+  mender: [[-17, 0, 1]], anvil: [[-21, 0, 1.2]], hospitaller: [[-21, 0, 1]], lumen: [[-21, 0, 0.7]], nurse: [[-20, 0, 0.6]],
   envoy: [[-22, 0, 1]], breacher: [[-21, 0, 1.4]], templar: [[-20, -8, 0.8], [-20, 8, 0.8]], assimilator: [[-22, 0, 0.8]], parasitepod: [[-21, 0, 0.5]] });
 /* Mine je Fraktion (Ursprung Mitte, Weltmaßstab, Radius etwa 6): armed = geschärft (Warnlicht blinkt) */
 function drawMine(ctx, f, col, t, armed) {

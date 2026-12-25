@@ -89,7 +89,7 @@ function waveEmerge(g, q) {
   const W = g.wave, tp = g.players[g.threat], tgt = waveTarget(g), a = g.rng() * TAU, d = g.rng() * 18;
   const ang = datan2(tgt.y - q.y, tgt.x - q.x);
   const u = addShip(g, q.t, tp.id, clamp(q.x + dcos(a) * d, 20, g.map.w - 20), clamp(q.y + dsin(a) * d, 20, g.map.h - 20), ang);
-  u.nocp = 1; tp.shipCount -= u.def.cp;
+  u.nocp = 1; tp.shipCount -= u.def.cp; tp.cpUse -= u.def.cp;
   if (W.armor) u.armorPlus = W.armor;
   u.o = { t: 'amove', x: tgt.x + dcos(a) * 120, y: tgt.y + dsin(a) * 120 };
   W.ids.push(u.id);

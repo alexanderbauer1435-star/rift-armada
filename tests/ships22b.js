@@ -134,6 +134,7 @@ for (const f of FAC) {
   const T0 = X.addShip(g, ROLE.troop[f], 0, 1300, 1500, 0), T1 = X.addShip(g, ROLE.troop[f], 0, 1300, 1700, 0);
   const tgt = park(X.addShip(g, foe === 'mars' ? 'spear' : 'bulwark', 1, 1550, 1500, Math.PI)); tgt.hull = tgt.hullMax * 0.3; tgt.crew = 12; tgt.def = Object.assign({}, tgt.def, { wpn: [] }); tgt.wcd = [];
   const st = X.addBldg(g, 'relay', 1, 1600, 1750, true); st.crew = 20;
+  C.updateVision(g);   // Die eben in die leere Arena gesetzten Einheiten müssen vor der Zielwahl sichtbar sein.
   const r1 = X.execCmd(g, { t: 'board', p: 0, u: [T0.id], e: tgt.id }), r2 = X.execCmd(g, { t: 'board', p: 0, u: [T1.id], e: st.id });
   let caps = 0; const end = g.time + 60;
   while (g.time < end && (tgt.owner !== 0 || st.owner !== 0)) { X.stepGame(g); for (const e of g.ev) if (e.t === 'captured') caps++; g.ev.length = 0; }

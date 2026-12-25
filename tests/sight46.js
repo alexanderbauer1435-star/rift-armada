@@ -1,0 +1,11 @@
+const {loadSim}=require('./harness'), X=loadSim(['save.js']),c=X.ctx, assert=require('node:assert/strict');
+let g=X.createGame({map:'expanse',seed:42,players:[{human:true,faction:'alliance',team:0},{ai:0,faction:'mars',team:1}]});
+let p=g.players[0], b=g.bldgs.find(o=>o.owner===1), id=b.id;
+p.explored.fill(1);
+assert(!c.canSee(g,0,b));assert(!c.artKnown(g,0,b));assert(!p.spotted[id]);
+g.reveals.push({owner:0,x:b.x,y:b.y,r:350,until:g.time+1});c.updateVision(g);assert(p.spotted[id]);assert(c.artKnown(g,0,b));
+g.reveals.length=0;g.time+=4;c.updateVision(g);assert(!c.canSee(g,0,b));assert(c.artKnown(g,0,b));
+let before=JSON.stringify(p.spotted[id]);b.hull=123;c.updateVision(g);assert.equal(before,JSON.stringify(p.spotted[id]));
+g=c.loadGame(JSON.parse(JSON.stringify(c.saveGame(g))));p=g.players[0];b=g.byId.get(id);
+assert.deepEqual(JSON.stringify(p.spotted[id]),before);
+b.dead=true;c.updateVision(g);assert(p.spotted[id]);g.reveals.push({owner:0,x:b.x,y:b.y,r:350,until:g.time+1});c.updateVision(g);assert(!p.spotted[id]);console.log('OK unseen, contact, lost, persistence, release after re-scout');

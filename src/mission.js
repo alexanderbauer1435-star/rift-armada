@@ -126,16 +126,33 @@ function misReveal(g, x, y, r, dur) { g.reveals.push({ owner: g.human, x, y, r, 
 function misAsk(g, id, q, opts, who) { g.mis.ask = { id, q, o: opts, who: who || 'hq' }; ev(g, 'ask', { id }); }
 function misChoose(g, pi, id, v) {
   const M = g.mis;
-  if (!M || pi !== g.human || !M.ask || M.ask.id !== id || !M.ask.o.some(o => o[0] === v)) return 'Nicht möglich';
-  M.ch[id] = v; M.ask = null;
-  ev(g, 'chosen', { id, v });
+  if (!M || g.over || pi !== g.human || !M.ask || M.ask.id !== id || !M.ask.o.some(o => o[0] === v)) return 'Nicht möglich';
+  if (id === 'evac') M.f.evac = v;
+  else if (id === 'node' && M.id === 'a4m2' && !misLive(g, M.tag.k7).some(b => b.owner === 2)) M.ch.node = 'lost';
+  else M.ch[id] = v;
+  M.ask = null;
+  ev(g, 'chosen', { id, v: M.ch[id] || v });
   return null;
 }
-function misWin(g) {
+function misWin(g, finalGoal) {
   const M = g.mis, def = MISSIONS[M.id];
   if (M.res || g.over) return;
   const gd = misGoalDefs(g);
-  for (const q of M.goals) { const d = gd.find(x => x.id === q.id); if (!d.side) { if (q.st !== 3) q.st = 2; } else if (q.st <= 1) q.st = d.keep ? 2 : 3; }
+  /* Ein Sieg bestätigt nur das ausdrücklich erreichte letzte Ziel.
+     Verzweigte Aufträge dürfen ausschließlich die markierte Alternative verfehlen. */
+  for (const q of M.goals) {
+    const d = gd.find(x => x.id === q.id);
+    if (d.side || q.st === 2 || (q.st === 1 && q.id === finalGoal)) continue;
+    if (q.st === 3 && M.id === 'a1m2' && ((q.id === 'guard' && M.ch.save === 'convoy') || (q.id === 'escort' && M.ch.save === 'gate'))) continue;
+    if (q.st === 3 && M.id === 'a1m3' && q.id === 'scout' && M.f.direct) continue;
+    if (q.st === 3 && M.id === 'a4m2' && q.id === 'k7' && M.ch.node === 'lost') continue;
+    return;
+  }
+  for (const q of M.goals) {
+    const d = gd.find(x => x.id === q.id);
+    if (q.id === finalGoal) q.st = 2;
+    else if (d.side && q.st <= 1) q.st = d.keep && q.st === 1 ? 2 : 3;
+  }
   M.res = 1; M.t.end = g.time;
   g.over = true; g.winner = g.human; g.winTeam = g.tm[g.human];
   ev(g, 'over', { winner: g.human, team: g.winTeam, mis: 1 });
@@ -165,6 +182,8 @@ function misStep(g) {
 /* ------------------------------------------------------------------ Hilfen */
 function misIds(list) { return list.filter(e => e).map(e => e.id); }
 function misLive(g, ids) { const out = []; for (const id of ids || []) { const e = g.byId.get(id); if (e && !e.dead && !e.derelict) out.push(e); } return out; }
+/* Besitz wechselt bei Bindung und Entern dauerhaft. Ein Entertrupp allein ändert die Seite noch nicht. */
+function misHostile(g, ids) { return misLive(g, ids).filter(u => g.tm[u.owner] !== g.tm[g.human]); }
 function misCount(g, ids) { return misLive(g, ids).length; }
 function misTag(g, name, ents) { const M = g.mis; M.tag[name] = (M.tag[name] || []).concat(misIds(ents)); return ents; }
 /* Verband in Reihen aufstellen, Blick in Richtung ang */
@@ -206,7 +225,7 @@ function misFortTune(g, o) {
 function misHunt(g, ids, to) {
   const team = g.tm[g.human];
   for (const u of misLive(g, ids)) {
-    if (u.o.t !== 'idle' && u.o.t !== 'hold') continue;
+    if (g.tm[u.owner] === team || (u.o.t !== 'idle' && u.o.t !== 'hold')) continue;
     let tx, ty;
     if (to) { tx = to.x; ty = to.y; }
     else {

@@ -44,7 +44,7 @@ function place() {
 }
 /* je Bild: Wackeln abklingen lassen und neu aufstellen */
 export function updateCamera(dt) {
-  if (CAM.shakeT > 0) {
+  if (dt > 0 && CAM.shakeT > 0) {
     CAM.shakeT = Math.max(0, CAM.shakeT - dt);
     const a = CAM.shakeK * (CAM.shakeT / 0.5);
     CAM.sx = (Math.random() - 0.5) * a; CAM.sy = (Math.random() - 0.5) * a * 0.5; CAM.sz = (Math.random() - 0.5) * a;

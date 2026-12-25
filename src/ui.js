@@ -50,7 +50,7 @@ const HINTS = {
   debris: ['Trümmerfeld', 'Schiffe im Trümmerfeld haben Deckung (−25 % Schaden) und sind schwer zu orten, fliegen aber langsamer. Jäger profitieren nicht davon.'],
   gate: ['Sprungtor', 'Fliege Schiffe durch die Mitte eines aktiven Tors, um zum verbundenen Tor zu springen. Tor antippen zeigt, wem es gehört.']
 };
-function hintOn() { const g = UI.g; return g && !UI.attract && SET.hints !== false && !(g.mis && g.mis.id === 'tut'); }
+function hintOn() { const g = UI.g; return g && !UI.attract && SET.hints !== false && !(g.mis && (g.mis.id === 'tut' || g.mis.id === 'flight')); }
 function hint(id) {
   if (!hintOn()) return;
   const seen = SET.seenTips || (SET.seenTips = {});
@@ -95,9 +95,13 @@ function setSel(us) { const fresh = us.some(u => !UI.sel.has(u.id)); UI.sel.clea
 function selAdd(us) { for (const u of us) UI.sel.add(u.id); UI.selB = 0; hudSel(); }
 function selBldg(b) { UI.sel.clear(); UI.selB = b.id; UI.selS = 0; endMode(); hudSel(); }
 function selSite(o) { UI.sel.clear(); UI.selB = 0; UI.selS = o.id; endMode(); hudSel(); }
-function desel() { UI.sel.clear(); UI.selB = 0; UI.selS = 0; endMode(); hudSel(); }
+function tutorialGesture(id) {
+  const g = UI.g;
+  if (g && g.mis && g.mis.id === 'tut' && UI.kind !== 'replay' && !UI.attract && misOn(g, id)) issue({ t: 'tutAction', id });
+}
+function desel() { if (UI.sel.size || UI.selB || UI.selS) tutorialGesture('selhow'); UI.sel.clear(); UI.selB = 0; UI.selS = 0; endMode(); hudSel(); }
 function mark(x, y, col) { UI.mark = { x, y, t: R.time, col: col || 'rgba(140,255,170,0.9)' }; }
-function endMode() { UI.mode = 'normal'; UI.place = null; UI.superTgt = null; $('view').classList.remove('cu-place', 'cu-attack'); }
+function endMode() { UI.mode = 'normal'; UI.place = null; UI.superTgt = null; UI.superSource = 0; $('view').classList.remove('cu-place', 'cu-attack'); }
 /* Was liegt unter dem Punkt? Eigene Schiffe zuerst, dann Feinde, Stationen, Vorkommen */
 /* Konter-Hinweis für ein Schiff aus seinen Waffen (Schaden je Sekunde gewichtet): stark/schwach gegen eine Größenklasse */
 function counterTxt(def) {
@@ -112,8 +116,8 @@ function pickAt(wx, wy) {
   const g = UI.g, z = R.cam.z, slack = 10 / z;
   let best = null, bd = 1e9;
   const test = (e, r, pri) => { const d = hyp(e.x - wx, e.y - wy) - r; if (d < slack && d - pri * 1000 < bd) { bd = d - pri * 1000; best = e; } };
-  for (const u of g.ships) { if (u.dead || !R.visible(u) || u.def.role === 'fighter') continue; test(u, u.def.r + 4, u.owner === UI.me ? 2 : 1); }
-  for (const b of g.bldgs) { if (b.dead || !R.seen(b.x, b.y)) continue; test(b, b.def.r, b.owner === UI.me ? 0.5 : 0.3); }
+  for (const u of g.ships) { if (u.dead || !R.visible(u) || u.def.role === 'fighter') continue; test(u, u.type==='haven'?44:u.def.r + 4, u.owner === UI.me ? 2 : 1); }
+  for (const b of g.bldgs) { if (b.dead || !R.visible(b)) continue; test(b, b.def.r, b.owner === UI.me ? 0.5 : 0.3); }
   if (!best) { for (const o of g.sites) if (R.seen(o.x, o.y)) test(o, o.r, 0.2); for (const o of g.gates) if (R.seen(o.x, o.y)) test(o, o.r, 0.2); }
   if (!best && g.rocks) for (const o of g.rocks) if (!o.dead && R.seen(o.x, o.y)) test(o, o.r + 4, 0.1);   /* Fassung 22: sprengbare Felsen */
   if (!best) for (const n of g.nodes) test(n, n.r, 0);
@@ -153,6 +157,10 @@ function tap(sx, sy) {
   order(us, hit, wx, wy);
 }
 function order(us, hit, wx, wy) {
+  const g=UI.g;
+  if (hit && hit.k===5 && gateOpen(g,hit,UI.me) && hyp(wx-hit.x,wy-hit.y)<hit.r*0.68) {
+    orderMove(us,hit.x,hit.y,false); return;
+  }
   if (hit && (hit.k === 4 || hit.k === 5)) { const a = datan2(wy - hit.y, wx - hit.x); orderMove(us, hit.x + dcos(a) * (hit.r + 60), hit.y + dsin(a) * (hit.r + 60), false); showInfo(L(hit.k === 5 ? 'Zum Tor. Durch die Mitte fliegen, um zu springen' : hit.kind === 'ruin' ? 'Zur Ruine: Schiffe daneben scannen sie' : 'Zur Stätte: Kampfschiffe daneben halten sie'), 3000); return; }
   if (hit && hit.k === 3) {
     const tk = us.filter(u => u.def.cargo);
@@ -173,11 +181,11 @@ function order(us, hit, wx, wy) {
     if (tr.length) { const r = issue({ t: 'board', u: ids(tr), e: hit.id }); if (!r) { mark(hit.x, hit.y, '#ffb347'); SND.play('order'); showInfo(L('Entern: {0} Enterschiffe setzen über', tr.length)); if (tr.length < us.length) orderMove(us.filter(u => tr.indexOf(u) < 0), hit.x, hit.y, false); return; } }
   }
   /* Fassung 22: Fels sprengen */
-  if (hit && hit.k === 6) { const arm = us.filter(u => armed(u)); if (arm.length) { issue({ t: 'attack', u: ids(arm), e: hit.id }); mark(hit.x, hit.y, '#ffb86b'); SND.play('order'); showInfo(L('Feuer auf den Felsen')); if (arm.length < us.length) orderMove(us.filter(u => !armed(u)), wx, wy, false); return; } }
+  if (hit && hit.k === 6) { const arm = us.filter(fleetMember); if (arm.some(armed)) { issue({ t: 'attack', u: ids(arm), e: hit.id }); mark(hit.x, hit.y, '#ffb86b'); SND.play('order'); showInfo(L('Feuer auf den Felsen')); if (arm.length < us.length) orderMove(us.filter(u => !fleetMember(u) && !u.def.heal), wx, wy, false); return; } }
   if (hit && (hit.k === 1 || hit.k === 2) && isFoe(hit.owner)) {
-    const arm = us.filter(u => armed(u));
-    if (arm.length) { issue({ t: 'attack', u: ids(arm), e: hit.id, sub: hit.k === 1 && UI.subAim ? UI.subAim : undefined }); mark(hit.x, hit.y, UI.subAim && hit.k === 1 ? '#c9a0ff' : 'rgba(255,120,90,0.9)'); SND.play('order'); if (arm.length < us.length) orderMove(us.filter(u => !armed(u)), wx, wy, false); return; }
-    orderMove(us, wx, wy, false); return;
+    const arm = us.filter(fleetMember);
+    if (arm.some(armed)) { issue({ t: 'attack', u: ids(arm), e: hit.id, sub: hit.k === 1 && UI.subAim ? UI.subAim : undefined }); mark(hit.x, hit.y, UI.subAim && hit.k === 1 ? '#c9a0ff' : 'rgba(255,120,90,0.9)'); SND.play('order'); if (arm.length < us.length) orderMove(us.filter(u => !fleetMember(u) && !u.def.heal), wx, wy, false); return; }
+    orderMove(us.filter(u => !u.def.heal), wx, wy, false); return;
   }
   if (hit && hit.k === 2 && !hit.done && hit.owner === UI.me) {
     const bl = us.filter(u => u.def.build);
@@ -188,8 +196,10 @@ function order(us, hit, wx, wy) {
 function orderMove(us, x, y, am, fa) {
   if (!us.length) return;
   const c = { t: 'move', u: ids(us), x, y, am, form: UI.form }; if (fa !== undefined) c.fa = fa;   /* Fassung 40: Blickrichtung */
+  const danger=UI.g.mines.length&&routeMine61(UI.g,UI.me,us,formSlots(us,x,y,c.form,fa));
   const r = issue(c);
   if (r) { toast(L(r), 'warn'); SND.play('err'); return; }
+  if(danger){showInfo(L('Minen auf der Flugroute'));UI.mine61={id:danger.id,until:UI.g.time+3}}
   mark(x, y, am ? 'rgba(255,120,90,0.9)' : undefined); SND.play('order');
   UI.lastMove = { x, y, am: !!am, ids: c.u, t: performance.now() };
   if (us.length > 1 && fa === undefined) hint('orient');
@@ -205,13 +215,13 @@ function finishBox(add) {
   const us = g.ships.filter(u => !u.dead && u.owner === UI.me && u.def.role !== 'fighter' && u.x >= a.x && u.x <= c.x && u.y >= a.y && u.y <= c.y);
   if (!us.length) { if (!add && (UI.sel.size || UI.selB || UI.selS)) { desel(); SND.play('click'); } return; }
   /* Kampfschiffe vor Frachtern: Wer Frachter und Flotte zugleich erfasst, meint meistens die Flotte */
-  const war = us.filter(u => armed(u));
+  const war = us.filter(fleetMember);
   const pick = war.length ? war : us;
   if (add) selAdd(pick); else setSel(pick);
   SND.play('click');
 }
 function grpSelect(i) {
-  const us = UI.g.ships.filter(u => !u.dead && u.owner === UI.me && u.grp === i);
+  const us = UI.g.ships.filter(u => !u.dead && u.owner === UI.me && !u.derelict && u.grp === i);
   if (!us.length) { toast(L('Gruppe {0} ist leer. Lange drücken speichert die Auswahl.', i)); return; }
   setSel(us); SND.play('click');
   if (UI.grpLast === i && performance.now() - UI.grpT < 500) { let cx = 0, cy = 0; for (const u of us) { cx += u.x; cy += u.y; } R.center(cx / us.length, cy / us.length); }
@@ -220,7 +230,6 @@ function grpSelect(i) {
 function grpAssign(i) {
   const us = selShips();
   if (!us.length) { toast(L('Erst Schiffe wählen')); return; }
-  for (const u of UI.g.ships) if (!u.dead && u.owner === UI.me && u.grp === i && !UI.sel.has(u.id)) u.grp = 0;
   issue({ t: 'group', u: ids(us), n: i });
   toast(L('Gruppe {0} gespeichert: {1} Schiffe', i, us.length), 'good'); SND.play('click'); hudGroups();
 }
@@ -341,7 +350,7 @@ function initInput() {
         gest = { k: 'pend', moved: false };
         /* Finger still halten: Angriffsmarsch dorthin (mit bewaffneter Auswahl), sonst Zielinfo */
         const gq = gest;
-        gq.tm = setTimeout(() => { if (gest !== gq || gq.moved || PT.size !== 1) return; gq.held = true; const us = selShips().filter(u => armed(u)); const w = R.s2w(x, y); const hit = pickAt(w.x, w.y); if (us.length && UI.mode === 'normal' && (!hit || hit.k === 3)) { orderMove(us, w.x, w.y, true); buzz(18); } else if (hit && UI.mode === 'normal') { gq.tip = true; tipShow(objTip(hit)); buzz(10); setTimeout(tipHide, 3800); } }, 480);
+        gq.tm = setTimeout(() => { if (gest !== gq || gq.moved || PT.size !== 1) return; gq.held = true; const us = selShips().filter(fleetMember); const w = R.s2w(x, y); const hit = pickAt(w.x, w.y); if (us.length && UI.mode === 'normal' && (!hit || hit.k === 3)) { orderMove(us, w.x, w.y, true); buzz(18); } else if (hit && UI.mode === 'normal') { gq.tip = true; tipShow(objTip(hit)); buzz(10); setTimeout(tipHide, 3800); } }, 480);
       }
     } else if (PT.size === 2) {
       const [a, b] = [...PT.values()];
@@ -441,7 +450,7 @@ function initInput() {
     e.preventDefault();
     if (e.pointerType === 'mouse' && e.button === 2) { const us = selShips(); if (us.length) { const [x, y] = miniPos(e); orderMove(us, x, y, e.ctrlKey); } return; }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    try { mini.setPointerCapture(e.pointerId); } catch (er) { /* egal */ } mini._d = true; jump(e);
+    try { mini.setPointerCapture(e.pointerId); } catch (er) { /* egal */ } mini._d = true; jump(e); tutorialGesture('mini');
   });
   mini.addEventListener('pointermove', e => { if (mini._d) jump(e); });
   mini.addEventListener('pointerup', () => { mini._d = false; });
@@ -465,7 +474,7 @@ function initInput() {
     else if (code === 'Home' || code === 'Backspace') { const b = anyBldg(UI.g, UI.me); if (b) R.center(b.x, b.y); e.preventDefault(); }
     else if (code === 'NumpadAdd' || k === '+') R.zoomAt(R.cssW / 2, R.cssH / 2, 1.15);
     else if (code === 'NumpadSubtract' || k === '-') R.zoomAt(R.cssW / 2, R.cssH / 2, 1 / 1.15);
-    else if (k === 'a' && (e.ctrlKey || e.metaKey)) { const all = UI.g.ships.filter(u => u.owner === UI.me && !u.dead && armed(u)); if (all.length) setSel(all); e.preventDefault(); }
+    else if (k === 'a' && (e.ctrlKey || e.metaKey)) { const all = UI.g.ships.filter(u => u.owner === UI.me && fleetMember(u)); if (all.length) setSel(all); e.preventDefault(); }
     else if (mod) return;
     else if (k === 'h') doStop();
     else if (k === 'g') toggleHold();
@@ -492,11 +501,11 @@ const STANCES = ['Offensiv', 'Defensiv', 'Feuer halten', 'Vorsichtig'], STANCE_H
 function toggleFireMode() { const us = selShips().filter(u => armed(u)); if (!us.length) return; const v = us.every(u => u.fm === 1) ? 0 : 1; issue({ t: 'fmode', u: ids(us), v }); toast(v ? L('Lahmlegen: Antrieb, Waffen und Schilde ausschießen, dann entern') : L('Zerstören: Ziele werden vernichtet')); SND.play('click'); hudCmds(); }
 function cycleStance() { const us = selShips(); if (!us.length) return; const v = ((us[0].stance | 0) + 1) % 4; issue({ t: 'stance', u: ids(us), v }); toast(L(STANCES[v]) + ': ' + L(STANCE_HINT[v])); SND.play('click'); hudCmds(); }
 /* Fassung 22: dritte Formation »Rollen« (sim.js roleSlots) */
-const FORMS = { wedge: ['⋀', 'Keil', 'Formation: Keil'], line: ['≡', 'Linie', 'Formation: Linie'], roles: ['▦', 'Rollen', 'Formation: Rollen – Schwere vorn, Artillerie und Träger hinten, Schnelle an den Flanken'] };
-function cycleForm() { UI.form = UI.form === 'wedge' ? 'line' : UI.form === 'line' ? 'roles' : 'wedge'; toast(L(FORMS[UI.form][2])); SND.play('click'); hudCmds(); }
+const FORMS = { range: ['↔', 'Distanz', 'Formation nach Reichweite'], wedge: ['⋀', 'Keil', 'Formation: Keil'], line: ['≡', 'Linie', 'Formation: Linie'], roles: ['▦', 'Rollen', 'Formation: Rollen – Schwere vorn, Artillerie und Träger hinten, Schnelle an den Flanken'] };
+function cycleForm() { UI.form = UI.form === 'wedge' ? 'line' : UI.form === 'line' ? 'roles' : UI.form === 'roles' ? 'range' : 'wedge'; toast(L(FORMS[UI.form][2])); SND.play('click'); hudCmds(); }
 /* Fassung 22: Begleiten (dann Ziel antippen) und Rückzug bei Schaden je Schiff */
 function startEscort() { const us = selShips(); if (!us.length) return; if (UI.mode === 'escort') { endMode(); hudCmds(); return; } UI.mode = 'escort'; showInfo(L('Begleiten: eigenes Schiff oder eigene Station antippen'), 3000); hudCmds(); SND.play('click'); }
-function toggleAutoRet() { const us = selShips().filter(u => armed(u)); if (!us.length) return; const on = !us.every(u => u.autoRet); issue({ t: 'autoRet', u: ids(us), on }); toast(L(on ? 'Rückzug bei Schaden: an – unter 30 % Hülle zur Werft, repariert zurück' : 'Rückzug bei Schaden: aus')); SND.play('click'); hudCmds(); }
+function toggleAutoRet() { const us = selShips().filter(fleetMember); if (!us.length) return; const on = !us.every(u => u.autoRet); issue({ t: 'autoRet', u: ids(us), on }); toast(L(on ? 'Rückzug bei Schaden: an – unter 30 % Hülle zur Werft, repariert zurück' : 'Rückzug bei Schaden: aus')); SND.play('click'); hudCmds(); }
 /* Fassung 39: Schiff mit Namen (Großkampfschiffe, Helden der Legion) für Meldungen und Karten */
 function shipLabel(type, nm) { const d = SHIPS[type]; return (d ? L(d.name) : '') + (nm ? ' ' + qt(L(nm)) : ''); }
 /* Fassung 22: Rangboni als Text (Auswahlkarte und Hinweis) */
@@ -511,16 +520,33 @@ function toggleBox() { UI.boxMode = !UI.boxMode; if (UI.boxMode) showInfo(L('Aus
 /* Fähigkeiten der Auswahl: je Kennung einmal, bereit wenn mindestens ein Schiff sie zünden kann */
 function selAbils(us) {
   const g = UI.g, m = new Map();
-  const cnt = {}; for (const u of us) if (u.def.merge) cnt[u.type] = (cnt[u.type] || 0) + 1;
+  const cnt = {}; for (const u of us) if (!u.dead && !u.derelict && u.def.merge) cnt[u.type] = (cnt[u.type] || 0) + 1;
   if (Object.values(cnt).some(n => n >= 3)) m.set('merge', { id: 'merge', ready: true, cd: 0 });
-  for (const u of us) { if (u.derelict) continue; for (const id of shipAbils(g, u)) { const e = m.get(id) || { id, ready: false, cd: 1e9 }; const cd = u.abcd[id] > 0 ? u.abcd[id] : 0; if (!cd) e.ready = true; e.cd = Math.min(e.cd, cd); m.set(id, e); } }
+  for (const u of us) {
+    if (u.dead || u.derelict) continue;
+    for (const id of shipAbils(g, u)) {
+      const e = m.get(id) || { id, ready:false, cd:Infinity, available:0, total:0 };
+      const cd = Math.max(0, u.abcd[id] || 0);
+      e.total++;
+      if (!cd && ABIL[id].mut) {
+        const c = mutationCost(g, u, ABIL[id]), p = g.players[u.owner];
+        if (!e.source) e.source = u.def;
+        if (c && (e.ice || 0) + c.ice <= p.ice && (e.cp || 0) + c.cp + p.cpUse + p.queued <= p.cpMax) {
+          e.ice = (e.ice || 0) + c.ice; e.cp = (e.cp || 0) + c.cp;
+          e.ready = true; e.available++;
+        }
+      } else if (!cd) { e.ready=true; e.available++; }
+      e.cd=Math.min(e.cd,cd);
+      m.set(id,e);
+    }
+  }
   return [...m.values()];
 }
 function useAbility(id) {
   const us = selShips();
   if (!us.length) return;
   if (id === 'board') { if (UI.mode === 'board') { endMode(); hudCmds(); return; } UI.mode = 'board'; showInfo(L('Entern: Ziel antippen'), 3000); hudCmds(); SND.play('click'); return; }
-  if (id === 'bind') { if (UI.mode === 'abt') { endMode(); hudCmds(); return; } UI.mode = 'abt'; UI.abId = id; showInfo(L('Übernahme: angeschlagenes feindliches Schiff antippen'), 3000); hudCmds(); SND.play('click'); return; }
+  if (id === 'bind') { if (UI.mode === 'abt') { endMode(); hudCmds(); return; } UI.mode = 'abt'; UI.abId = id; showInfo(L('Übernahme: angeschlagenes feindliches Schiff antippen') + ' · ≤ ' + Math.round(100 * Math.max(0, ...us.filter(u => shipAbils(UI.g, u).includes('bind') && !(u.abcd.bind > 0)).map(u => bindAt(UI.g, u)))) + ' %', 3000); hudCmds(); SND.play('click'); return; }
   if (id === 'merge') { const r = issue({ t: 'merge', u: ids(us) }); if (r) { toast(L(r), 'warn'); SND.play('err'); } else { SND.play('upgrade'); hudSel(); } return; }
   const r = issue({ t: 'ab', u: ids(us), id });
   if (r) { toast(L(r), 'warn'); SND.play('err'); } else { SND.play('order'); hudCmds(true); }
@@ -539,16 +565,18 @@ function cycleSub() {
 const SUB_HINT = { drive: 'Das Ziel wird langsam und kann nicht fliehen', wpn: 'Das Ziel lädt dreimal so langsam nach', shield: 'Schilde laden nicht mehr (Mars: Panzerung wirkt schwächer)', sensor: 'Das Ziel sieht kaum noch etwas', life: 'Die Crew schwindet, das Schiff wird zum Wrack' };
 function startSuper() {
   const b = UI.selB ? UI.g.byId.get(UI.selB) : null;
-  if (!b || b.role !== 'super') return;
+  if (!b || b.role !== 'super' || b.dead || b.owner !== UI.me || !b.done) return;
+  if (b.off) { toast(L('Kein Netz'), 'warn'); return; }
   if (b.charge < 1) { toast(L('Lädt: {0} %', Math.round(b.charge * 100)), 'warn'); SND.play('err'); return; }
-  UI.mode = 'super'; UI.superTgt = null;
-  showInfo(L('{0}: Zielpunkt antippen, dann »Feuern«', L(BLDG[UI.P.faction].super.name)), 4000);
+  UI.mode = 'super'; UI.superTgt = null; UI.superSource = b.id;
+  showInfo(L('{0}: Zielpunkt antippen, dann »Feuern«', L(b.def.name)), 4000);
   hudCmds(); SND.play('click');
 }
 function confirmSuper() {
   const t = UI.superTgt;
   if (!t) { toast(L('Erst einen Zielpunkt antippen'), 'warn'); SND.play('err'); return; }
-  const r = issue({ t: 'super', x: t.x, y: t.y });
+  if (!UI.superSource || UI.selB !== UI.superSource) { endMode(); hudCmds(true); return; }
+  const r = issue({ t: 'super', b: UI.superSource, x: t.x, y: t.y });
   if (r) { toast(L(r), 'warn'); SND.play('err'); return; }
   SND.play('super'); endMode(); hudCmds();
 }
@@ -597,12 +625,12 @@ function confirmDoctrine() {
   if (r) { toast(L(r), 'warn'); SND.play('err'); return; }
   SND.play('upgrade'); closeDoctrine();
 }
-function cmdBtn(txt, sub, fn, tip, cls) {
+function cmdBtn(txt, sub, fn, tip, cls, alt) {
   const b = document.createElement('button');
   /* sub: deutscher Name der Taste (Schlüssel für die Ausbildung), angezeigt wird die Übersetzung */
   b.className = 'key ' + (cls || ''); b.innerHTML = esc(txt) + (sub ? '<small>' + esc(L(sub)) + '</small>' : '');
   if (sub) b.dataset.k = 'cmd:' + sub;
-  bindHold(b, fn, tip ? () => '<h4>' + esc(txt) + '</h4><p>' + esc(L(tip)) + '</p>' : null);
+  bindHold(b, fn, tip ? () => '<h4>' + esc(txt) + '</h4><p>' + esc(L(tip)) + '</p>' : null, alt);
   return b;
 }
 /* Fassung 25: Fähigkeitsleiste sitzt über der Befehlsleiste; überdeckt sie die Auswahlkarte (Hochformat), rückt sie darüber */
@@ -620,7 +648,7 @@ function hudCmds(force) {
   const us = selShips(), b = UI.selB ? UI.g.byId.get(UI.selB) : null;
   /* nur neu aufbauen, wenn sich etwas ändert: Ein laufender Fingerdruck soll seine Taste behalten */
   const abs = selAbils(us), so = UI.selS ? UI.g.byId.get(UI.selS) : null;
-  const sig = [UI.mode, so ? so.id + ':' + so.owner + ':' + (so.mode || '') + ':' + (so.state || '') : '', UI.boxMode, UI.form, us.length, us.length ? us[0].stance : '', us.every(u => u.hold), us.some(u => armed(u)), b ? b.id + ':' + b.lv + ':' + (b.upg ? 1 : 0) + ':' + b.done + ':' + (b.done && b.lv < 3 && canPay(UI.P, b.def.lv[b.lv].cost)) + ':' + (b.role === 'super' ? (b.charge >= 1 ? 1 : 0) : '') + ':' + (b.role === 'base' && UI.P.docAsk && !UI.P.doctrine ? 1 : 0) : '', UI.place ? UI.place.ok + ':' + (UI.place.row ? 1 : 0) + ':' + (UI.place.n || 0) : '', UI.askSell && performance.now() - UI.askSellT < 4000 ? UI.askSell : 0, UI.subAim, abs.map(a => a.id + (a.ready ? 1 : 0) + Math.round(a.cd * 2)).join(','), us.length ? us.every(u => u.auto) : '', UI.superTgt ? 1 : 0, us.length ? us.every(u => u.autoRet) : '', refitSig(us)].join('|');
+  const sig = [UI.mode, us.some(u => !!u.cocoon), b && !!b.off, so ? so.id + ':' + so.owner + ':' + (so.k===5&&!!gatePeer61(UI.g,UI.me,so)) + ':' + (so.mode || '') + ':' + (so.state || '') : '', UI.boxMode, UI.form, us.length, us.length ? us[0].stance : '', us.every(u => u.hold), us.some(u => armed(u)), b ? b.id + ':' + b.lv + ':' + (b.upg ? 1 : 0) + ':' + b.done + ':' + (b.done && b.lv < 3 && canPay(UI.P, b.def.lv[b.lv].cost)) + ':' + (b.role === 'super' ? (b.charge >= 1 ? 1 : 0) : '') + ':' + (b.role === 'base' && UI.P.docAsk && !UI.P.doctrine ? 1 : 0) : '', UI.place ? UI.place.ok + ':' + (UI.place.row ? 1 : 0) + ':' + (UI.place.n || 0) : '', UI.askSell && performance.now() - UI.askSellT < 4000 ? UI.askSell : 0, UI.subAim, abs.map(a => [a.id,a.available,a.total,Math.ceil(a.cd)].join(':')).join(','), us.length ? us.every(u => u.auto) : '', UI.superTgt ? 1 : 0, us.length ? us.every(u => u.autoRet) : '', refitSig(us)].join('|');
   if (!force && box._sig === sig) return;
   box._sig = sig;
   box.textContent = '';
@@ -636,6 +664,7 @@ function hudCmds(force) {
     return;
   }
   box.appendChild(cmdBtn(UI.boxMode ? '▣' : '▢', 'Auswahl', toggleBox, 'Rahmen ziehen statt Karte verschieben', UI.boxMode ? 'on' : ''));
+  if(so&&so.k===5&&gatePeer61(UI.g,UI.me,so))box.appendChild(cmdBtn('⇥','Partner',()=>{const q=gatePeer61(UI.g,UI.me,so);if(q)navFocus61(UI.g,UI.me,q,q.r)},'Partner'));
   if (so && so.k === 5 && so.owner === UI.me && so.state === 'active') {
     for (const [m, ic, nm, tip] of [['bridge', '⇄', 'Brücke', 'Brücke: jeder kann durch das Tor zum Partnertor springen'], ['lock', '⛨', 'Sperre', 'Sperre: nur deine Schiffe und Verbündete springen'], ['lance', '☄', 'Lanze', 'Lanze: lädt zwei Minuten, dann trifft ein Energiestoß alles am Partnertor. Nach dreimal überlastet das Tor (Torsturm).']])
       box.appendChild(cmdBtn(ic, nm, () => { const r = issue({ t: 'gate', id: so.id, mode: m }); if (r) { toast(L(r), 'warn'); SND.play('err'); } else { SND.play('click'); hudSel(); } }, tip, so.mode === m ? 'on' : ''));
@@ -647,6 +676,11 @@ function hudCmds(force) {
     const war = us.some(u => armed(u));
     if (war) box.appendChild(cmdBtn('➶', 'Vorstoß', startAmove, 'Angriffsmarsch: fliegt zum Ziel und greift alles auf dem Weg an', UI.mode === 'amove' ? 'on' : ''));
     if (us.some(u => u.def.art)) box.appendChild(cmdBtn('✹', 'Feuer auf Stelle', () => { if (UI.mode === 'artpos') { endMode(); hudCmds(); return; } UI.mode = 'artpos'; showInfo(L('Feuer auf Stelle: Punkt auf der erkundeten Karte antippen'), 3000); hudCmds(); }, 'Artillerie beschießt eine Stelle auf der erkundeten Karte, auch ohne Sicht – bis zum nächsten Befehl', UI.mode === 'artpos' ? 'on' : ''));
+    if (us.some(u => u.cocoon)) box.appendChild(cmdBtn('✕', 'Kokon', () => {
+      const r = issue({ t: 'cancelMutation', u: ids(selShips().filter(u => u.cocoon)) });
+      if (r) toast(L(r), 'warn');
+      hudCmds(true);
+    }, L('Kokon') + ' · ' + L('Abbrechen'), 'warn'));
     box.appendChild(cmdBtn('■', 'Halt', doStop, 'Anhalten und Befehl aufheben'));
     if (us.some(canExplore)) box.appendChild(cmdBtn('◎', 'Erkunden', doExplore, 'Erkunden: fliegt selbständig unerkundete Gebiete ab, mehrere Erkunder teilen sich die Karte auf; bei schwerem Schaden zurück zur Basis', us.every(u => !canExplore(u) || u.o.t === 'explore') ? 'on' : ''));
     box.appendChild(cmdBtn('⌂', 'Stellung', toggleHold, 'Stellung halten: bleibt stehen, schießt nur in Reichweite', us.every(u => u.hold) ? 'on' : ''));
@@ -654,13 +688,20 @@ function hudCmds(force) {
     if (war) { const crip = us.filter(u => armed(u)).every(u => u.fm === 1); box.appendChild(cmdBtn(crip ? '⚡' : '✸', crip ? 'Lahmlegen' : 'Zerstören', toggleFireMode, 'Feuermodus (F): Zerstören oder Lahmlegen. Lahmgelegte Schiffe treiben manövrierunfähig, werden nicht weiter beschossen und können geentert werden; das dauert länger als Zerstören.', crip ? 'on' : '')); }
     if (war) box.appendChild(cmdBtn('↶', 'Rückzug', toggleAutoRet, 'Rückzug bei Schaden (je Schiff, unabhängig von der Haltung): unter 30 % Hülle zur nächsten Werft, nach der Reparatur zurück', 'ret' + (us.every(u => !armed(u) || u.autoRet) ? ' on' : '')));
     box.appendChild(cmdBtn('⛨', 'Begleiten', startEscort, 'Begleiten: dann ein eigenes Schiff oder eine Station antippen. Die Auswahl folgt in lockerem Ring und wehrt Feinde in seiner Nähe ab.', UI.mode === 'escort' ? 'on' : ''));
-    if (us.length > 1) box.appendChild(cmdBtn(FORMS[UI.form][0], FORMS[UI.form][1], cycleForm, 'Formation für Bewegungsbefehle: Keil, Linie oder Rollen'));
+    if (us.length > 1) box.appendChild(cmdBtn(FORMS[UI.form][0], FORMS[UI.form][1], cycleForm, 'Formation ausrichten', '', chooseForm61));
+    if(UI.mode==='normal')box.appendChild(cmdBtn('⌖','Kurs',routes61,'Kurs'));
     if (war) box.appendChild(cmdBtn(UI.subAim ? SUB_ICON[UI.subAim] : '◌', UI.subAim ? SUB_NAMES[UI.subAim] : 'Ziel', cycleSub, 'Subsystem anvisieren: Der nächste Angriffsbefehl beschießt gezielt Antrieb, Waffen, Schilde, Sensoren oder Lebenserhaltung des Ziels. Hüllenschaden sinkt dabei.', 'sub' + (UI.subAim ? ' on' : '')));
     for (const a of abs) {
       const A = ABIL[a.id], cdw = a.cd > 0 ? Math.round((1 - a.cd / A.cd) * 100) : 100;
       const el = cmdBtn(A.icon, A.name, () => useAbility(a.id), null, 'ab' + (a.ready ? '' : ' cd') + ((UI.mode === 'board' && a.id === 'board') || (UI.mode === 'abt' && a.id === UI.abId) ? ' on' : ''));
       el.innerHTML = '<span class="big">' + A.icon + '</span><small>' + esc(L(A.short || A.name)) + '</small><i class="cdb" style="width:' + cdw + '%"></i>';
-      bindHold(el, () => useAbility(a.id), () => '<h4>' + A.icon + ' ' + esc(L(A.name)) + '</h4><div class="cost">' + (A.mut ? costTxt({ ice: Math.max(0, shipCost(UI.P, SHIPS[A.mut]).ice - shipCost(UI.P, us[0].def).ice), ore: 0 }) + ' · ' + L('Kokon') + ' ' + Math.round(A.dur * UI.P.tfx.mutT) + ' s' : L('Abklingzeit') + ' ' + A.cd + ' s' + (A.dur ? ' · ' + L('Dauer') + ' ' + A.dur + ' s' : '') + (A.r ? ' · ' + L('Umkreis') + ' ' + A.r : '')) + '</div><p>' + esc(L(A.desc)) + '</p>' + (A.mut ? shipTip(SHIPS[A.mut]) : '') + (a.ready ? '' : '<p class="req">' + L('Bereit in {0} s', Math.ceil(a.cd)) + '</p>'));
+      if (a.total > 1 || !a.ready) {
+        const tag=document.createElement('span');
+        tag.className='fleetCd';
+        tag.textContent=a.ready || A.mut ? a.available+'/'+a.total : Math.ceil(a.cd)+'s';
+        el.appendChild(tag);
+      }
+      bindHold(el, () => useAbility(a.id), () => '<h4>' + A.icon + ' ' + esc(L(A.name)) + '</h4><div class="cost">' + (A.mut ? costTxt({ ice: Math.max(0, shipCost(UI.P, SHIPS[A.mut]).ice - shipCost(UI.P, a.source || us[0].def).ice), ore: 0 }) + ' · ' + L('Kokon') + ' ' + Math.round(A.dur * UI.P.tfx.mutT) + ' s' : L('Abklingzeit') + ' ' + A.cd + ' s' + (A.dur ? ' · ' + L('Dauer') + ' ' + A.dur + ' s' : '') + (A.r ? ' · ' + L('Umkreis') + ' ' + A.r : '')) + '</div><p>' + esc(L(A.desc)) + '</p>' + (A.mut ? shipTip(SHIPS[A.mut]) : '') + (a.ready ? '' : '<p class="req">' + (A.mut ? L('Mutation nicht möglich: Biomasse, Brutgrube oder Kommandopunkte fehlen') : L('Bereit in {0} s', Math.ceil(a.cd))) + '</p>'));
       ab.appendChild(el);
     }
     if (abs.length) { ab.hidden = false; requestAnimationFrame(abilsPlace); ab.appendChild(cmdBtn('A', 'Auto', toggleAuto, 'Auto: Das Schiff setzt seine Fähigkeiten selbst ein, wenn es sich lohnt', us.every(u => u.auto) ? 'on' : '')); }
@@ -668,9 +709,9 @@ function hudCmds(force) {
   } else if (b && b.owner === UI.me) {
     if (b.role === 'super' && b.done) {
       if (UI.mode === 'super') {
-        box.appendChild(cmdBtn('✓', 'Feuern', confirmSuper, b.def.role === 'super' && UI.P.faction === 'alliance' ? 'Alle Schiffe am Tor zum markierten Punkt versetzen' : 'Masse auf den markierten Punkt abfeuern', UI.superTgt ? 'arm' : 'off'));
+        box.appendChild(cmdBtn('✓', 'Feuern', confirmSuper, b.def.desc, UI.superTgt && !b.off && b.charge >= 1 ? 'arm' : 'off'));
         box.appendChild(cmdBtn('✕', 'Abbruch', () => { endMode(); hudCmds(); }, 'Zielwahl abbrechen', 'warn'));
-      } else box.appendChild(cmdBtn('☄', b.def.name, startSuper, () => '<h4>' + esc(L(b.def.name)) + '</h4><p>' + esc(L(b.def.desc)) + '</p><p class="req">' + (b.charge >= 1 ? L('Bereit. Tippen, dann Ziel auf der Karte wählen.') : L('Lädt: {0} %', Math.round(b.charge * 100))) + '</p>', b.charge >= 1 ? 'arm' : 'off'));
+      } else box.appendChild(cmdBtn('☄', b.def.name, startSuper, b.off ? 'Kein Netz' : b.def.desc, !b.off && b.charge >= 1 ? 'arm' : 'off'));
     }
     if (b.role === 'base' && b.done && UI.P.docAsk && !UI.P.doctrine) box.appendChild(cmdBtn('✦', 'Doktrin', openDoctrine, 'Doktrin wählen: dauerhafte Boni, ein Schiff und eine Flaggschiff-Fähigkeit', 'arm'));
     if (b.role === 'base' && b.done && UI.P.etechAsk) box.appendChild(cmdBtn('◈', 'Archiv', openEtech, 'Erbauer-Technologie aus dem Archiv wählen', 'arm'));
@@ -756,14 +797,19 @@ function bldgTip(def) {
   const l = def.lv[0];
   return '<h4>' + esc(L(def.name)) + '</h4><div class="cost">' + costTxt(l.cost) + ' · ' + l.time + ' s</div><p>' + esc(L(def.desc)) + '</p>' + (def.role === 'base' ? '<p class="fine">' + L('Außenbasis: ein Bauschiff kann weitere Kommandobasen überall auf der Karte errichten, auch fern der eigenen Stationen. Um sie herum lässt sich wieder bauen.') + '</p>' : '') + '<p class="fine">' + L('Hülle') + ' ' + l.hull + (l.shield ? ' · ' + L('Schild') + ' ' + l.shield : '') + (l.armor ? ' · ' + L('Panzerung') + ' ' + l.armor : '') + (l.energy ? ' · ' + L('Energie') + ' ' + (l.energy > 0 ? '+' : '') + l.energy : '') + (l.cp ? ' · ' + L('Kommando') + ' +' + l.cp : '') + '</p>';
 }
+function labStatus(g, p) {
+  if (!p.research || p.research.lab) return L('Forschung läuft');
+  const t = techDef(p.faction, p.research.id);
+  return L('Pause') + ' · ' + L('Benötigt Labor Stufe ') + ROMAN[t.lv] + (hasBldg(g, p.id, 'lab', true)?.off ? ' · ' + L('Kein Netz') : '');
+}
 function hudBuild(force) {
   const box = $('build'), items = $('items'), tabs = $('tabs');
   const us = selShips(), b = UI.selB ? UI.g.byId.get(UI.selB) : null, g = UI.g, P = UI.P;
   const builder = us.find(u => u.def.build);
   let sig = '';
   if (builder && !us.some(u => armed(u))) sig = 'b|' + UI.tab + '|' + Object.values(BLDG[P.faction]).map(d => (buildReq(g, UI.me, d.role) || '') + (canPay(P, d.lv[0].cost) ? 1 : 0)).join(',');
-  else if (b && b.owner === UI.me && b.role === 'yard' && b.done) sig = 'y|' + b.id + '|' + b.lv + '|' + b.q.map(q => q.id).join(',') + '|' + Math.round(b.qp * 20) + '|' + Object.values(SHIPS).filter(d => d.f === P.faction).map(d => (trainReq(g, UI.me, d.id) || '') + (canPay(P, shipCost(P, d)) ? 1 : 0)).join(',');
-  else if (b && b.owner === UI.me && b.role === 'lab' && b.done) sig = 'l|' + b.id + '|' + b.lv + '|' + (P.research ? P.research.id + Math.round(P.research.prog * 20) : '') + '|' + TECH[P.faction].map(t => (P.tech[t.id] ? 1 : 0) + (canPay(P, t.cost) ? 1 : 0)).join(',');
+  else if (b && b.owner === UI.me && b.role === 'yard' && b.done) sig = 'y|' + b.id + '|' + !!b.off + '|' + emergencyYard(g, b) + '|' + b.lv + '|' + b.q.map(q => q.id).join(',') + '|' + Math.round(b.qp * 20) + '|' + Object.values(SHIPS).filter(d => d.f === P.faction).map(d => (trainReq(g, UI.me, d.id) || '') + (canPay(P, shipCost(P, d)) ? 1 : 0)).join(',');
+  else if (b && b.owner === UI.me && b.role === 'lab' && b.done) sig = 'l|' + b.id + '|' + !!b.off + '|' + b.lv + '|' + labLevel(g, UI.me) + '|' + (P.research ? P.research.lab + ':' + P.research.id + Math.round(P.research.prog * 20) : '') + '|' + TECH[P.faction].map(t => (P.tech[t.id] ? 1 : 0) + (canPay(P, t.cost) ? 1 : 0)).join(',');
   if (!force && box._sig === sig) return;
   box._sig = sig;
   items.textContent = ''; tabs.textContent = '';
@@ -785,7 +831,7 @@ function hudBuild(force) {
     box.hidden = false;
     const list = Object.values(SHIPS).filter(d => d.f === P.faction && !d.hidden);
     for (const d of list) {
-      const why = trainReq(g, UI.me, d.id) || (b.lv < d.yard ? 'Benötigt Werft Stufe ' + ROMAN[d.yard] : null), afford = canPay(P, shipCost(P, d)), n = b.q.filter(q => q.id === d.id).length;
+      const why = (yardOffline(g, b, d) && 'Kein Netz') || trainReq(g, UI.me, d.id) || (b.lv < d.yard ? 'Benötigt Werft Stufe ' + ROMAN[d.yard] : null), afford = canPay(P, shipCost(P, d)), n = b.q.filter(q => q.id === d.id).length;
       const extra = (n ? '<span class="q">' + n + '</span>' : '') + (b.q.length && b.q[0].id === d.id ? '<span class="pb"><i style="width:' + Math.round(b.qp * 100) + '%"></i></span>' : '') + (why ? '<span class="lock">' + esc(L(why)) + '</span>' : '');
       /* Fassung 22: Doppeltippen/Umschalt-Klick reiht 5 ein, Tippen auf die Zahl oder Rechtsklick nimmt eines heraus (play.js) */
       const ro = shipRoleIcon(d), el = itemBtn(L(d.name), shipCost(P, d), e => plTrain(b, d, e), () => shipTip(d), extra + '<span class="role">' + ro[0] + '</span>');
@@ -800,7 +846,7 @@ function hudBuild(force) {
   if (b && b.owner === UI.me && b.role === 'lab' && b.done) {
     box.hidden = false;
     const t0 = document.createElement('div'); t0.className = 'fine'; t0.style.margin = '0';
-    t0.textContent = P.research ? L('Forschung läuft') + ': ' + L(techDef(P.faction, P.research.id).name) + ' ' + Math.round(P.research.prog * 100) + ' %' : L('Forschung: eine Technologie zugleich. Labor Stufe II und III schalten weitere frei.');
+    t0.textContent = P.research ? labStatus(g, P) + ': ' + L(techDef(P.faction, P.research.id).name) + ' ' + Math.round(P.research.prog * 100) + ' %' : L('Forschung: eine Technologie zugleich. Labor Stufe II und III schalten weitere frei.');
     tabs.appendChild(t0);
     for (const t of TECH[P.faction]) {
       const done = !!P.tech[t.id], why = done ? null : researchReq(g, UI.me, t.id), afford = canPay(P, t.cost), run = P.research && P.research.id === t.id;
@@ -823,7 +869,7 @@ function hudSel() {
   if (so) {
     const g = UI.g;
     if (so.k === 5) {
-      const pair = g.byId.get(so.pair), st = so.state === 'active' ? L('Aktiv') + ' · ' + L({ bridge: 'Brücke', lock: 'Sperre', lance: 'Lanze' }[so.mode]) : so.state === 'flicker' ? L('Flackernd') + (gateOpen(g, so, UI.me) ? ' · ' + L('offen!') : ' · ' + L('öffnet in {0} s', Math.ceil(50 - (g.time % 50)))) : L('Tot');
+      const pair = gatePeer61(g,UI.me,so), st = so.state === 'active' ? L('Aktiv') + ' · ' + L({ bridge: 'Brücke', lock: 'Sperre', lance: 'Lanze' }[so.mode]) : so.state === 'flicker' ? L('Flackernd') + (gateOpen(g, so, UI.me) ? ' · ' + L('offen!') : ' · ' + L('öffnet in {0} s', Math.ceil(50 - (g.time % 50)))) : L('Tot');
       h += '<h3><span>' + L('Sprungtor') + '</span><span>' + (so.owner >= 0 ? esc(pname(so.owner)) : '') + '</span></h3>';
       h += '<div class="sub">' + st + (pair ? ' · ' + L('Partner') + ' ' + Math.round(hyp(pair.x - so.x, pair.y - so.y) / 100) * 100 + ' ' + L('entfernt') : '') + '</div>';
       if (so.prog > 0) h += '<div class="bar prog"><i style="width:' + Math.round(so.prog * 100) + '%"></i></div><div class="sub">' + (so.by >= 0 ? esc(pname(so.by)) : '') + ' ' + L('hält das Tor') + ' ' + Math.round(so.prog * 100) + ' %</div>';
@@ -851,10 +897,11 @@ function hudSel() {
     if (b.shieldMax || b.give) h += '<div class="bar sh"><i style="width:' + Math.round(((b.shield || 0) + (b.give || 0)) / ((b.shieldMax || 0) + (b.givep || 0)) * 100) + '%"></i></div><div class="sub">' + L('Schild') + ' ' + Math.round((b.shield || 0) + (b.give || 0)) + ' / ' + Math.round((b.shieldMax || 0) + (b.givep || 0)) + '</div>';
     if (!b.done) h += '<div class="bar prog"><i style="width:' + Math.round(b.prog * 100) + '%"></i></div><div class="sub">' + (b.bld ? L('Im Bau') + ' ' + Math.round(b.prog * 100) + ' %' : L('Wartet auf ein Bauschiff')) + (b.fast ? ' · ' + L('Fundament: baut 50 % schneller') : '') + '</div>';
     if (b.upg) h += '<div class="bar prog"><i style="width:' + Math.round(b.upg.prog * 100) + '%"></i></div><div class="sub">' + L('Ausbau auf Stufe') + ' ' + ROMAN[b.lv + 1] + ' ' + Math.round(b.upg.prog * 100) + ' %</div>';
-    if (b.role === 'yard' && b.q.length) h += '<div class="sub">' + L('Baut') + ': ' + b.q.map(q => L(SHIPS[q.id].name)).join(', ') + '</div>';
+    if (b.done && b.off) h += '<div class="sub" style="color:var(--acc2)">' + L('Kein Netz') + ' · ' + (emergencyYard(g, b) ? L('Wiederaufbauen') + ' · ' + L('Bauschiff') : L('Pause')) + '</div>';
+    if (b.role === 'yard' && b.q.length) h += '<div class="sub">' + L(yardOffline(g, b, SHIPS[b.q[0].id]) ? 'Pause' : 'Baut') + ': ' + b.q.map(q => L(SHIPS[q.id].name)).join(', ') + '</div>';
     if (b.role === 'refinery' && b.done) h += '<div class="sub">' + L('Andockplätze') + ' ' + b.docks + '/' + lv.docks + ' <span class="docks">' + Array.from({ length: lv.docks }, (_, i) => i < b.docks ? '<i data-on="1"></i>' : '<i></i>').join('') + '</span>' + (b.lv < 3 ? ' · ' + L('Stufe {0}: {1}', ROMAN[b.lv + 1], b.def.lv[b.lv].docks) : '') + '</div>'; /* Fassung 22 */
-    if (b.role === 'lab' && b.done && UI.P.research && b.owner === UI.me) h += '<div class="bar prog"><i style="width:' + Math.round(UI.P.research.prog * 100) + '%"></i></div><div class="sub">' + L('Forscht') + ': ' + L(techDef(UI.P.faction, UI.P.research.id).name) + '</div>';
-    if (b.role === 'super' && b.done) h += '<div class="bar charge"><i style="width:' + Math.round(b.charge * 100) + '%"></i></div><div class="sub">' + (b.charge >= 1 ? L('Bereit') : L('Lädt') + ' ' + Math.round(b.charge * 100) + ' %') + '</div>';
+    if (b.role === 'lab' && b.done && UI.P.research && b.owner === UI.me) h += '<div class="bar prog"><i style="width:' + Math.round(UI.P.research.prog * 100) + '%"></i></div><div class="sub">' + labStatus(g, UI.P) + ': ' + L(techDef(UI.P.faction, UI.P.research.id).name) + '</div>';
+    if (b.role === 'super' && b.done) h += '<div class="bar charge"><i style="width:' + Math.round(b.charge * 100) + '%"></i></div><div class="sub">' + (b.off ? L('Kein Netz') : b.charge >= 1 ? L('Bereit') : L('Lädt') + ' ' + Math.round(b.charge * 100) + ' %') + '</div>';
     if (b.boarding > 0) h += '<div class="sub" style="color:var(--bad)">' + L('Wird geentert') + ': ' + Math.round(b.boarding) + ' ' + L('Marines') + ' · ' + L('Crew') + ' ' + Math.round(b.crew) + '</div>';
     if (b.done && b.owner === UI.me) h += '<div class="sub desc">' + esc(L(b.spec ? TSPEC[b.spec].desc : b.def.desc)) + '</div>';
   } else if (us.length === 1) {
@@ -949,7 +996,7 @@ function hudUpdate() {
   if ((g.tick % 30) < 4) hudGroups();
   if (UI.infoT && performance.now() > UI.infoT) { $('info').hidden = true; UI.infoT = 0; }
   if (g.mis) misUiHud();
-  hintScan(g);
+  hintScan(g); afterBattle61(g);
   musMood(g, P);
 }
 function musMood(g, P) {
@@ -966,6 +1013,7 @@ UI.consume = function (evs) {
     const mine = e.owner === me;
     switch (e.t) {
       case 'die': if (!e.quiet) {
+        if(e.type!=='fighter'&&me>=0&&visAt(g,me,e.x,e.y)&&(!UI.salvCooldown61||g.time>UI.salvCooldown61)){UI.salv61=g.time+4;UI.salvCooldown61=g.time+28}
         if (mine && e.type !== 'fighter') { UI.alertT = g.time; UI.alertPos = { x: e.x, y: e.y }; }
         /* Fassung 39: Verlust eines Veteranen oder Großkampfschiffs mit Namen; feindliches Großkampfschiff vernichtet */
         if (mine && (e.rank || e.nm) && e.type !== 'fighter') { toast((e.rank ? L(RANK_NAMES[e.rank]) + ' ' : '') + L('{0} ist gefallen', shipLabel(e.type, e.nm)) + (e.nk ? ' · ' + L('{0} Abschüsse', e.nk) : ''), 'bad', 4500); R.ping(e.x, e.y, '#ffd27a'); VOX.say(e.rank ? 'vetLost' : 'capLost', e.rank ? 'Veteran verloren' : 'Großkampfschiff verloren', { prio: 2, wait: 0.3 }); }
@@ -977,6 +1025,7 @@ UI.consume = function (evs) {
       case 'ready': if (mine) { SND.play('ready'); hudBuild(); } break;
       case 'upgrade': if (mine) { SND.play('upgrade'); hudSel(); } break;
       case 'wallDown': if (mine) toast(L('Ein Schildwall ist zusammengebrochen'), 'warn', 2500); break;   /* Fassung 22 */
+      case 'labChange': if (mine && UI.P.research) { toast(labStatus(g, UI.P), e.id ? 'good' : 'warn', 4000); hudBuild(true); } break;
       case 'research': if (mine) { SND.play('upgrade'); toast(L(e.free ? 'Geschenkt: {0}' : 'Erforscht: {0}', L(techDef(g.players[me].faction, e.id).name)), 'good', 4000); hudBuild(true); } break;
       case 'lowpower': if (mine) { SND.play('lowpower'); toast(L('Energiemangel: Reaktor bauen'), 'warn'); } break;
       case 'rank': if (mine) { SND.play('rank', e.x, e.y); const d = SHIPS[e.type]; if (d && d.role !== 'fighter') { toast(L('{0} ist jetzt {1}', shipLabel(e.type, e.nm), L(RANK_NAMES[e.rank])) + ' ' + '★'.repeat(e.rank), 'good', 3500); VOX.say('rank', 'Beförderung', { prio: 1, wait: 0.5 }); } } break;   /* Fassung 39 */
@@ -990,8 +1039,8 @@ UI.consume = function (evs) {
       case 'bqskip': if (mine) toast(L('Bauliste: Platz übersprungen ({0})', L(e.why)), 'warn', 2000); break;
       case 'doctrine': if (mine) { toast(L('Kommandobasis Stufe II: Wähle deine Doktrin'), 'good', 5000); SND.play('ready'); setTimeout(() => { if (UI.g === g && !UI.P.doctrine) openDoctrine(); }, 900); } break;
       case 'doctrineSet': { const d = doctrineDef(g.players[e.owner].faction, e.id); if (mine) toast(L('Doktrin festgelegt: {0}', L(d.name)), 'good', 4000); else if (isFoe(e.owner)) toast(L('{0} wählt die Doktrin {1}', pname(e.owner), L(d.name)), 'warn', 4000); hudBuild(true); hudCmds(true); break; }
-      case 'supercharged': if (mine) { SND.play('ready'); toast(L('{0} ist geladen', L(BLDG[g.players[me].faction].super.name)), 'good', 4000); R.ping(e.x, e.y); } else if (isFoe(e.owner)) toast(L('Warnung: Die Superwaffe von {0} ist geladen', pname(e.owner)), 'bad', 4000); break;
-      case 'superfire': if (mine) { SND.play('super'); } else if (isFoe(e.owner)) { toast(e.kind === 'strike' ? L('Massetreiber abgefeuert! Einschlag in 3 Sekunden') : L('Exodus-Tor: {0} feindliche Schiffe versetzt', e.n), 'bad', 4000); SND.play('alert'); R.ping(e.x, e.y); UI.alertT = g.time; UI.alertPos = { x: e.x, y: e.y }; buzz(60); } break;
+      case 'supercharged': if (mine) { SND.play('ready'); toast(L('{0} ist geladen', L(g.byId.get(e.id)?.def.name || BLDG[g.players[me].faction].super.name)), 'good', 4000); R.ping(e.x, e.y); } else if (isFoe(e.owner)) toast(L('Warnung: Die Superwaffe von {0} ist geladen', pname(e.owner)), 'bad', 4000); break;
+      case 'superfire': if (mine) { SND.play('super'); } else if (isFoe(e.owner)) { toast(e.kind === 'strike' ? L('Massetreiber abgefeuert! Einschlag in 3 Sekunden') : e.kind === 'exodus' ? L('Exodus-Tor: {0} feindliche Schiffe versetzt', e.n) : L(g.byId.get(e.id)?.def.name || 'Superwaffe') + (e.n ? ' × ' + e.n : ''), 'bad', 4000); SND.play('alert'); R.ping(e.x, e.y); UI.alertT = g.time; UI.alertPos = { x: e.x, y: e.y }; buzz(60); } break;
       case 'strike': SND.play('bigboom', e.x, e.y); if (visAt(g, me, e.x, e.y)) buzz(30); break;
       case 'exodus': if (e.to === 0) SND.play('warp', e.x, e.y, 0.6); break;
       case 'ability': if (e.owner === me || visAt(g, me, e.x, e.y)) SND.play('ability', e.x, e.y, mine ? 0.9 : 0.6); break;
@@ -1075,6 +1124,10 @@ function loadPrefs() {
   try { d = JSON.parse(localStorage.getItem('ra.prefs') || '{}') || {}; Object.assign(SET, d.set || {}); Object.assign(MENU, d.menu || {}); } catch (e) { /* keine Einstellungen */ }
   if (!d.set || !langOk(d.set.lang)) SET.lang = langDefault();
   /* Erststart: Gegner auf »Leicht«, damit die ersten Partien gewinnbar sind (umstellbar im Gefechtsmenü) */
+  if(typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches){
+    if(d.set?.booms===undefined)SET.booms=false;
+    if(d.set?.shake===undefined)SET.shake=false;
+  }
   if (!d.menu) { MENU.lvl = 1; MENU.allyLvl = 1; }
   /* Grafik: Vorgabe 3D; Prüfläufe (Playwright) laufen in 2D, 3D prüft tools/game3d.js mit eigener Einstellung */
   if (!d.set || (d.set.gfx !== '2d' && d.set.gfx !== '3d')) { let wd = false; try { wd = !!navigator.webdriver; } catch (e) { /* kein Browser */ } SET.gfx = wd ? '2d' : gfxGuess(); }
@@ -1089,14 +1142,34 @@ function gfxOpts() {
   return { lod: SET.lod || 'auto', bloom: SET.bloom || 'auto', halos: SET.halos !== false, trails: SET.trails !== false, booms: SET.booms !== false, hold: !!SET.hold, shake: SET.shake !== false, dust: SET.dust !== false && !UI.photo,
     shadows: false };
 }
+function syncGfxMode() {
+  for (const id of ['sBloom', 'sLod', 'sDust']) {
+    const row = $(id)?.closest('.row');
+    if (row) row.hidden = !R.mode3d;
+  }
+  const buttons = $('sGfx').children;
+  if (buttons.length === 2) {
+    buttons[0].classList.toggle('on', R.mode3d);
+    buttons[1].classList.toggle('on', !R.mode3d);
+  }
+}
 function applySet() {
   SND.setVol(SET.vol / 100); MUS.setVol(SET.mus / 100);
   document.documentElement.style.setProperty('--ui', (15 * SET.scale) + 'px');
   UI.speed = SET.speed; UI.showAll = SET.bars === 'all';
-  R.qScale = SET.qual === 'low' ? 0.6 : 1; R.detail = SET.qual === 'low' ? 1 : SET.qual === 'ultra' ? 3 : 2;   /* Fassung 24: Ultra = Stufe 3 (nur 3D) */
+  R.qScale = SET.qual === 'low' ? 0.6 : 1; R.detail = SET.qual === 'low' ? 1 : SET.qual === 'ultra' ? 3 : 2;
+  fxTier56(R.detail);
   const fb = document.getElementById('fpsBox'); if (fb) fb.hidden = !SET.fps;
-  if (R.cv) { const got = R.setMode(SET.gfx || '3d'); if (got !== (SET.gfx || '3d') && SET.gfx === '3d') SET.gfx3dFailed = true; if (R.mode3d) RA3D.setDetail(R.detail); R.resize(); }
-  if (R.cv && R.mode3d && RA3D.setGfx) RA3D.setGfx(gfxOpts());   /* Fassung 25: erweiterte Grafik */
+  if (R.cv) {
+    R.setMode(SET.gfx || '3d');
+    SET.gfx3dFailed = SET.gfx === '3d' && !R.mode3d;
+    if (R.mode3d) {
+      try { RA3D.setDetail(R.detail); if (RA3D.setGfx) RA3D.setGfx(gfxOpts()); }
+      catch (err) { R.fallback3d(err); }
+    }
+    R.resize();
+    syncGfxMode();
+  }
   if (typeof layout === 'function') layout();
 }
 function segInit(id, opts, get, set) {
@@ -1115,7 +1188,7 @@ function initSettings() {
     segInit('sVoice', [[true, 'An'], [false, 'Aus']], () => SET.voice !== false, v => { SET.voice = v; savePrefs(); if (v) VOX.test(); else VOX.stop(); });   /* Runde 18 */
     segInit('sBarks', [[true, 'An'], [false, 'Aus']], () => SET.barks !== false, v => { SET.barks = v; savePrefs(); if (v) { VOX.bT = 0; VOX.bark('select', selShips && UI.g ? selShips() : []); } });   /* Fassung 39 */
     if (typeof remSeg === 'function') remSeg();   /* Fassung 39: Erinnerung (nur App) */
-    segInit('sGfx', [['3d', '3D'], ['2d', '2D']], () => SET.gfx || '3d', v => { SET.gfx = v; SET.gfxUser = true; applySet(); savePrefs(); if (v === '3d' && !R.mode3d) toast(L('3D ist auf diesem Gerät nicht verfügbar – es bleibt bei 2D.'), 'warn', 4000); });
+    segInit('sGfx', [['3d', '3D'], ['2d', '2D']], () => R.mode3d ? '3d' : '2d', v => { R.failed3d = false; SET.gfx = v; SET.gfxUser = true; applySet(); savePrefs(); if (v === '3d' && !R.mode3d) toast(L('3D ist auf diesem Gerät nicht verfügbar – es bleibt bei 2D.'), 'warn', 4000); });
     segInit('sQual', [['ultra', 'Ultra', L('starke Geräte')], ['auto', 'Hoch'], ['low', 'Sparsam']], () => SET.qual, v => { SET.qual = v; applySet(); savePrefs(); if (v === 'ultra') { const gi = R.mode3d && RA3D.gpu ? RA3D.gpu() : null; toast(gi && gi.low ? L('Diese Grafikkarte ist für Ultra zu schwach – empfohlen ist Hoch.') : L('Ultra: volle Auflösung, feinere Modelle und mehr Effekte – braucht mehr Akku. Fällt bei zu wenig Bildrate selbst auf Hoch zurück.'), gi && gi.low ? 'bad' : ''); } });
     /* Fassung 25: erweiterte Grafik */
     const gs = (id, opts, key, def) => segInit(id, opts, () => SET[key] === undefined ? def : SET[key], v => { SET[key] = v; applySet(); savePrefs(); });
@@ -1324,4 +1397,129 @@ function initHudStatic() {
   $('helpClose').addEventListener('click', () => { $('help').hidden = true; SND.play('click'); });
   $('docLater').addEventListener('click', () => { closeDoctrine(); toast(L('Die Doktrin wählst du später über die Kommandobasis'), '', 3000); SND.play('click'); });
   $('docConfirm').addEventListener('click', confirmDoctrine);
+}
+
+// Schnellwahl über langen Druck. Ein einzelner Tipp auf die Formation bleibt ein Wechsel.
+function menu61(title, rows) {
+  closeMenu61();
+  const g=UI.g, dlg=document.createElement('div');
+  dlg.id='nav61'; dlg.setAttribute('role','dialog'); dlg.setAttribute('aria-label',title);
+  dlg.style.cssText='position:fixed;z-index:2000;left:50%;bottom:max(15px,env(safe-area-inset-bottom));transform:translateX(-50%);box-sizing:border-box;width:min(410px,94vw);max-height:80vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:10px;border:1px solid #477394;border-radius:14px;background:#0a1425fa;box-shadow:0 10px 60px #000b;color:#eff8ff;text-align:left';
+  const btn=(name,fn,active)=>{
+    const b=document.createElement('button'); b.type='button'; b.textContent=name;
+    b.style.cssText='font-size:14px;min-height:43px;width:100%;margin:2px 0;padding:8px 11px;text-align:left;white-space:normal;line-height:1.35;border:1px solid #365372;border-radius:8px;background:'+(active?'#185450':'#172943')+';color:#eafaff';
+    b.onclick=()=>{ closeMenu61(); if(g===UI.g&&!UI.attract&&!g.over&&!UI.paused)fn(); };
+    dlg.append(b);return b;
+  };
+  const top=btn('×    '+title,()=>{});top.style.fontWeight='700';top.style.color='#92e8ff';
+  for(const row of rows)btn(...row);
+  const outside=e=>{if(!dlg.contains(e.target))closeMenu61()};
+  const escKey=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeMenu61()}};
+  dlg.remove61=()=>{document.removeEventListener('pointerdown',outside,true);document.removeEventListener('keydown',escKey,true);dlg.remove()};
+  document.addEventListener('pointerdown',outside,true);document.addEventListener('keydown',escKey,true);
+  document.body.append(dlg);top.focus({preventScroll:true});
+}
+function closeMenu61(){const el=document.getElementById('nav61');if(el)el.remove61()}
+function chooseForm61(){
+  menu61(L('Formation ausrichten'),Object.keys(FORMS).map(k=>[FORMS[k][0]+'   '+L(FORMS[k][2]),()=>{UI.form=k;hudCmds(true);toast(L(FORMS[k][2]))},k===UI.form]));
+}
+function known61(g,p,s) {
+  if(!s||p<0||!g.players[p])return false;
+  return !!g.players[p].explored[clamp((s.y/VIS)|0,0,g.vh-1)*g.vw+clamp((s.x/VIS)|0,0,g.vw-1)];
+}
+// Für Wracks braucht die Empfehlung aktuelle Sicht und einen rechtzeitig erreichbaren Weg.
+// Keine Abfrage unbekannter feindlicher Mauern für die Streckenberechnung.
+function salvage61(g,p,us){
+  const cargo=us.filter(u=>!u.dead&&!u.derelict&&u.owner===p&&u.def.cargo&&!u.crip);
+  if(!cargo.length)return null;
+  let best=null,dist=Infinity;
+  for(const w of g.wrecks){
+    if(w.sal<=0||w.until<=g.time||!visAt(g,p,w.x,w.y))continue;
+    for(const u of cargo){
+      const speed=u.def.speed,limit=(w.until-g.time)*speed;
+      if(hyp(w.x-u.x,w.y-u.y)>=Math.min(dist,limit))continue;
+      const path=findPath(g.map,u.cls,u.x,u.y,w.x,w.y,-1);
+      if(!path||!path.length)continue;
+      let a=u,len=0;
+      for(const b of path){len+=hyp(b.x-a.x,b.y-a.y);a=b}
+      if(hyp(w.x-a.x,w.y-a.y)>12||len>=Math.min(dist,limit))continue;
+      dist=len;best={w,u,dist};
+    }
+  }
+  return best;
+}
+function gatePeer61(g,p,s){const e=g.byId.get(s.pair);return known61(g,p,e)?e:null}
+function navOptions61(g,p,us){
+  const out=[],group=us.filter(u=>u.owner===p&&!u.dead&&!u.derelict&&u.def.role!=='fighter');
+  if(!group.length)return out;
+  const ship=group[0],war=group.some(armed),build=group.some(u=>u.def.build),hurt=group.filter(u=>u.hull<u.hullMax);
+  const byDist=s=>hyp(s.x-ship.x,s.y-ship.y);
+  const add=(o,label,action,r,t)=>{out.push({o,label,action,r,t,d:byDist(o)})};
+  const salv=salvage61(g,p,group);
+  if(salv)add(salv.w,L('Wrack')+'  +'+Math.round(salv.w.sal)+' · '+Math.ceil(salv.w.until-g.time)+' s','salvage',45,[salv.u]);
+  for(const s of g.sites){
+    if(!known61(g,p,s)||s.done)continue;
+    const allied=s.owner>=0&&g.tm[s.owner]===g.tm[p],focus=s.owner===p||visAt(g,p,s.x,s.y);
+    if(!focus)continue;
+    if(s.kind==='drydock'&&allied&&hurt.length)add(s,L('Reparaturwerft')+' · '+hurt.length+' × 2,5 %/s','repair',s.r+OP_HEAL_R,hurt);
+    else if(s.kind==='relayst'&&s.owner===p&&build)add(s,L('Relaisstation')+' · '+L('Bauradius')+' '+OP_BUILD,'build',OP_BUILD,group.filter(u=>u.def.build));
+    else if(s.kind==='ruin'&&!s.scanned)add(s,L(s.name)+' · '+L('Ungescannt'),'move',s.r+120,group);
+    else if(war&&!allied&&(OUTPOST[s.kind]||['citadel','archive','forge','warden'].includes(s.kind)))add(s,L(s.name)+(s.kind==='refplat'?'  +4 / +2':OUTPOST[s.kind]?' · 15 s':''),'move',s.r+OP_RANGE,group);
+  }
+  for(const s of g.gates){
+    if(!known61(g,p,s)||!(s.owner===p||visAt(g,p,s.x,s.y)))continue;
+    const peer=gatePeer61(g,p,s),mode=s.state==='active'?L(({bridge:'Brücke',lock:'Sperre',lance:'Lanze'})[s.mode]):L(s.state==='dead'?'Tot':'Flackernd');
+    const go=gateOpen(g,s,p);
+    if(!go&&!war)continue;
+    add(s,L('Sprungtor')+' · '+mode+(s.mode==='lance'?' · '+s.overload+'/3':'')+(go?' → '+(peer?Math.round(peer.x)+' / '+Math.round(peer.y):'?'):''),go?'jump':'move',s.r+180,group);
+  }
+  return out.sort((a,b)=>a.d-b.d||a.o.id-b.o.id);
+}
+function navFocus61(g,p,o,r){
+  R.center(o.x,o.y);mark(o.x,o.y,'#7fe4ff');
+  UI.focus61={id:o.id,x:o.x,y:o.y,r,until:g.time+6};
+}
+function previewRoute61(g,p,row){
+  const {o,label,t,r,action}=row;
+  const valid=()=>t.filter(u=>!u.dead&&!u.derelict&&u.owner===p&&g.byId.get(u.id)===u);
+  const fresh=()=>navOptions61(g,p,valid()).find(a=>a.o.id===o.id&&a.action===action);
+  if(!fresh()){showInfo(L('Nicht möglich'));return}
+  navFocus61(g,p,o,r);
+  const choices=[[action==='salvage'?L('Bergen'):action==='repair'?L('Reparieren'):action==='jump'?L('Sprungtor'):L('Fliegen'),()=>{
+    const now=fresh();if(!now){showInfo(L('Nicht möglich'));return}
+    const us=now.t;
+    setSel(us);
+    if(action==='salvage'){
+      const err=issue({t:'salvage',u:ids(us),w:o.id});if(err)showInfo(L(err));else mark(o.x,o.y,'#ffd36b');
+    }else if(action==='jump')orderMove(us,o.x,o.y,false);
+    else{
+      const a=datan2(us[0].y-o.y,us[0].x-o.x);
+      orderMove(us,o.x+dcos(a)*(o.r+45),o.y+dsin(a)*(o.r+45),false);
+    }
+  }]];
+  if(o.k===5){
+    const peer=gatePeer61(g,p,o);
+    if(peer)choices.push([L('Partner')+' → '+Math.round(peer.x)+' / '+Math.round(peer.y),()=>navFocus61(g,p,peer,peer.r)]);
+  }
+  if(o.k===4||o.k===5)choices.push([L('Details'),()=>selSite(o)]);
+  menu61(label,choices);
+}
+function routes61(){
+  const g=UI.g,p=UI.me,opts=navOptions61(g,p,selShips());
+  if(!opts.length){showInfo(L('Keine bekannten Ziele'));return}
+  menu61(L('Kurs'),opts.map(a=>[a.label+'   ·   '+Math.round(a.d),()=>previewRoute61(g,p,a)]));
+}
+function afterBattle61(g){
+  if(!UI.salv61||g.time<UI.salv61||UI.paused||UI.askOpen||UI.clean||UI.photo||g.over||UI.attract||UI.me<0||UI.kind==='replay')return;
+  if(g.ships.some(u=>u.owner===UI.me&&!u.dead&&u.hotT>g.time-3)){UI.salv61=g.time+3;return}
+  UI.salv61=0;
+  const opt=salvage61(g,UI.me,g.ships.filter(u=>u.o.t==='idle'||u.o.t==='hold'));
+  if(!opt)return;
+  const b=document.createElement('button'),p=UI.me;
+  document.getElementById('wreck61')?.remove();
+  b.id='wreck61';b.className='key';
+  b.style.cssText='position:fixed;top:max(46px,10vh);left:50%;transform:translateX(-50%);z-index:30;background:#222008e8;color:#ffe194;min-height:36px;border-radius:12px;padding:4px 12px;font-size:13px;width:auto;white-space:nowrap';
+  b.textContent='◇  '+L('Wrack')+' +'+Math.round(opt.w.sal)+'  →';
+  b.onclick=()=>{b.remove();if(UI.g===g&&!UI.paused&&!UI.attract)previewRoute61(g,p,{o:opt.w,t:[opt.u],r:45,action:'salvage',label:L('Wrack')+' +'+Math.round(opt.w.sal)})};
+  document.body.append(b);setTimeout(()=>b.remove(),5500);
 }

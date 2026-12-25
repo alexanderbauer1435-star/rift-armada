@@ -237,7 +237,7 @@
  "Übernimmt ein feindliches Schiff mit wenig Hülle sofort. Ziel antippen.": "Prend instantanément le contrôle d'un vaisseau ennemi à faible coque. Touche la cible.",
  "Massenübernahme": "Capture de masse",
  "Massen-übernahme": "Capture de masse",
- "Übernimmt alle feindlichen Schiffe im Umkreis, die unter 40 % Hülle sind.": "Prend le contrôle de tous les vaisseaux ennemis proches sous 40 % de coque.",
+ "Übernimmt im Umkreis feindliche Schiffe mit bis zu 50 % Hülle (Unity).": "Capture les vaisseaux ennemis proches ayant au plus 50 % de coque (Unity).",
  "Splittersturm": "Tempête d'éclats",
  "Zwölf Kristallsplitter auf die nächsten Feinde im Umkreis.": "Douze éclats de cristal sur les ennemis les plus proches à portée.",
  "Gravitationssog": "Puits gravitationnel",

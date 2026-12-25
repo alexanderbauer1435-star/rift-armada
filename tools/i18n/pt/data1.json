@@ -237,7 +237,7 @@
  "Übernimmt ein feindliches Schiff mit wenig Hülle sofort. Ziel antippen.": "Toma na hora uma nave inimiga com pouco casco. Toque no alvo.",
  "Massenübernahme": "Tomada em Massa",
  "Massen-übernahme": "Tomada em massa",
- "Übernimmt alle feindlichen Schiffe im Umkreis, die unter 40 % Hülle sind.": "Toma todas as naves inimigas próximas que estejam abaixo de 40% de casco.",
+ "Übernimmt im Umkreis feindliche Schiffe mit bis zu 50 % Hülle (Unity).": "Captura naves inimigas próximas com até 50 % de casco (Unity).",
  "Splittersturm": "Tempestade de Fragmentos",
  "Zwölf Kristallsplitter auf die nächsten Feinde im Umkreis.": "Doze fragmentos de cristal contra os inimigos mais próximos ao alcance.",
  "Gravitationssog": "Poço Gravitacional",

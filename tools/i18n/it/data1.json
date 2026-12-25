@@ -237,7 +237,7 @@
  "Übernimmt ein feindliches Schiff mit wenig Hülle sofort. Ziel antippen.": "Prende subito il controllo di una nave nemica con poco scafo. Tocca il bersaglio.",
  "Massenübernahme": "Presa di controllo di massa",
  "Massen-übernahme": "Controllo di massa",
- "Übernimmt alle feindlichen Schiffe im Umkreis, die unter 40 % Hülle sind.": "Prende il controllo di tutte le navi nemiche vicine che sono sotto il 40% di scafo.",
+ "Übernimmt im Umkreis feindliche Schiffe mit bis zu 50 % Hülle (Unity).": "Cattura le navi nemiche vicine con uno scafo al 50% o meno (Unity).",
  "Splittersturm": "Tempesta di schegge",
  "Zwölf Kristallsplitter auf die nächsten Feinde im Umkreis.": "Dodici schegge di cristallo sui nemici più vicini a portata.",
  "Gravitationssog": "Pozzo gravitazionale",

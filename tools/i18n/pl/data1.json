@@ -237,7 +237,7 @@
  "Übernimmt ein feindliches Schiff mit wenig Hülle sofort. Ziel antippen.": "Natychmiast przejmuje wrogi statek o słabym kadłubie. Dotknij celu.",
  "Massenübernahme": "Masowe przejęcie",
  "Massen-übernahme": "Masowe przejęcie",
- "Übernimmt alle feindlichen Schiffe im Umkreis, die unter 40 % Hülle sind.": "Przejmuje wszystkie wrogie statki w pobliżu z kadłubem poniżej 40%.",
+ "Übernimmt im Umkreis feindliche Schiffe mit bis zu 50 % Hülle (Unity).": "Przejmuje pobliskie wrogie statki z maksymalnie 50% wytrzymałości kadłuba (Unity).",
  "Splittersturm": "Burza Odłamków",
  "Zwölf Kristallsplitter auf die nächsten Feinde im Umkreis.": "Dwanaście odłamków kryształu w najbliższych wrogów w zasięgu.",
  "Gravitationssog": "Studnia Grawitacyjna",

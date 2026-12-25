@@ -237,7 +237,7 @@
  "Übernimmt ein feindliches Schiff mit wenig Hülle sofort. Ziel antippen.": "Instantly takes over an enemy ship with low hull. Tap the target.",
  "Massenübernahme": "Mass Takeover",
  "Massen-übernahme": "Mass Takeover",
- "Übernimmt alle feindlichen Schiffe im Umkreis, die unter 40 % Hülle sind.": "Takes over all enemy ships nearby that are below 40% hull.",
+ "Übernimmt im Umkreis feindliche Schiffe mit bis zu 50 % Hülle (Unity).": "Captures nearby enemy ships with up to 50% hull (Unity).",
  "Splittersturm": "Shard Storm",
  "Zwölf Kristallsplitter auf die nächsten Feinde im Umkreis.": "Twelve crystal shards at the nearest enemies in range.",
  "Gravitationssog": "Gravity Well",

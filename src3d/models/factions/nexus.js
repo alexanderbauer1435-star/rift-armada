@@ -54,8 +54,8 @@ function xm(M) {
   const plume = M.plume.clone(); plume.color = C('#9560ff', 0.9);
   X = {
     /* durchscheinender Kristall (Hauptkörper) und deckende Fassung für kleine Teile */
-    cry: rim(new THREE.MeshStandardMaterial({ color: '#d6c8ff', metalness: 0.2, roughness: 0.3, transparent: true, opacity: 0.62, emissive: '#6d3cff', emissiveIntensity: 0.3, flatShading: true, envMapIntensity: 1.1, vertexColors: true }), C('#b896ff', 0.8), 2.6, 0.5),
-    cryS: rim(new THREE.MeshStandardMaterial({ color: '#d4c4ff', metalness: 0.25, roughness: 0.3, emissive: '#6a38f0', emissiveIntensity: 0.36, flatShading: true, envMapIntensity: 1.5, vertexColors: true }), C('#c8aaff', 0.7), 2.6),
+    cry: rim(new THREE.MeshStandardMaterial({ color: '#9281ea', metalness: 0.2, roughness: 0.3, transparent: true, opacity: 0.73, emissive: '#401db5', emissiveIntensity: 0.22, flatShading: true, envMapIntensity: 1.1, vertexColors: true }), C('#b896ff', 0.8), 2.6, 0.5),
+    cryS: rim(new THREE.MeshStandardMaterial({ color: '#8271de', metalness: 0.25, roughness: 0.3, emissive: '#6a38f0', emissiveIntensity: 0.36, flatShading: true, envMapIntensity: 1.5, vertexColors: true }), C('#c8aaff', 0.7), 2.6),
     /* Obsidian: dunkler, spiegelnder Kristall mit schwachem violettem Saum (Monolith, Colossus, Klingen) */
     dark: rim(new THREE.MeshStandardMaterial({ color: '#1d1636', metalness: 0.82, roughness: 0.2, emissive: '#2c1378', emissiveIntensity: 0.35, flatShading: true, envMapIntensity: 2.2, vertexColors: true }), C('#8a5cff', 0.55), 3.4),
     vein: new THREE.MeshBasicMaterial({ color: C('#8a55ff', 1.7) }),                 /* Innenglut, satt violett */
@@ -258,6 +258,16 @@ register('monolith', M => {
   tri(g, () => { const c = prismCluster(M, X); c.g.scale.setScalar(0.92); c.g.position.set(0, 15.5, -3); c.g.rotation.x = 0.06; cl.push(c); return c.g; });
   /* Verbindungsstreben und Brückenklinge zum Kern-Kristall */
   tri(g, () => { const s = new THREE.Group(); for (const z of [-14, 10]) s.add(beam(X, [0, 6.6, z], [0, 12.8, z - 1], 0.28)); s.add(at(gem(26, 1.5, X.dark, { n: 4, sx: 0.4, tw: 0 }), 0, 9.6, -2)); return s; });
+  /* Drei zum Emitter geneigte Fokuskristalle um den rotierenden Lichtkranz. */
+  tri(g, () => {
+    const jaw = new THREE.Group();
+    jaw.add(at(gem(23, 2.4, X.cryS, { n: 5, tf: .52, tb: .23, sq: .72, tw: .15 }), 0, 10, 24, .34));
+    jaw.add(beam(X, [0, 15.5, 4], [0, 13.85, 13.2], .33, X.vein));
+    jaw.add(beam(X, [0, 13.85, 13.2], [0, 12, 21], .22, X.veinHot));
+    jaw.add(beam(X, [0, 12, 21], [0, 6.1, 35], .22, X.veinHot));
+    return jaw;
+  });
+  g.add(spinning(ring(9, .3, X.vein, 6, 3), 'z', .28, 27));
   const heart = core(M, X, 3, 22, 0.06); heart.position.z = -30.5; g.add(heart);
   const emit = core(M, X, 1.5, 11, 0.12, X.haloW); emit.position.z = 36; g.add(emit);
   g.add(at(gem(8, 1.6, X.veinHot, { n: 4, tf: 0.6, tb: 0.2, tw: 0, rot: 45 * DEG }, false), 0, 0, 33.5));
@@ -304,6 +314,12 @@ register('facet', M => {
   g.add(at(gem(52, 2.6, X.vein, { n: 6, tw: 0, tf: 0.34 }, false), 0, 0, 3));
   g.add(at(gem(34, 6.5, X.dark, { n: 8, tw: 0.6 }), 0, 0, -1));
   const heart = core(M, X, 3.6, 30, 0.05, X.haloW); g.add(heart);
+  /* Dunkle Splitter mit freiliegender Energieführung um den Hauptkristall. */
+  for (const side of [-1,1]) {
+    g.add(at(gem(36, 3.2, X.dark, { n:5, tw:.35, tf:.44 }), side*13.8, 3, 1));
+    g.add(at(gem(22, .62, X.veinHot, { n:4 }),side*13.8,5.78,1));
+    for (const z of [-7,6]) g.add(beam(X, [side*7.2,8.9,z],[side*13.8,4.2,z],.41));
+  }
   /* Krone: stehende Kristalle kreisen in waagrechter Bahn um das Herz */
   const crown = new THREE.Group(); crown.position.y = 3;
   for (let i = 0; i < 9; i++) { const w = new THREE.Group(), k = gem(12 + (i % 3) * 3, 1.9, X.cryS, { n: 4, tf: 0.45, tb: 0.3, tw: 0.5 }); k.rotation.set(-Math.PI / 2, 0, 0.18); w.add(k); const a = i / 9 * TAU; w.userData.orbit = { r: 29, speed: 0.14, phase: a, wob: 1.2 }; w.position.set(Math.cos(a) * 29, 0, Math.sin(a) * 29); crown.add(w); }

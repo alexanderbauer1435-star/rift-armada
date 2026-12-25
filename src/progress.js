@@ -79,7 +79,7 @@ function progTrack(evs) {
 function progStreak() { const S = progLoad().streak, dn = dayNum(); return S.dn === dn || S.dn === dn - 1 ? S.n : 0; }
 /* Missionen und Einsätze (Fassung 28): Erfahrung für Kampagne und Einsätze, Tageseinsatz mit Serie */
 function progMis(g) {
-  const M = g.mis; if (!M || M.id === 'tut' || M.id === 'cqb' || !MISSIONS[M.id]) return null;
+  const M = g.mis; if (!M || M.id === 'tut' || M.id === 'flight' || M.id === 'cqb' || !MISSIONS[M.id]) return null;
   const d = progLoad(), won = M.res === 1, so = isSortie(M.id), st = so ? sortieStars(g) : 0, got = [], give = id => { if (!d.badges[id]) { d.badges[id] = Date.now(); got.push(id); } };
   let xp = won ? (so ? 60 + 30 * st : 150 + 25 * M.lvl) : 15, sdaily = false;
   if (won && so) {

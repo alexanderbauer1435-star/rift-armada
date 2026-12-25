@@ -165,7 +165,7 @@ function addShip(g, defId, owner, x, y, ang) {
   else if (def.cls === 'l' && !def.flag && SHIP_NAMES[def.f]) { const N = SHIP_NAMES[def.f]; u.nm = N[((p.nmIdx | 0) * 7 + owner * 5 + ((g.opts && g.opts.seed) | 0)) % N.length]; p.nmIdx = (p.nmIdx | 0) + 1; }
   if (def.adapt) u.adapt = {};
   g.ships.push(u); g.byId.set(u.id, u);
-  if (def.role !== 'fighter') { p.shipCount += def.cp; p.stats.built++; }
+  if (def.role !== 'fighter') { p.shipCount += def.cp; p.cpUse += def.cp; p.stats.built++; }
   if (def.hangar) u.hangar = { n: 0, t: 0, ids: [] };
   return u;
 }
@@ -221,6 +221,19 @@ function updateVision(g) {
   terrVision(g, st);   /* Fassung 22: Deckung in Trümmerfeldern, Sicht neutraler Stationen */
   /* Verbündete teilen Sicht: dieselbe Tabelle je Team; erkundet nachziehen */
   for (const p of g.players) for (const q of g.players) if (q !== p && q.team === p.team) { const e = p.explored, f = q.explored; for (let i = 0; i < e.length; i++) if (f[i]) e[i] = 1; }
+  // Letzte eigene Beobachtung pro Team. Keine laufenden Werte im Kontakt speichern.
+  for (const p of g.players) {
+    if (p.ai || p.neutral || !p.alive) continue;
+    const contacts = p.spotted || (p.spotted = {});
+    for (const id in contacts) {
+      const o = contacts[id];
+      if (visAt(g, p.id, o.x, o.y)) delete contacts[id];
+    }
+    for (const b of g.bldgs) {
+      if (b.dead || !foes(g, p.id, b.owner) || !canSee(g, p.id, b)) continue;
+      contacts[b.id] = { x: b.x, y: b.y, t: g.time, owner: b.owner };
+    }
+  }
 }
 function canSee(g, pi, e) {
   if (pi < 0) return true;
@@ -246,12 +259,20 @@ function recalcCp(g, pi) {
   const p = g.players[pi];
   let max = CP_BASE, use = 0, q = 0;
   for (const b of g.bldgs) { if (b.dead || b.owner !== pi) continue; if (b.done && !b.off) max += lvOf(b).cp || 0; for (const it of b.q) q += SHIPS[it.id].cp; }
-  for (const u of g.ships) if (!u.dead && u.owner === pi && u.def.role !== 'fighter') use += u.def.cp;
+  for (const u of g.ships) if (!u.dead && !u.nocp && !u.derelict && u.owner === pi && u.def.role !== 'fighter') {
+    use += u.def.cp;
+    if (u.cocoon) q += Math.max(0, SHIPS[u.cocoon.to].cp - u.def.cp);
+  }
   p.cpMax = max + (p.cpBonus || 0); p.cpUse = use; p.queued = q;
 }
 function hasBldg(g, pi, role, needDone) { for (const b of g.bldgs) if (!b.dead && b.owner === pi && b.role === role && (!needDone || b.done)) return b; return null; }
 function anyBldg(g, pi) { return hasBldg(g, pi, 'base', false) || g.bldgs.find(b => !b.dead && b.owner === pi) || null; }
-function labLevel(g, pi) { const l = hasBldg(g, pi, 'lab', true); return l ? l.lv : 0; }
+function activeLab(g, pi) {
+  let best = null;
+  for (const b of g.bldgs) if (b.owner === pi && b.role === 'lab' && b.done && !b.dead && !b.off && (!best || b.lv > best.lv)) best = b;
+  return best;
+}
+function labLevel(g, pi) { const b = activeLab(g, pi); return b ? b.lv : 0; }
 
 /* ------------------------------------------------------------------ Bauen */
 function buildReq(g, pi, role) {
@@ -306,7 +327,7 @@ function cmdBuild(g, pi, uids, role, x, y, to) {
   const anc = role === 'wall' ? wallAnchor(g, pi, x, y, to) : null;
   if (role === 'wall' && !anc) return 'Kein Turm oder Emitter in Reichweite';
   if (!canPay(p, bcost(p, def))) return 'Nicht genug Rohstoffe';
-  const us = uids.map(id => g.byId.get(id)).filter(u => u && !u.dead && u.owner === pi && u.def.build);
+  const us = uids.map(id => g.byId.get(id)).filter(u => u && !u.dead && !u.derelict && u.owner === pi && u.def.build);
   if (!us.length) return 'Kein Bauschiff';
   const c = bcost(p, def);
   pay(p, c);
@@ -362,7 +383,7 @@ function bqNext(g, u) {
 function cmdResume(g, pi, uids, bid) {
   const b = g.byId.get(bid);
   if (!b || b.dead || b.k !== 2 || b.done || g.tm[b.owner] !== g.tm[pi]) return 'Nicht möglich';
-  const us = uids.map(id => g.byId.get(id)).filter(u => u && !u.dead && u.owner === pi && u.def.build);
+  const us = uids.map(id => g.byId.get(id)).filter(u => u && !u.dead && !u.derelict && u.owner === pi && u.def.build);
   if (!us.length) return 'Kein Bauschiff';
   for (const u of us) { u.o = { t: 'build', bid: b.id }; u.path = null; }
   return null;
@@ -420,11 +441,27 @@ function trainReq(g, pi, id) {
   if (def.flag) { if (g.ships.some(u => !u.dead && u.owner === pi && u.type === id)) return 'Nur ein Flaggschiff'; if (g.bldgs.some(b => !b.dead && b.owner === pi && b.q.some(q => q.id === id))) return 'Flaggschiff wird schon gebaut'; }
   return null;
 }
+/* Nach Verlust des letzten Kernknotens kann die Werft nur noch den Wiederaufbau ermöglichen.
+   Eine vorgezogene Seed-Produktion bewahrt den bisherigen Fortschritt des ersten Auftrags. */
+function emergencyYard(g, b) {
+  const p = g.players[b.owner];
+  return b.role === 'yard' && p.faction === 'nexus' && !p.nob && !hasBldg(g, p.id, 'base', true);
+}
+function yardOffline(g, b, d) {
+  if (emergencyYard(g, b)) return !d.build;
+  return !!b.off;
+}
+function queueResume(b) {
+  const it = b.q[0];
+  b.qp = it && it.pausedProgress || 0;
+  if (it) delete it.pausedProgress;
+}
 function cmdTrain(g, pi, bid, id) {
   const b = g.byId.get(bid), p = g.players[pi], def = SHIPS[id];
   if (!b || b.dead || b.k !== 2 || b.owner !== pi || b.role !== 'yard' || !b.done) return 'Nicht möglich';
   const why = trainReq(g, pi, id);
   if (why) return why;
+  if (yardOffline(g, b, def)) return 'Kein Netz';
   if (b.lv < def.yard) return 'Benötigt Werft Stufe ' + ROMAN[def.yard];
   if (b.q.length >= 5) return 'Warteschlange voll';
   if (p.cpUse + p.queued + def.cp > p.cpMax) return 'Kommandopunkte reichen nicht';
@@ -440,7 +477,7 @@ function cmdCancel(g, pi, bid, idx) {
   if (!b || b.dead || b.owner !== pi || !b.q[idx]) return 'Nicht möglich';
   const it = b.q.splice(idx, 1)[0];
   refund(p, it.c || SHIPS[it.id].cost, 1);
-  if (idx === 0) b.qp = 0;
+  if (idx === 0) queueResume(b);
   recalcCp(g, pi);
   return null;
 }
@@ -478,8 +515,8 @@ function researchReq(g, pi, id) {
   const p = g.players[pi], t = techDef(p.faction, id);
   if (!t) return 'Nicht möglich';
   if (p.tech[id]) return 'Schon erforscht';
-  const lab = hasBldg(g, pi, 'lab', true);
-  if (!lab) return 'Benötigt Labor';
+  const lab = activeLab(g, pi);
+  if (!lab) return hasBldg(g, pi, 'lab', true) ? 'Kein Netz' : 'Benötigt Labor';
   if (lab.lv < t.lv) return 'Benötigt Labor Stufe ' + ROMAN[t.lv];
   if (p.research) return 'Forschung läuft schon';
   return null;
@@ -490,7 +527,7 @@ function cmdResearch(g, pi, id) {
   const t = techDef(p.faction, id);
   if (!canPay(p, t.cost)) return 'Nicht genug Rohstoffe';
   pay(p, t.cost);
-  p.research = { id, prog: 0, time: t.time, lab: 0 };
+  p.research = { id, prog: 0, time: t.time, lab: activeLab(g, pi).id };
   return null;
 }
 function cmdCancelResearch(g, pi) {
@@ -514,6 +551,20 @@ function recalcTech(g, p) {
   for (const u of g.ships) { if (u.dead || u.owner !== p.id) continue; const f = (1 + 0.1 * u.rank) * (u.hmul || 1), hm = u.def.hull * fx.hull * f * (u.rfH || 1), sm = u.def.shield * fx.shield * f; u.hull = u.hull / u.hullMax * hm; u.hullMax = hm; if (sm !== u.shieldMax) { u.shield = u.shieldMax ? u.shield / u.shieldMax * sm : sm; u.shieldMax = sm; } }
   for (const b of g.bldgs) { if (b.dead || b.owner !== p.id) continue; const sm = lvOf(b).shield * fx.shield * fx.bshield; if (sm !== b.shieldMax) { b.shield = b.shieldMax ? b.shield / b.shieldMax * sm : sm; b.shieldMax = sm; } }
 }
+/* Das Projekt gehört dem Spieler. Bei Übergabe höchstens ein Fortschritt pro Schritt. */
+function advanceResearch(g, p, dt) {
+  const r = p.research, t = techDef(p.faction, r.id);
+  let b = g.byId.get(r.lab);
+  if (!b || b.dead || b.off || b.owner !== p.id || b.role !== 'lab' || !b.done || b.lv < t.lv) {
+    b = activeLab(g, p.id);
+    const lab = b && b.lv >= t.lv ? b.id : 0;
+    if (r.lab !== lab) ev(g, 'labChange', { owner: p.id, id: lab });
+    r.lab = lab;
+  }
+  if (!r.lab) return;
+  r.prog += dt / r.time * (p.lowPower ? 0.5 : 1);
+  if (r.prog >= 1) finishResearch(g, p);
+}
 function finishResearch(g, p) {
   const id = p.research.id;
   p.research = null;
@@ -529,6 +580,10 @@ function setIdle(u) { u.o = { t: 'idle' }; u.hx = u.x; u.hy = u.y; u.path = null
    größten Schiffe vorn in der Mitte. Linie: eine breite Reihe (ab neun Schiffen zwei). Abstand knapp über Rumpfbreite. */
 /* Platz in einer Reihe von der Mitte nach außen: ungerade Reihen 0, +1, −1, +2 …; gerade −0,5, +0,5, −1,5, +1,5 … */
 function slotK(col, inRow) { return inRow % 2 ? (col % 2 ? 1 : -1) * Math.ceil(col / 2) : (col % 2 ? 1 : -1) * (Math.floor(col / 2) + 0.5); }
+// Auswahl und Bewaffnung bleiben getrennt. Auch ein Lazarettschiff mit reiner Flak gehört zum Verband.
+function fleetMember(u) {
+  return !u.dead && !u.derelict && !u.crip && !u.def.build && !u.def.cargo && u.def.role !== 'fighter' && (armed(u) || !!u.def.heal);
+}
 function formSlots(us, gx, gy, form, fa) {
   const n = us.length;
   if (n === 1) return [{ x: gx, y: gy }];
@@ -536,6 +591,34 @@ function formSlots(us, gx, gy, form, fa) {
   for (const u of us) { cx += u.x; cy += u.y; rmax = Math.max(rmax, u.def.r); }
   cx /= n; cy /= n;
   const dir = fa !== undefined ? fa : datan2(gy - cy, gx - cx),   /* Fassung 40: vorgegebene Blickrichtung */ px = -dsin(dir), py = dcos(dir), fx = dcos(dir), fy = dsin(dir), sp = rmax * 2 + 8;
+  // Heiler auch in Linie und Keil in der zweiten Reihe. Vorschau und Simulation nutzen dieselben Plätze.
+  const med = us.filter(u => u.def.heal);
+  if (med.length && us.some(u => !u.def.heal && armed(u))) {
+    const line = us.filter(u => !u.def.heal), places = formSlots(line, gx, gy, form, dir);
+    const rear = Math.min(...places.map(p => (p.x-gx)*fx + (p.y-gy)*fy));
+    const gap = Math.min(-135, rear - sp), cols = Math.min(6, med.length);
+    let i = 0, j = 0;
+    return us.map(u => {
+      if (!u.def.heal) return places[i++];
+      const row = Math.floor(j/cols), k = slotK(j++ % cols, Math.min(cols, med.length-row*cols))*sp, back = gap-row*sp;
+      return { x: gx + px*k + fx*back, y: gy + py*k + fy*back };
+    });
+  }
+  if (form === 'range') {
+    // Gleiche Feuerdistanzen nebeneinander, längere hinter kürzeren.
+    const rows=[],out=new Array(n),cols=Math.max(3,Math.ceil(Math.sqrt(n))+1);
+    const order=us.map((u,i)=>({u,i,r:armed(u)?Math.round(keepRange(u.def)):9999})).sort((a,b)=>a.r-b.r||a.u.id-b.u.id);
+    for(const item of order){
+      let row=rows[rows.length-1];
+      if(!row||row.length>=cols||item.r-row[0].r>54)rows.push(row=[]);
+      row.push(item);
+    }
+    rows.forEach((row,j)=>row.forEach((o,k)=>{
+      const depth=((rows.length-1)/2-j)*sp,side=slotK(k,row.length)*sp;
+      out[o.i]={x:gx+fx*depth+px*side,y:gy+fy*depth+py*side};
+    }));
+    return out;
+  }
   if (form === 'roles') return roleSlots(us, gx, gy, fx, fy, px, py, sp);
   const sorted = us.slice().sort((a, b) => b.def.r - a.def.r || a.id - b.id), out = new Array(n);
   const cols = form === 'line' ? (n <= 8 ? n : Math.ceil(n / 2)) : Math.max(2, Math.ceil(Math.sqrt(n)));
@@ -576,22 +659,57 @@ function roleSlots(us, gx, gy, fx, fy, px, py, sp) {
   G.flank.forEach((u, i) => { const side = i % 2 ? 1 : -1, k = side * (half + sp * 1.2), fwd = off - ((i >> 1) * rs * 0.9); out[us.indexOf(u)] = { x: gx + px * k + fx * fwd, y: gy + py * k + fy * fwd }; });
   return out;
 }
+// Eine Kopie der IDs pro Sanitätsschiff, keine direkten Objektverweise im Spielstand.
+function fieldMedics(g, us, dir, wing) {
+  if (!us.some(u => u.def.heal)) return;
+  const line = us.filter(u => fleetMember(u) && !u.def.heal).sort((a,b) =>
+    Number(shipRole(a)==='back')-Number(shipRole(b)==='back') || b.def.r-a.def.r || a.id-b.id);
+  if (!line.length) return;
+  const med = us.filter(u => u.def.heal).sort((a,b) => a.id-b.id), team = line.map(u=>u.id);
+  med.forEach((u,i) => {
+    const lead = line[i % line.length];
+    cmdEscort(g, [u], lead);
+    Object.assign(u.o, { team, k:i, n:med.length, wing:wing||0, rearA:dir });
+  });
+}
 function cmdMove(g, us, x, y, am, form, fa) {
   if (!us.length) return;
   const m = g.map;
   x = clamp(x, 20, m.w - 20); y = clamp(y, 20, m.h - 20);
   const slots = formSlots(us, x, y, form, fa);
-  let slow = 1e9;
-  for (const u of us) slow = Math.min(slow, u.def.speed);
+  let slow = 1e9, cx = 0, cy = 0;
+  for (const u of us) { slow = Math.min(slow, u.def.speed); cx += u.x; cy += u.y; }
+  const course = datan2(y-cy/us.length, x-cx/us.length);
+  const p = g.players[us[0].owner], wing = us.length > 1 ? (p.wingSeq = (p.wingSeq||0)+1) : 0;
+  // Durch die offene Mitte einzeln einfliegen. Am Ausgang die ursprünglichen Plätze wieder beziehen.
+  // Nur ein gezielter Befehl zur Mitte setzt dieses Manöver in Gang.
+  const gate = wing && g.gates.find(gt => hyp(x-gt.x,y-gt.y)<28 && gateOpen(g,gt,us[0].owner));
+  const pair = gate && g.byId.get(gate.pair);
+  let forward = 170;
+  if (pair) for (const q of slots) forward = Math.max(forward, 150-(q.x-x)*dcos(course)-(q.y-y)*dsin(course));
   for (let i = 0; i < us.length; i++) {
     const u = us[i], s = slots[i];
     u.o = { t: am ? 'amove' : 'move', x: s.x, y: s.y, sp: us.length > 1 ? slow : 0, ox: x, oy: y };
+    if (wing) {
+      u.o.wing = wing; u.o.course = course;
+      u.o.x = clamp(s.x, u.def.r+2, m.w-u.def.r-2);
+      u.o.y = clamp(s.y, u.def.r+2, m.h-u.def.r-2);
+    }
     if (fa !== undefined) u.o.fa = fa;
+    if (pair) {
+      const after = u.o;
+      after.ox = pair.x+dcos(course)*forward; after.oy = pair.y+dsin(course)*forward;
+      after.x = clamp(after.ox+s.x-x,25,m.w-25); after.y = clamp(after.oy+s.y-y,25,m.h-25);
+      u.o = {t:'move', x:gate.x, y:gate.y, gate:gate.id, after};
+    }
     u.path = null; u.tgt = 0; u.hold = false;
   }
+  if (am && !pair) fieldMedics(g, us, course, wing);
 }
 function cmdAttack(g, us, t, sub) {
-  for (const u of us) { if (!u.def.wpn.length) { u.o = { t: 'move', x: t.x, y: t.y }; u.path = null; continue; } u.o = { t: 'attack', tid: t.id, x: t.x, y: t.y, sub: sub && SUBS.indexOf(sub) >= 0 ? sub : undefined }; u.path = null; u.tgt = t.id; u.hold = false; }
+  const hasLine = us.some(u => fleetMember(u) && !u.def.heal);
+  if (hasLine) fieldMedics(g, us, undefined, 0);
+  for (const u of us) { if (u.def.heal) { if (!hasLine) setIdle(u); continue; } if (!u.def.wpn.length) { u.o = { t: 'move', x: t.x, y: t.y }; u.path = null; continue; } u.o = { t: 'attack', tid: t.id, x: t.x, y: t.y, sub: sub && SUBS.indexOf(sub) >= 0 ? sub : undefined }; u.path = null; u.tgt = t.id; u.hold = false; }
 }
 /* Fassung 22: Begleiten – die Schiffe folgen einem eigenen Schiff (oder einer Station) in lockerem Ring und wehren
    Feinde ab, die ihm nahe kommen (combat.js, Befehl 'escort'). k: Platz im Ring, n: Zahl der Begleiter. */
@@ -607,12 +725,24 @@ function cmdAutoRet(g, us, on) {
 function cmdStop(g, us) { for (const u of us) { setIdle(u); u.hold = false; } }
 function cmdHold(g, us, on) { for (const u of us) { u.hold = !!on; if (on) { u.o = { t: 'hold' }; u.path = null; u.hx = u.x; u.hy = u.y; } else setIdle(u); } }
 function cmdStance(g, us, v) { for (const u of us) u.stance = v | 0; }
-function cmdGroup(g, us, n) { for (const u of us) u.grp = n | 0; }
+function cmdGroup(g, us, n) {
+  // Gruppenersatz erfolgt im Befehlsstrom, auch bei Wiedergabe und im Netzwerk.
+  if (!us.length) return;
+  n |= 0;
+  if (n) for (const u of g.ships) if (u.owner === us[0].owner && u.grp === n) u.grp = 0;
+  for (const u of us) u.grp = n;
+}
 function cmdHarvest(g, us, node) {
   for (const u of us) { if (!u.def.cargo) continue; u.o = { t: 'harvest', nid: node.id }; u.path = null; }
 }
 /* Ausführung eines Befehls (aus der Bedienung, der KI oder dem Mehrspieler). Rückgabe: null oder Text bei Ablehnung */
 function execCmd(g, c) {
+  const err = applySimCmd(g, c);
+  if (!err && g.mis && g.mis.id === 'flight' && c.p === g.human) flight61Command(g, c);
+  if (!err && g.mis && g.mis.id === 'tut' && c.p === g.human) tutorialCommand(g, c);
+  return err;
+}
+function applySimCmd(g, c) {
   const pi = c.p, p = g.players[pi];
   if (!p || !p.alive || g.over) return 'Nicht möglich';
   /* Fassung 22: ein neuer Befehl an ein Bauschiff beendet seine Baukette */
@@ -638,10 +768,22 @@ function execCmd(g, c) {
     case 'sell': return cmdSell(g, pi, c.b);
     case 'research': return cmdResearch(g, pi, c.id);
     case 'cancelResearch': return cmdCancelResearch(g, pi);
+    case 'cancelMutation': {
+      let n = 0;
+      for (const u of shipsOf(g, pi, c.u || [])) if (u.cocoon) {
+        const co = u.cocoon;
+        if (co.paid && co.by === pi) refund(g.players[pi], co.paid, Math.min(1, co.t / co.t0));
+        u.cocoon = null; setIdle(u); n++;
+      }
+      recalcCp(g, pi);
+      return n ? null : 'Nicht möglich';
+    }
     case 'doctrine': return cmdDoctrine(g, pi, c.id);
     case 'auto': { for (const u of shipsOf(g, pi, c.u)) u.auto = !!c.on; return null; }
     case 'reward': return cmdReward(g, c.p, c.id);
     case 'choice': return misChoose(g, c.p, c.id, c.v);
+    case 'flightSkip': return g.mis && g.mis.id === 'flight' && pi === g.human && misOn(g,c.id) ? null : 'Nicht möglich';
+    case 'tutAction': return g.mis && g.mis.id === 'tut' && pi === g.human && (c.id === 'selhow' || c.id === 'mini') && misOn(g, c.id) ? null : 'Nicht möglich';
     /* Teamspiel: Rohstoffe an einen Verbündeten senden (höchstens, was man hat) und Kartensignale (Angriff/Hilfe/Sammeln) */
     case 'gift': { const q = g.players[c.to]; if (!q || q === p || !q.alive || q.neutral || q.team !== p.team) return 'Nicht möglich'; const ice = clamp(Math.floor(+c.ice || 0), 0, Math.floor(p.ice)), ore = p.F.bio || q.F.bio ? 0 : clamp(Math.floor(+c.ore || 0), 0, Math.floor(p.ore)); if (!ice && !ore) return 'Nicht genug Rohstoffe'; p.ice -= ice; p.ore -= ore; q.ice += ice; q.ore += ore; ev(g, 'gift', { owner: pi, to: q.id, ice, ore }); return null; }
     case 'ping': { const k = ['atk', 'help', 'go'].indexOf(c.k); if (k < 0) return 'Nicht möglich'; const x = clamp(+c.x || 0, 0, g.map.w), y = clamp(+c.y || 0, 0, g.map.h); ev(g, 'ping', { owner: pi, team: p.team, k: c.k, x, y }); for (const q of g.players) if (q !== p && q.ai && q.alive && !q.neutral && q.team === p.team) q.ai.ping = { k: c.k, x, y, t: g.time, from: pi }; return null; }
@@ -656,11 +798,11 @@ function execCmd(g, c) {
     /* Fassung 22: Nachrüsten an der Werft */
     case 'refit': return cmdRefit(g, pi, c.u, c.id);
     case 'refitCancel': return cmdRefitCancel(g, pi, c.u);
-    case 'super': return cmdSuper(g, pi, c.x, c.y);
+    case 'super': return cmdSuper(g, pi, c.x, c.y, c.b);
     /* Fassung 22: Begleiten und Rückzug bei Schaden */
     case 'escort': { const t = g.byId.get(c.e); if (!t || t.dead || (t.k !== 1 && t.k !== 2) || t.owner !== pi || t.derelict || (t.k === 1 && t.def.role === 'fighter')) return 'Nicht möglich'; if (!cmdEscort(g, shipsOf(g, pi, c.u), t)) return 'Nicht möglich'; return null; }
     case 'autoRet': cmdAutoRet(g, shipsOf(g, pi, c.u), !!c.on); return null;
-    case 'board': { const t = g.byId.get(c.e); if (!t || t.dead || t.k === 3) return 'Nicht möglich'; const us = shipsOf(g, pi, c.u).filter(u => u.def.marines); if (!us.length) return 'Kein Enterschiff'; for (const u of us) { u.o = { t: 'board', tid: t.id, x: t.x, y: t.y }; u.path = null; u.tgt = t.id; } return null; }
+    case 'board': return cmdAbility(g, pi, c.u, 'board', c.e);
   }
   return 'Nicht möglich';
 }
@@ -676,7 +818,7 @@ function nearestNode(g, x, y, kind, maxD) {
 /* Vorkommen für einen Frachter wählen: in Reichweite der Raffinerie das, was die Partei eher braucht (Eis zu Erz etwa 2:1),
    nahe vor fern, wenig belagerte vor vollen */
 function pickNode(g, pi, x, y, maxD) {
-  const p = g.players[pi], needOre = p.ore * 2.2 < p.ice;
+  const p = g.players[pi], needOre = !p.F.bio && p.ore * 2.2 < p.ice;
   /* je knapper die fehlende Sorte, desto weiter lohnt der Umweg */
   const pen = needOre ? Math.min(1600, 420 + Math.max(0, 400 - p.ore) * 3) : 420;
   let best = null, bs = 1e9;
@@ -689,10 +831,32 @@ function pickNode(g, pi, x, y, maxD) {
     const d = hyp(n.x - x, n.y - y) - n.r;
     if (d > (maxD || 900) + (needOre && n.kind === 'ore' ? 700 : 0)) continue;
     let sc = d + n.miners * 90;
-    if (needOre ? n.kind === 'ice' : n.kind === 'ore') sc += pen;
+    /* Für Grazer zählt beides gleich viel. Im Netz entfällt der Rückflug.
+       Prüfe dafür die dem Frachter zugewandte Abbaustelle am Rand. */
+    if (!p.F.bio && (needOre ? n.kind === 'ice' : n.kind === 'ore')) sc += pen;
+    if (p.faction === 'nexus') {
+      const k = Math.min(1, (n.r + 18) / Math.max(1, d + n.r));
+      if (netCovered(g, pi, n.x + (x - n.x) * k, n.y + (y - n.y) * k, true)) sc -= 240;
+    }
     if (sc < bs) { bs = sc; best = n; }
   }
   return best;
+}
+/* Rückflug ohne Fortschritt, etwa wenn der direkte Anflug hinter einer
+   Station endet. Tatsächlichen Weg prüfen, nicht den aktiven Schub. */
+function checkHaulRoute(g, u) {
+  const o = u.o;
+  if (u.dead || u.derelict || !u.def.cargo || u.def.net || o.t !== 'return' || u.dk || u.cargo <= 0) return;
+  if (o.approachAt === undefined || hyp(u.x - o.approachX, u.y - o.approachY) > 10) {
+    o.approachAt = g.tick; o.approachX = u.x; o.approachY = u.y;
+    return;
+  }
+  if (g.tick - o.approachAt < 180) return;
+  const ref = (o.ref && g.byId.get(o.ref)) || nearestRefinery(g, u.owner, u.x, u.y);
+  const alt = ref && freeRefinery(g, u.owner, u.x, u.y, ref, 1100);
+  if (alt) o.ref = alt.id;
+  u.path = null;
+  o.approachAt = g.tick;
 }
 function nearestRefinery(g, pi, x, y) {
   let best = null, bd = 1e9;
@@ -715,11 +879,15 @@ function spawnFrom(g, b, id) {
    bei und fliegt im Angriffsmarsch zu ihrer Mitte. Gruppe leer: es tritt bei und nimmt den Sammelpunkt der Werft. */
 function grallyJoin(g, p, u) {
   const n = p.grally | 0, def = u.def;
-  if (!n || def.cargo || def.build || def.role === 'fighter' || !armed(u)) return false;
+  if (!n || !fleetMember(u)) return false;
   u.grp = n;
   let x = 0, y = 0, k = 0;
   for (const v of g.ships) if (v !== u && !v.dead && v.owner === u.owner && v.grp === n && !v.derelict) { x += v.x; y += v.y; k++; }
   if (!k) return false;
+  if (def.heal) {
+    const line = g.ships.filter(v => v.owner===u.owner && v.grp===n && fleetMember(v) && !v.def.heal);
+    if (line.length) { fieldMedics(g, line.concat(u), undefined, 0); return true; }
+  }
   cmdMove(g, [u], x / k, y / k, true);
   return true;
 }
@@ -727,9 +895,22 @@ function completeBldg(g, b) {
   b.done = true; b.prog = 1; b.hull = b.hullMax; b.shield = b.shieldMax;
   if (b.role === 'wall') { b.fhpMax = lvOf(b).field; b.fhp = b.fhpMax; b.fdown = 0; g.wallDirty = 1; }
   recalcPower(g, b.owner); recalcCp(g, b.owner);
+  if (g.players[b.owner].faction === 'nexus') updateNet(g, g.players[b.owner]);
   ev(g, 'built', { owner: b.owner, id: b.id, x: b.x, y: b.y, role: b.role });
   /* ein Bauschiff, das gebaut hat, wird frei */
   for (const u of g.ships) if (!u.dead && u.o.t === 'build' && u.o.bid === b.id) { setIdle(u); if (u.bq) bqNext(g, u); } /* Fassung 22: Baukette */
+}
+function yardProgress(g, b, dt, emergency) {
+  if (emergency && !SHIPS[b.q[0].id].build) {
+    const i = b.q.findIndex(q => SHIPS[q.id].build);
+    if (i < 0) return;
+    b.q[0].pausedProgress = b.qp;
+    b.q.unshift(b.q.splice(i, 1)[0]);
+    queueResume(b);
+  }
+  const p = g.players[b.owner], def = SHIPS[b.q[0].id];
+  b.qp += dt / def.time * (lvOf(b).rate || 1) * p.tfx.rate * (p.lowPower ? 0.5 : 1);
+  if (b.qp >= 1) { b.q.shift(); queueResume(b); spawnFrom(g, b, def.id); }
 }
 function updateBldg(g, b, dt) {
   const p = g.players[b.owner], lv = lvOf(b);
@@ -746,16 +927,14 @@ function updateBldg(g, b, dt) {
     return;
   }
   /* Nexus: vom Netz getrennte Stationen sind abgeschaltet */
-  if (b.off) { if (b.shield > 0) b.shield = Math.max(0, b.shield - b.shieldMax * 0.1 * dt); if (b.boarding > 0) boardTick(g, b, dt); return; }
+  if (b.off) {
+    if (b.q.length && emergencyYard(g, b)) yardProgress(g, b, dt, true);
+    if (b.shield > 0) b.shield = Math.max(0, b.shield - b.shieldMax * 0.1 * dt); if (b.boarding > 0) boardTick(g, b, dt); return; }
   if (p.tfx.bregen && b.hull < b.hullMax && (g.tick + b.id) % 10 === 0) b.hull = Math.min(b.hullMax, b.hull + b.hullMax * 0.004 * STEP * 10);
   if (b.upg) { b.upg.prog += dt / b.upg.time * (p.lowPower ? 0.5 : 1); if (b.upg.prog >= 1) finishUpgrade(g, b); }
   /* Werft: bauen und angedockte Schiffe reparieren */
   if (b.role === 'yard') {
-    if (b.q.length) {
-      const it = b.q[0], def = SHIPS[it.id];
-      b.qp += dt / def.time * (lv.rate || 1) * p.tfx.rate * (p.lowPower ? 0.5 : 1);
-      if (b.qp >= 1) { b.q.shift(); b.qp = 0; spawnFrom(g, b, it.id); }
-    }
+    if (b.q.length) yardProgress(g, b, dt, false);
     if (g.tick % 6 === 0) {
       const rr = b.def.r + 70;
       nearShips(g, b.x, b.y, rr, u => { if (u.owner === b.owner && u.hull < u.hullMax && u.v < 5) { u.hull = Math.min(u.hullMax, u.hull + u.hullMax * YARD_REPAIR * STEP * 6); u.fr = g.time; } return false; });
@@ -773,9 +952,6 @@ function updateBldg(g, b, dt) {
   if (lv.jam && (g.tick + b.id) % 10 === 0) jamStep(g, b, lv);
   /* Schild laden */
   if (b.shieldMax && b.shield < b.shieldMax) { b.sT += dt; if (b.sT > p.tfx.sdelay) b.shield = Math.min(b.shieldMax, b.shield + lv.sreg * p.tfx.sreg * g.pace.regen * dt * (p.lowPower ? 0.5 : 1)); }
-  /* Labor: Forschung läuft, solange ein fertiges Labor steht */
-  if (b.role === 'lab' && p.research && !p.research.lab) { p.research.lab = b.id; }
-  if (b.role === 'lab' && p.research && p.research.lab === b.id) { p.research.prog += dt / p.research.time * (p.lowPower ? 0.5 : 1); if (p.research.prog >= 1) finishResearch(g, p); }
   /* Superwaffe laden */
   if (b.role === 'super') { if (b.charge < 1) { b.charge = Math.min(1, b.charge + dt / lv.charge * (p.lowPower ? 0.5 : 1) * p.tfx.superCharge * (p.forge ? 2 : 1)); if (b.charge >= 1) ev(g, 'supercharged', { owner: b.owner, x: b.x, y: b.y, id: b.id }); } }
   /* Entern auf Stationen */
@@ -786,46 +962,56 @@ function updateBldg(g, b, dt) {
 /* ------------------------------------------------------------------ Superwaffen
    Exodus-Tor (Alliance): versetzt alle eigenen Schiffe im Umkreis des Tors an den Zielpunkt. Massetreiber (Mars): Masse
    fliegt 3,5 Sekunden, dann schwerer Schaden im Zielkreis (jeder, auch eigene). */
-function cmdSuper(g, pi, x, y) {
-  const b = hasBldg(g, pi, 'super', true), p = g.players[pi];
-  if (!b) return 'Keine Superwaffe';
-  if (b.charge < 1) return 'Superwaffe noch nicht bereit';
-  const lv = lvOf(b), m = g.map;
+function cmdSuper(g, pi, x, y, bid) {
+  /* Alte Befehlsprotokolle haben keine Anlagen-ID. Neue Befehle dürfen nie auf eine andere Anlage ausweichen. */
+  const b = bid === undefined ? hasBldg(g, pi, 'super', true) : g.byId.get(bid);
+  if (!b || b.dead || b.owner !== pi || b.k !== 2 || b.role !== 'super' || !b.done) return 'Keine Superwaffe';
+  const p = g.players[pi], lv = lvOf(b), m = g.map, f = b.def.f;
+  if (p.faction === 'nexus') updateNet(g, p);
+  if (b.off) return 'Kein Netz';
+  if (!Number.isFinite(b.charge) || b.charge < 1) return 'Superwaffe noch nicht bereit';
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !lv || !Number.isFinite(lv.sr) || lv.sr <= 0 ||
+      !['alliance','mars','legion','nexus','brood'].includes(f) ||
+      ((f === 'mars' || f === 'legion') && !(Number.isFinite(lv.dmg) && lv.dmg > 0)) ||
+      (f === 'legion' && !(Number.isFinite(lv.dur) && lv.dur > 0)) ||
+      (f === 'brood' && !(Number.isSafeInteger(lv.packs) && lv.packs > 0))) return 'Nicht möglich';
   x = clamp(x, EDGE, m.w - EDGE); y = clamp(y, EDGE, m.h - EDGE);
-  if (p.faction === 'legion') {
+  if (f === 'legion') {
     /* Sunbreaker: Sterneneruption im Zielbereich, einige Sekunden lang */
     b.charge = 0;
     g.flares.push({ x, y, r: lv.sr, dmg: lv.dmg, t: lv.dur, owner: pi, t0: lv.dur });
-    ev(g, 'superfire', { owner: pi, x, y, kind: 'sunbreak', r: lv.sr });
+    ev(g, 'superfire', { owner: pi, id: b.id, x, y, kind: 'sunbreak', r: lv.sr });
     return null;
   }
-  if (p.faction === 'brood') {
+  if (f === 'brood') {
     /* Brutsturm: ein Sturm aus Schwärmen und Ravagern schlüpft am Ziel und lebt 60 Sekunden */
     b.charge = 0;
     const n = lv.packs;
-    for (let i = 0; i < n; i++) { const a = i / n * TAU, d = 40 + (i % 3) * 50; const u = addShip(g, i % 3 === 2 ? 'ravager' : 'swarm', pi, clamp(x + dcos(a) * d, 10, m.w - 10), clamp(y + dsin(a) * d, 10, m.h - 10), a); p.shipCount -= u.def.cp; u.nocp = 1; u.until = g.time + 60; u.o = { t: 'amove', x: x + dcos(a) * 500, y: y + dsin(a) * 500 }; }
-    ev(g, 'superfire', { owner: pi, x, y, kind: 'broodstorm', r: lv.sr, n });
+    for (let i = 0; i < n; i++) { const a = i / n * TAU, d = 40 + (i % 3) * 50; const u = addShip(g, i % 3 === 2 ? 'ravager' : 'swarm', pi, clamp(x + dcos(a) * d, 10, m.w - 10), clamp(y + dsin(a) * d, 10, m.h - 10), a); p.shipCount -= u.def.cp; p.cpUse -= u.def.cp; u.nocp = 1; u.until = g.time + 60; u.o = { t: 'amove', x: x + dcos(a) * 500, y: y + dsin(a) * 500 }; }
+    ev(g, 'superfire', { owner: pi, id: b.id, x, y, kind: 'broodstorm', r: lv.sr, n });
     return null;
   }
-  if (p.faction === 'nexus') {
+  if (f === 'nexus') {
     /* Resonanz: alle kleinen feindlichen Schiffe im Zielbereich wechseln die Seite */
     const us = g.ships.filter(u => !u.dead && foes(g, pi, u.owner) && u.def.cls === 's' && u.def.role !== 'fighter' && hyp(u.x - x, u.y - y) <= lv.sr);
+    if (!us.length) return 'Kein Ziel in Reichweite';
     b.charge = 0;
     for (const u of us) { captureEntity(g, u, u.owner, pi); u.hull = Math.max(u.hull, u.hullMax * 0.3); }
-    ev(g, 'superfire', { owner: pi, x, y, kind: 'resonance', r: lv.sr, n: us.length });
+    if (g.mis && g.mis.id === 'cN' && pi === g.human && misOn(g, 'res')) g.mis.f.resHit = us.some(u => u.owner === pi && g.mis.tag.x1.includes(u.id));
+    ev(g, 'superfire', { owner: pi, id: b.id, x, y, kind: 'resonance', r: lv.sr, n: us.length });
     return null;
   }
-  if (p.faction === 'alliance') {
+  if (f === 'alliance') {
     const us = g.ships.filter(u => !u.dead && u.owner === pi && u.def.role !== 'fighter' && !u.derelict && hyp(u.x - b.x, u.y - b.y) <= lv.sr);
     if (!us.length) return 'Keine Schiffe am Tor';
     b.charge = 0;
     const n = us.length;
     us.forEach((u, i) => { const a = i / n * TAU, d = 30 + Math.sqrt(i) * 28; ev(g, 'exodus', { x: u.x, y: u.y, r: u.def.r, owner: pi, to: 1 }); u.x = clamp(x + dcos(a) * d, 10, m.w - 10); u.y = clamp(y + dsin(a) * d, 10, m.h - 10); u.path = null; u.o = { t: 'idle' }; u.hx = u.x; u.hy = u.y; u.v = 0; ev(g, 'exodus', { x: u.x, y: u.y, r: u.def.r, owner: pi, to: 0 }); });
-    ev(g, 'superfire', { owner: pi, x, y, kind: 'exodus', n });
+    ev(g, 'superfire', { owner: pi, id: b.id, x, y, kind: 'exodus', n });
   } else {
     b.charge = 0;
     g.strikes.push({ x, y, t: 3.5, owner: pi, dmg: lv.dmg, r: lv.sr, sx: b.x, sy: b.y });
-    ev(g, 'superfire', { owner: pi, x, y, kind: 'strike', sx: b.x, sy: b.y });
+    ev(g, 'superfire', { owner: pi, id: b.id, x, y, kind: 'strike', sx: b.x, sy: b.y });
   }
   return null;
 }
@@ -912,7 +1098,7 @@ function dockStep(g, b, lv, p) {
     let any = false;
     if (u.hull < u.hullMax) { u.hull = Math.min(u.hullMax, u.hull + u.hullMax * lv.hrate * (u.v < 20 ? 1 : 0.4) * k); any = true; }
     for (const id of SUBS) if (u.sub[id] < 1) { u.sub[id] = Math.min(1, u.sub[id] + DOCK_SUB * k); any = true; }
-    if (any) u.fr = g.time;
+    if (any) { u.fr = g.time; b.work60 = g.time; }
     return false;
   });
   if (g.tick % 30 === 0) for (const o of g.bldgs) if (!o.dead && o.done && o !== b && o.owner === b.owner && o.hull < o.hullMax && hyp(o.x - b.x, o.y - b.y) <= lv.brep) { o.hull = Math.min(o.hullMax, o.hull + o.hullMax * lv.brate * STEP * 30 * (p.lowPower ? 0.5 : 1)); o.fr = g.time; }
@@ -942,6 +1128,7 @@ function removeBldg(g, b) {
   b.dead = true; g.deadFlag = true; g.bDied = true;
   navBlock(g.map, b.x, b.y, b.def.r, false);
   if (b.role === 'wall' || WALL_ANCHOR[b.role]) g.wallDirty = 1;
+  if (g.players[b.owner].faction === 'nexus') updateNet(g, g.players[b.owner]);
   for (const it of b.q) refund(g.players[b.owner], it.c || SHIPS[it.id].cost, 0.5);
   b.q.length = 0;
   for (const u of g.ships) if (!u.dead && u.o.t === 'build' && u.o.bid === b.id) setIdle(u);
@@ -950,7 +1137,11 @@ function removeShip(g, u) {
   if (u.dead) return;
   u.dead = true; g.deadFlag = true;
   const p = g.players[u.owner];
-  if (u.def.role !== 'fighter' && !u.derelict && !u.nocp) p.shipCount -= u.def.cp;
+  if (u.def.role !== 'fighter' && !u.derelict && !u.nocp) {
+    p.shipCount -= u.def.cp;
+    p.cpUse = Math.max(0, p.cpUse - u.def.cp);
+    if (u.cocoon) p.queued = Math.max(0, p.queued - Math.max(0, SHIPS[u.cocoon.to].cp - u.def.cp));
+  }
   if (u.mine) { const n = g.byId.get(u.mine); if (n) n.miners = Math.max(0, n.miners - 1); u.mine = 0; }
   if (u.dk) { const ref = g.byId.get(u.dk); if (ref) ref.docks = Math.max(0, ref.docks - 1); u.dk = 0; }
   if (u.hangar) for (const id of u.hangar.ids) { const f = g.byId.get(id); if (f && !f.dead) f.par = 0; }
@@ -965,7 +1156,7 @@ function kill(g, t, src, owner) {
     if (t.def.hero && !t.derelict) { makeDerelict(g, t); t.hull = t.hullMax * 0.1; t.dormant = 1; ev(g, 'dormant', { x: t.x, y: t.y, owner: t.owner, id: t.id, name: t.def.name, hero: t.hero }); return; }
     removeShip(g, t);
     /* Blightcarrier platzt in eine Säurewolke */
-    if (t.def.burst) { nearShips(g, t.x, t.y, 130, e => { if (!e.dead && foes(g, t.owner, e.owner)) { damage(g, e, 120, 'acid', null, t.owner, t.x, t.y); acidOn(g, e, 90, t.owner); } return false; }); ev(g, 'burst', { x: t.x, y: t.y, r: 130, owner: t.owner }); }
+    if (t.def.burst) { nearShips(g, t.x, t.y, 130, e => { if (!e.dead && foes(g, t.owner, e.owner)) { if (damage(g, e, 120, 'acid', null, t.owner, t.x, t.y) !== false && !e.dead) acidOn(g, e, 90, t.owner); } return false; }); ev(g, 'burst', { x: t.x, y: t.y, r: 130, owner: t.owner }); }
     /* Matriarch wächst mit jedem Abschuss */
     if (src && !src.dead && src.k === 1 && src.def.grow && t.def.role !== 'fighter' && owner !== t.owner) { const cap = src.def.hull * g.players[src.owner].tfx.hull * 2; if (src.hullMax < cap) { const add = src.def.hull * 0.05; src.hullMax = Math.min(cap, src.hullMax + add); src.hull = Math.min(src.hullMax, src.hull + add); src.hmul = src.hullMax / (src.def.hull * g.players[src.owner].tfx.hull * (1 + 0.1 * src.rank) * (src.rfH || 1)); } }
     if (t.def.role !== 'fighter') { p.stats.lost++; g.wrecks.push({ x: t.x, y: t.y, ang: t.ang, type: t.type, owner: t.owner, until: g.time + 120, id: t.id, sal: Math.round(SALVAGE * (((t.def.cost || {}).ice || 0) + ((t.def.cost || {}).ore || 0))) }); if (g.wrecks.length > 60) { const i = g.wrecks.findIndex(q => !q.ruin); g.wrecks.splice(i < 0 ? 0 : i, 1); } }
@@ -1013,13 +1204,33 @@ function gainXp(g, u, v) {
   }
 }
 /* Eine Partei ist besiegt, wenn sie keine Station und kein Bauschiff mehr hat; ihre Schiffe gehen verloren */
+function canRecoverBase(g, p) {
+  /* Missions- und Wellenregeln bleiben eigenständig. Ein Wrack braucht eine tatsächlich aktive Rettung. */
+  let builder = false, wreck = false, recover = false, combat = false, netCargo = false;
+  for (const u of g.ships) {
+    if (u.dead || u.owner !== p.id) continue;
+    if (u.derelict) { if (u.def.build && u.def.hero) wreck = true; continue; }
+    if (u.def.build) builder = true;
+    if (u.def.net && u.def.cargo) netCargo = true;
+    if (u.def.role !== 'fighter' && u.def.wpn.length) combat = true;
+    if (shipAbils(g, u).includes('revive')) recover = true;
+  }
+  if (!builder && !(wreck && recover)) return false;
+  if (g.mis || g.wave || g.opts.sandbox || p.bonusInc || canPay(p, bcost(p, bdef(g, p.id, 'base')))) return true;
+  if ((netCargo && p.faction === 'nexus') || combat) return true;
+  /* Verbündete können die fehlenden Ressourcen senden, auch wenn gerade erst geerntet wird. */
+  if (g.players.some(q => q !== p && q.alive && !q.neutral && q.team === p.team &&
+        (!q.F.bio || p.F.bio || p.ore >= bcost(p, bdef(g, p.id, 'base')).ore) &&
+        (q.ice || q.ore || g.bldgs.some(b => !b.dead && b.owner === q.id)))) return true;
+  if (p.ai && p.ai.cfg.aid && (p.F.bio || p.ore >= bcost(p, bdef(g, p.id, 'base')).ore)) return true;
+  return g.sites.some(st => !st.done && st.kind === 'refplat' && (st.owner === p.id || st.owner < 0 || foes(g, p.id, st.owner)));
+}
 function checkElim(g) {
   /* Quarantine Line: fällt das Siegel, haben alle verloren */
   if (g.wave && g.opts.mode === 'quarantine' && !g.bldgs.some(b => !b.dead && b.role === 'seal')) { g.over = true; g.winner = g.threat; g.winTeam = 98; ev(g, 'over', { winner: g.threat, team: 98, seal: 1, waves: g.wave.cleared }); return; }
   for (const p of g.players) {
     if (!p.alive || p.neutral || p.threat || p.nob) continue;
-    const hasB = g.bldgs.some(b => !b.dead && b.owner === p.id), hasBuilder = g.ships.some(u => !u.dead && u.owner === p.id && u.def.build);
-    if (hasB || hasBuilder) continue;
+    if (g.bldgs.some(b => !b.dead && b.owner === p.id) || canRecoverBase(g, p)) continue;
     p.alive = false;
     for (const u of g.ships) if (!u.dead && u.owner === p.id) { removeShip(g, u); ev(g, 'die', { x: u.x, y: u.y, r: u.def.r, owner: u.owner, big: false, type: u.type, id: u.id, quiet: true }); }
     for (const b of g.bldgs) if (!b.dead && b.owner === p.id) removeBldg(g, b);
@@ -1040,7 +1251,7 @@ function stateHash(g) {
   for (const p of g.players) { h = hmix(h, p.ice); h = hmix(h, p.ore); h = hmix(h, p.relics); h = hmix(h, p.alive ? p.shipCount : -1); h = hmix(h, p.research ? p.research.prog : -1); }
   for (const st of g.sites) { h = hmix(h, st.prog || 0); h = hmix(h, st.owner + 2); }
   for (const gt of g.gates) { h = hmix(h, gt.prog || 0); h = hmix(h, gt.owner + 2); h = hmix(h, gt.charge || 0); }
-  for (const u of g.ships) if (!u.dead) { h = hmix(h, u.id); h = hmix(h, u.x); h = hmix(h, u.y); h = hmix(h, u.hull); h = hmix(h, u.shield); h = hmix(h, u.crew); h = hmix(h, u.sub.drive + u.sub.wpn * 3 + u.sub.shield * 7 + u.sub.sensor * 11 + u.sub.life * 13); if (u.rf || u.rfq) h = hmix(h, (u.rf ? u.rf.length : 0) + (u.rfq ? u.rfq.prog : 0)); if (u.fcT > 0) h = hmix(h, u.fcT); }
+  for (const u of g.ships) if (!u.dead) { h = hmix(h, u.id); if (u.grp) h = hmix(h, u.grp); const w = u.o.back || u.o; if (w.wing) { h = hmix(h, w.wing); h = hmix(h, w.sp || 0); h = hmix(h, w.x); h = hmix(h, w.y); } h = hmix(h, u.x); h = hmix(h, u.y); h = hmix(h, u.hull); h = hmix(h, u.shield); h = hmix(h, u.crew); h = hmix(h, u.sub.drive + u.sub.wpn * 3 + u.sub.shield * 7 + u.sub.sensor * 11 + u.sub.life * 13); if (u.rf || u.rfq) h = hmix(h, (u.rf ? u.rf.length : 0) + (u.rfq ? u.rfq.prog : 0)); if (u.fcT > 0) h = hmix(h, u.fcT); }
   for (const p of g.players) h = hmix(h, p.doctrine ? hashStr(p.doctrine) : 0);
   if (g.wave) { h = hmix(h, g.wave.n); h = hmix(h, g.wave.phase === 'wave' ? 1 : 0); }
   if (g.mis) { for (const q of g.mis.goals) { h = hmix(h, q.st); h = hmix(h, q.v); } h = hmix(h, g.mis.res); }
@@ -1071,9 +1282,12 @@ function stepGame(g) {
   const bl = g.bldgs, us = g.ships, rev = (g.tick & 1) === 1;
   if (rev) { for (let i = bl.length - 1; i >= 0; i--) if (!bl[i].dead) updateBldg(g, bl[i], dt); }
   else for (let i = 0; i < bl.length; i++) if (!bl[i].dead) updateBldg(g, bl[i], dt);
+  for (const p of g.players) if (p.alive && p.research) advanceResearch(g, p, dt);
   if (g.wallDirty || g.tick % 15 === 4) wallsTick(g);   // Fassung 22
+  if (g.tick % 3 === 1) wingStep(g);
   if (rev) { for (let i = us.length - 1; i >= 0; i--) if (!us[i].dead) updateShip(g, us[i], dt); }
   else for (let i = 0; i < us.length; i++) if (!us[i].dead) updateShip(g, us[i], dt);
+  if (g.tick % 30 === 0) for (const u of us) if (u.def.cargo) checkHaulRoute(g, u);
   separate(g);
   updateProj(g, dt);
   if (g.strikes.length) updateStrikes(g, dt);
@@ -1111,7 +1325,13 @@ function stepGame(g) {
   for (let k = 0; k < np; k++) {
     const p = g.players[back ? np - 1 - k : k];
     if (!p.ai || !p.alive || g.over) continue;
-    if (g.time >= p.ai.next) { p.ai.next = g.time + p.ai.cfg.think; aiThink(g, p.id); }
+    /* Auch alte Spielstände mit einem Sekundenwert übernehmen. */
+    if (p.ai.thinkTick === undefined) p.ai.thinkTick = Math.round(p.ai.next / STEP);
+    if (g.tick >= p.ai.thinkTick) {
+      p.ai.thinkTick = g.tick + Math.max(1, Math.round(p.ai.cfg.think / STEP));
+      p.ai.next = p.ai.thinkTick * STEP;
+      aiThink(g, p.id);
+    }
   }
   if (g.ev.length > 6000) g.ev.splice(0, g.ev.length - 3000);
 }
@@ -1125,9 +1345,18 @@ function shipAbils(g, u) {
   if (u.def.abs) { for (const a of u.def.abs) list.push(a); const p = g.players[u.owner]; if (p.doctrine) { const d = doctrineDef(p.faction, p.doctrine); if (d && d.flagAb && list.indexOf(d.flagAb) < 0) list.push(d.flagAb); } if (p.etech && ETECH[p.etech].flagAb && list.indexOf(ETECH[p.etech].flagAb) < 0) list.push(ETECH[p.etech].flagAb); }
   return list;
 }
+/* Kosten und Kapazität für Vorschau und tatsächlichen Auftrag identisch berechnen. */
+function mutationCost(g, u, A) {
+  const p = g.players[u.owner], to = SHIPS[A.mut];
+  if (!to || u.cocoon || u.nocp || u.derelict || u.dead || u.abcd[A.id] > 0) return null;
+  if (to.yard > 1 && !g.bldgs.some(b => !b.dead && !b.off && b.owner === u.owner && b.role === 'yard' && b.done && b.lv >= to.yard)) return null;
+  if (to.tier > 1 && labLevel(g, u.owner) < to.tier - 1) return null;
+  return { ice: Math.max(0, shipCost(p, to).ice - shipCost(p, u.def).ice), ore: 0, cp: Math.max(0, to.cp - u.def.cp) };
+}
 function cmdAbility(g, pi, uids, id, eid) {
   const us = shipsOf(g, pi, uids).filter(u => !u.derelict && shipAbils(g, u).indexOf(id) >= 0 && !(u.abcd[id] > 0));
   if (!us.length) return 'Nicht bereit';
+  if (ABIL[id].mut) recalcCp(g, pi);
   const t = eid ? g.byId.get(eid) : null;
   let n = 0;
   for (const u of us) if (abilityUse(g, u, id, t)) n++;
@@ -1194,6 +1423,7 @@ function applyRefit(g, u, id) {
 }
 /* Marines an Bord kämpfen gegen die Crew; ist sie besiegt, wechselt das Schiff (oder die Station) den Besitzer */
 function boardTick(g, t, dt) {
+  if (!(t.crewMax > 0)) { t.boardBy = -1; t.boarding = 0; return; }
   const att = g.players[t.boardBy], rate = 2.2 * dt * (att ? att.tfx.board : 1) * (t.crip ? 3 : 1);   /* Fassung 23: eine manövrierunfähige Crew wehrt sich kaum */
   if (t.crew > 0) { const k = Math.min(t.crew, t.boarding, rate * Math.max(1, Math.min(t.crew, t.boarding) / 10)); t.crew -= k; t.boarding -= k * 0.8; }
   if (t.boarding <= 0) { t.boarding = 0; t.boardBy = -1; ev(g, 'boardfail', { x: t.x, y: t.y, owner: t.owner }); return; }
@@ -1207,8 +1437,9 @@ function boardTick(g, t, dt) {
 }
 function captureEntity(g, t, from, to) {
   if (t.k === 1) {
-    if (!t.derelict) g.players[from].shipCount -= t.def.cp;
-    g.players[to].shipCount += t.def.cp;
+    if (t.nocp && !t.until) t.nocp = 0; // Übernommene Wellenschiffe werden Teil der Flotte.
+    else if (!t.derelict && !t.nocp) g.players[from].shipCount -= t.def.cp;
+    if (!t.nocp) g.players[to].shipCount += t.def.cp;
     const wasCrip = !!t.crip;
     t.owner = to; t.o = { t: 'idle' }; t.hx = t.x; t.hy = t.y; t.path = null; t.tgt = 0; t.grp = 0; t.derelict = false; t.marked = 0; t.truce = 0;
     if (t.mine) { const n = g.byId.get(t.mine); if (n) n.miners = Math.max(0, n.miners - 1); t.mine = 0; }
@@ -1216,8 +1447,12 @@ function captureEntity(g, t, from, to) {
     if (t.hangar) { for (const id of t.hangar.ids) { const f = g.byId.get(id); if (f && !f.dead) removeShip(g, f); } t.hangar.ids = []; t.hangar.n = 0; t.hangar.dock = 0; }
     g.players[to].stats.kills++;
     if (wasCrip) limpHome(g, t);
+    recalcCp(g, from); recalcCp(g, to);
   } else {
     t.owner = to; t.q.length = 0; t.qp = 0; t.rally = null; t.tgt = 0; t.give = 0; t.givep = 0;
+    t.off = false; t.forceNet = 0;
+    if (g.players[from].faction === 'nexus') updateNet(g, g.players[from]);
+    if (g.players[to].faction === 'nexus') updateNet(g, g.players[to]);
     recalcPower(g, from); recalcPower(g, to); recalcCp(g, from); recalcCp(g, to);
     g.players[to].stats.razed++;
   }
@@ -1265,7 +1500,8 @@ function updateNet(g, p) {
   let changed = false;
   for (const b of g.bldgs) {
     if (b.dead || b.owner !== pi) continue;
-    const off = !!base && !seen.has(b) && b.role !== 'base' && !(b.forceNet > g.time);
+    /* Basislose Skriptmissionen verfügen ausdrücklich über ein autarkes Netz. */
+    const off = b.done && b.role !== 'base' && (base ? !seen.has(b) && !(b.forceNet > g.time) : !p.nob);
     if (off !== !!b.off) { b.off = off; changed = true; if (off) ev(g, 'netoff', { owner: pi, x: b.x, y: b.y, id: b.id }); }
   }
   if (changed) { recalcPower(g, pi); recalcCp(g, pi); }
@@ -1492,7 +1728,7 @@ function updateGates(g, step) {
       }
     }
     /* Durchflug */
-    if (pair) nearShips(g, gt.x, gt.y, 46, u => { if (u.derelict || u.def.role === 'fighter' || u.gateCd > g.time || g.tm[u.owner] === 99) return false; if (!gateOpen(g, gt, u.owner)) return false; ev(g, 'jump', { x: u.x, y: u.y, owner: u.owner, r: u.def.r, from: 1, gate: 1, gx: gt.x, gy: gt.y, gr: gt.r, mode: gt.mode || 'bridge', id: u.id, ang: u.ang, v: u.v });   /* Fassung 25: Tor-Durchflug mit Torlage für die Darstellung */ const a = u.ang; u.x = pair.x + dcos(a) * 70; u.y = pair.y + dsin(a) * 70; u.lx = u.x; u.ly = u.y; u.path = null; u.gateCd = g.time + 6; if ((u.o.t === 'move' || u.o.t === 'amove') && hyp(u.o.x - gt.x, u.o.y - gt.y) < hyp(u.o.x - pair.x, u.o.y - pair.y)) setIdle(u); else if (u.o.t === 'harvest' || u.o.t === 'return') u.path = null; ev(g, 'jump', { x: u.x, y: u.y, owner: u.owner, r: u.def.r, gate: 1, gx: pair.x, gy: pair.y, gr: pair.r, mode: gt.mode || 'bridge', id: u.id, ang: u.ang }); return false; });
+    if (pair) nearShips(g, gt.x, gt.y, 46, u => { if (u.derelict || u.def.role === 'fighter' || u.gateCd > g.time || g.tm[u.owner] === 99) return false; if (!gateOpen(g, gt, u.owner)) return false; ev(g, 'jump', { x: u.x, y: u.y, owner: u.owner, r: u.def.r, from: 1, gate: 1, gx: gt.x, gy: gt.y, gr: gt.r, mode: gt.mode || 'bridge', id: u.id, ang: u.ang, v: u.v });   /* Fassung 25: Tor-Durchflug mit Torlage für die Darstellung */ const a = u.ang; u.x = pair.x + dcos(a) * 70; u.y = pair.y + dsin(a) * 70; u.lx = u.x; u.ly = u.y; u.path = null; u.gateCd = g.time + 6; if (u.o.gate===gt.id && u.o.after) { u.o=u.o.after; u.tgt=0; } else if ((u.o.t === 'move' || u.o.t === 'amove') && hyp(u.o.x - gt.x, u.o.y - gt.y) < hyp(u.o.x - pair.x, u.o.y - pair.y)) setIdle(u); else if (u.o.t === 'harvest' || u.o.t === 'return') u.path = null; ev(g, 'jump', { x: u.x, y: u.y, owner: u.owner, r: u.def.r, gate: 1, gx: pair.x, gy: pair.y, gr: pair.r, mode: gt.mode || 'bridge', id: u.id, ang: u.ang }); return false; });
   }
 }
 function cmdGate(g, pi, id, mode) {
@@ -1529,8 +1765,8 @@ function updateEvents(g, step) {
 /* ------------------------------------------------------------------ Runde 4: The Brood
    Säure (Schaden über Zeit, ohne Panzerung), Parasiten (schlüpfen nach einiger Zeit als Schwarm), Sporenteppiche und
    Sporennester (Brood heilt, Feinde verlieren), Heilung lebender Schiffe und Nester, Mutation (Kokon), zeitlich begrenzte Brut. */
-function acidOn(g, t, amt, owner) {
-  const p = g.players[owner], m = p ? p.tfx.acid : 1;
+function acidOn(g, t, amt, owner, scaled = false) {
+  const p = g.players[owner], m = !scaled && p ? p.tfx.acid : 1;
   if (!t.acid) t.acid = { d: 0, t: 0, owner };
   t.acid.d = Math.min(t.hullMax * 0.05, t.acid.d + amt * 0.6 * m / 4); t.acid.t = 4; t.acid.owner = owner;
 }
@@ -1542,7 +1778,11 @@ function paraOn(g, t, owner) {
 }
 function morphShip(g, u, toId) {
   const def = SHIPS[toId], p = g.players[u.owner], f = (1 + 0.1 * u.rank);
-  p.shipCount += def.cp - u.def.cp;
+  if (!u.nocp) {
+    const delta = def.cp - u.def.cp;
+    p.shipCount += delta; p.cpUse += delta;
+    if (u.cocoon) p.queued = Math.max(0, p.queued - Math.max(0, delta));
+  }
   const frac = u.hull / u.hullMax;
   u.def = def; u.type = toId; u.cls = CLS_IDX[def.cls] || 0; u.hmul = 1;
   u.hullMax = def.hull * p.tfx.hull * f * (u.rfH || 1); u.hull = u.hullMax * Math.max(0.5, frac);

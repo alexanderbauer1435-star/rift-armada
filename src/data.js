@@ -413,7 +413,7 @@ const ABIL = {
   crusade: { name: 'Kreuzzugsruf', short: 'Kreuzzug', cd: 60, dur: 8, r: 340, icon: '✠', desc: 'Verbündete im Umkreis 8 Sekunden lang +30 % Tempo und +25 % Schaden.' },
   timejump: { name: 'Zeitsprung', short: 'Zeitsprung', cd: 90, dur: 0, r: 280, icon: '↺', desc: 'Verbündete im Umkreis bekommen Hülle und Schild von vor 10 Sekunden zurück.' },
   bind: { name: 'Übernahme', short: 'Übernahme', cd: 25, dur: 0, r: 140, icon: '◈', desc: 'Übernimmt ein feindliches Schiff mit wenig Hülle sofort. Ziel antippen.' },
-  massbind: { name: 'Massenübernahme', short: 'Massen-übernahme', cd: 90, dur: 0, r: 260, icon: '◈', desc: 'Übernimmt alle feindlichen Schiffe im Umkreis, die unter 40 % Hülle sind.' },
+  massbind: { name: 'Massenübernahme', short: 'Massen-übernahme', cd: 90, dur: 0, r: 260, icon: '◈', desc: 'Übernimmt im Umkreis feindliche Schiffe mit bis zu 50 % Hülle (Unity).' },
   shardstorm: { name: 'Splittersturm', short: 'Splittersturm', cd: 50, dur: 0, r: 420, icon: '✧', desc: 'Zwölf Kristallsplitter auf die nächsten Feinde im Umkreis.' },
   gravwell: { name: 'Gravitationssog', short: 'Sog', cd: 60, dur: 6, r: 300, icon: '◎', desc: 'Feinde im Umkreis werden 6 Sekunden lang zum Flaggschiff gezogen und sind halb so schnell.' },
   netpulse: { name: 'Netzimpuls', short: 'Netzimpuls', cd: 80, dur: 0, r: 500, icon: '⌬', desc: 'Repariert alle eigenen Stationen im Umkreis um 25 % und verbindet sie 30 Sekunden lang mit dem Netz.' },
@@ -501,13 +501,13 @@ const DOCTRINES = {
   brood: [
     { id: 'hive', name: 'Hive Mind', style: 'Masse ist alles', tag: 'Schwarm', desc: 'Schwärme sind größer und billiger, alles heilt schneller.', fx: { swarm: 2, swarmCost: 0.7, regen: 1.5 }, ship: 'broodmother', flagAb: 'frenzy',
       strong: ['mars', 'legion'], strongWhy: 'Wenige Ziele ertrinken in Masse', weak: ['alliance'], weakWhy: 'Jäger und Abwehr fressen Schwärme', fit: 'Früh angreifen, überall zugleich sein', rec: 'legion', gives: ['Schwärme +2 Winzlinge, 30 % billiger', 'Heilung +50 %', 'Schiff Broodmother gebiert Schwärme', 'Flaggschiff: Raserei'] },
-    { id: 'plague', name: 'Plague', style: 'Alles verfault', tag: 'Säure und Parasiten', desc: 'Säure brennt länger, Parasiten schlüpfen schneller.', fx: { acid: 1.5, paraT: 0.6 }, ship: 'plaguebearer', flagAb: 'plague',
+    { id: 'plague', name: 'Plague', style: 'Alles verfault', tag: 'Säure und Parasiten', desc: 'Säure verursacht 50 % mehr Schaden, Parasiten schlüpfen schneller.', fx: { acid: 1.5, paraT: 0.6 }, ship: 'plaguebearer', flagAb: 'plague',
       strong: ['mars', 'alliance'], strongWhy: 'Panzerung hilft nicht gegen Säure', weak: ['nexus'], weakWhy: 'Verschmolzene Riesen verkraften Säure', fit: 'Lange Gefechte, Parasiten auf Großschiffe', rec: 'mars', gives: ['Säure +50 % Schaden', 'Parasiten schlüpfen in 7 statt 12 s', 'Schiff Blightcarrier: zwei Parasitenwerfer', 'Flaggschiff: Seuche'] },
     { id: 'titan', name: 'Titan', style: 'Größer als alles', tag: 'Großschiffe', desc: 'Großschiffe billiger und zäher, Leviathane verschlingen schneller.', fx: { bigCost: 0.8, hull: 1.15, devourCd: 0.6 }, ship: 'behemoth', flagAb: 'molt',
       strong: ['alliance', 'nexus'], strongWhy: 'Mäuler gehen durch Schilde und Panzerung', weak: ['mars'], weakWhy: 'Railguns durchschlagen große Rümpfe', fit: 'Wenige Riesen, eine Schlacht', rec: 'nexus', gives: ['Großschiffe 20 % billiger', 'Hülle +15 %', 'Verschlingen lädt 40 % schneller', 'Schiff Behemoth', 'Flaggschiff: Häutung'] }
   ],
   nexus: [
-    { id: 'unity', name: 'Unity', style: 'Alles wird eins', tag: 'Übernahme', desc: 'Übernahme schneller und schon ab 35 % Hülle, auch Stationen.', fx: { bindAt: 0.35, bindCd: 0.6 }, ship: 'conduit', flagAb: 'massbind',
+    { id: 'unity', name: 'Unity', style: 'Alles wird eins', tag: 'Übernahme', desc: 'Übernahme schneller und schon ab 35 % Hülle, auch Stationen.', fx: { bindAt: 0.1, bindCd: 0.6 }, ship: 'conduit', flagAb: 'massbind',
       strong: ['alliance', 'legion'], strongWhy: 'Große Schiffe werden zu deinen', weak: ['mars'], weakWhy: 'Gekaperte Panzerschiffe sind ohne Schilde verwundbar', fit: 'Angeschlagene Feinde einsammeln', rec: 'legion', gives: ['Übernahme ab 35 % Hülle, Abklingzeit −40 %', 'Schiff Conduit: übernimmt auch Stationen', 'Flaggschiff: Massenübernahme mit halber Hülle'] },
     { id: 'lattice', name: 'Lattice Growth', style: 'Das Netz wächst', tag: 'Netz und Wirtschaft', desc: 'Knoten billiger, Netz reicht weiter, Stationen reparieren sich selbst.', fx: { net: 1.3, nodeCost: 0.6, bregen: 1 }, ship: 'spire', flagAb: 'netpulse',
       strong: ['mars'], strongWhy: 'Das Netz hält Überfälle aus', weak: [], weakWhy: 'Kein Vorteil im Kampf', fit: 'Ausbreiten, Vorkommen besetzen, lange Partien', rec: 'mars', gives: ['Netzreichweite +30 %, Knoten 40 % billiger', 'Stationen reparieren sich selbst', 'Schiff Spire: bewaffneter Knoten', 'Flaggschiff: Netzimpuls'] },
@@ -754,7 +754,7 @@ for (const id in SHIPS) { const s = SHIPS[id]; if (s.f === 'legion' && s.role ==
    Brood 35 % – Mars-Kampfschiffe 12 % teurer, Nexus-Kampfschiffe Rumpf +14 % und Waffen +8 %, Brood-Kampfschiffe 4 % billiger
    (Nachmessung f24a mit 7 % / 8 % / 5 %: Mars 60 %, Nexus 31 % – nachgeschärft) */
 for (const id in SHIPS) { const s = SHIPS[id]; if (s.role !== 'war') continue;
-  if (s.f === 'mars') for (const k in s.cost) s.cost[k] = Math.round(s.cost[k] * 1.12);
+  if (s.f === 'mars' && id !== 'spear') for (const k in s.cost) s.cost[k] = Math.round(s.cost[k] * 1.12);
   if (s.f === 'nexus') { s.hull = Math.round(s.hull * 1.08); s.wpn = s.wpn.map(w => w.kind === 'pd' ? w : Object.assign({}, w, { dmg: +(w.dmg * 1.06).toFixed(2) })); }
   if (s.f === 'brood') { for (const k in s.cost) s.cost[k] = Math.round(s.cost[k] * 0.92); s.hull = Math.round(s.hull * 1.07); }   /* f24c: Brood 27 % – Rumpf +7 %; f24d: Brood 31 % – 8 % billiger statt 4 % */
   /* Nachmessung f24b (160 Partien): Mars 56 %, aber Mars–Legion 13:0, Nexus–Brood 1:8 – Legion Rumpf +7 % und 3 % billiger;
@@ -762,16 +762,27 @@ for (const id in SHIPS) { const s = SHIPS[id]; if (s.role !== 'war') continue;
      Nachmessung f24c: Nexus 56 %, Brood 27 % – Nexus-Rumpf zurück auf +10 %, Waffen +6 %; Brood-Rumpf +7 %
      Nachmessung f24d: Nexus 58 % (Bonus gegen Kleine wirkt stark) – gegen Kleine nur +10 %, Rumpf +8 %; Brood 8 % billiger */
   if (s.f === 'legion') { s.hull = Math.round(s.hull * 1.07); for (const k in s.cost) s.cost[k] = Math.round(s.cost[k] * 0.97); }
-  if (s.f === 'nexus') s.wpn = s.wpn.map(w => w.kind === 'pd' ? w : Object.assign({}, w, { antiS: Math.max(w.antiS || 1, 1.1) }));
+  if (s.f === 'nexus' && id !== 'shard' && id !== 'prism') s.wpn = s.wpn.map(w => w.kind === 'pd' ? w : Object.assign({}, w, { antiS: Math.max(w.antiS || 1, 1.1) }));
 }
 /* Brood: Biomasse aus allem – die Grube verwertet 15 % mehr (gleicht die anfällige Ausbreitung aus) */
 /* (Runde 18: mit doppelten Vorkommen kein Brood-Bonus mehr nötig) */
 /* Kostenduelle (tools/balance/duel.js, Runde 17): Ausreißer auf etwa ±0,25 Vorsprung bei gleichem Budget bringen */
 const TUNE = { behemoth: { hull: 0.85, dps: 0.8 }, leviathan: { hull: 0.88, dps: 0.8 }, swarm: { hull: 0.88, dps: 0.65 }, larva: { cost: 1.2 }, broodmother: { cost: 1.3 }, sporer: { cost: 1.35 }, acidmaw: { hull: 0.9 }, spire: { cost: 1.15 }, zealot: { hull: 0.85, dps: 0.7 }, hammer: { hull: 0.92, cost: 1.15 },
-  wasp: { cost: 0.86 }, shard: { cost: 0.85, hull: 1.15 }, prism: { cost: 0.8 }, paladin: { cost: 1.08 }, herald: { cost: 1.08 }, longshot: { cost: 0.72 }, basilica: { cost: 0.87 }, bulwark: { dps: 1.15 } };
+  wasp: { cost: 0.86 }, shard: { dps: 0.92 }, prism: { dps: 0.92 }, paladin: { cost: 1.08 }, herald: { cost: 1.08 }, longshot: { cost: 0.72 }, basilica: { cost: 0.87 }, bulwark: { dps: 1.15 } };
 /* Erbauer-Lanze der Reckoning: Waffe der Alliance gegen große Schiffe */
 SHIPS.reckoning.wpn = SHIPS.reckoning.wpn.map((w, i) => i === 0 ? Object.assign({}, w, { antiL: 1.5 }) : w);
 for (const id in TUNE) { const s = SHIPS[id], t = TUNE[id]; if (t.hull) s.hull = Math.round(s.hull * t.hull); if (t.cost) for (const k in s.cost) s.cost[k] = Math.round(s.cost[k] * t.cost); if (t.dps) s.wpn = s.wpn.map(w => w.kind === 'pd' ? w : Object.assign({}, w, { dmg: +(w.dmg * t.dps).toFixed(2) })); }
+/* 61: Die Autokanone der Needle reicht bis zur üblichen Torpedo-Feuerposition.
+   Nur die ausdrücklich genannten Schiffstypen erhalten die neuen Läufe.
+   Bei der Spear entfällt oben der Zuschlag, bei Shard und Prism die doppelten
+   Vorteile aus Preisnachlass und zweitem Bonus gegen kleine Ziele. */
+function refitGun61(type, id, fields) {
+  const d = SHIPS[type];
+  d.wpn = d.wpn.map(w => w.id === id ? Object.assign({}, w, fields) : w);
+}
+refitGun61('needle', 'autoS', { range: 410, spread: 0.04 });
+refitGun61('hedgehog', 'autoM', { range: 345, spread: 0.038 });
+refitGun61('spitter', 'acidSpit', { range: 350 });
 for (const f in BLDG) for (const role in BLDG[f]) {
   const tw = BAL.tower.roles[role], bs = role === 'base';
   if (!tw && !bs) { for (const l of BLDG[f][role].lv) l.hull = Math.round(l.hull * BAL.other.hull); continue; }

@@ -16,7 +16,7 @@ const PL_SLOW = 0.5, PL_HOT = 12, PL_CALM = 8;
 /* wie viele Schiffe dieses Typs passen noch (Platz, Kommandopunkte, Mittel) – höchstens want */
 function plMaxTrain(b, d, want) {
   const P = UI.P, g = UI.g;
-  if (trainReq(g, UI.me, d.id) || b.lv < d.yard) return 0;
+  if (yardOffline(g, b, d) || trainReq(g, UI.me, d.id) || b.lv < d.yard) return 0;
   let n = Math.min(want, 5 - b.q.length);
   if (d.cp > 0) n = Math.min(n, Math.floor((P.cpMax - P.cpUse - P.queued) / d.cp));
   const c = cost(shipCost(P, d));

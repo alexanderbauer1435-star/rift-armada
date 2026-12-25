@@ -24,7 +24,16 @@ function cxOpen(f, type) {
   $('codex').hidden = false; SND.play('click');
   cxTabs(); cxList(); cxPick(type || CX.type && SHIPS[CX.type] && SHIPS[CX.type].f === CX.f && CX.type || cxShips(CX.f)[0]);
 }
-function cxClose() { $('codex').hidden = true; cancelAnimationFrame(CX.raf); CX.raf = 0; if (CX.pv) { CX.pv.dispose(); CX.pv = null; } }
+function cxClose() {
+  $('codex').hidden = true; cancelAnimationFrame(CX.raf);
+  CX.raf = 0; CX.drag = null; CX.w = CX.h = CX.dpr = CX.last = 0;
+  if (CX.pv) {
+    CX.pv.dispose(); CX.pv = null;
+    // forceContextLoss gehört zur alten Leinwand. Beim Öffnen einen neuen Kontext anfordern.
+    const cv = $('cxView'); cv.replaceWith(cv.cloneNode(false));
+  }
+  CX.pv2d = false;
+}
 function cxTabs() {
   const el = $('cxTabs'); el.textContent = '';
   let known = 0, all = 0; for (const f of PLAYABLE) for (const id of cxShips(f)) { all++; if (cxKnown(id)) known++; }
@@ -57,7 +66,7 @@ function cxPick(id) {
   if (d.cmdr) h += '<div class="cmdr">★ ' + esc(L(d.cmdr)) + '</div>';
   h += '<p>' + esc(L(d.desc || '')) + '</p>';
   h += '<div class="cxStats">' + cxBar('Hülle', d.hull, M.hull, d.hull) + (d.shield ? cxBar('Schild', d.shield, M.shield, d.shield) : '') + (d.armor ? cxBar('Panzerung', d.armor, M.armor, d.armor) : '') + cxBar('Feuerkraft', dps, M.dps, dps ? Math.round(dps) + ' / s' : '–') + cxBar('Tempo', d.speed, M.speed, d.speed) + cxBar('Wendigkeit', d.turn, M.turn, d.turn.toFixed(1)) + cxBar('Sicht', d.sensor, M.sensor, d.sensor) + '</div>';
-  h += '<p class="fine">' + cxCost(d) + ' · ' + d.time + ' s · ' + d.cp + ' ★' + (d.hangar ? ' · ' + L('Hangar') + ' ' + d.hangar : '') + '</p>';
+  h += '<p class="fine">' + cxCost(d) + ' · ' + d.time + ' s · ' + d.cp + ' ★' + (d.drone==='cherub' ? ' · '+esc(L('Begleitdrohnen · {0} ab Werk',d.hangar)) : d.hangar ? ' · ' + L('Hangar') + ' ' + d.hangar : '') + '</p>';
   if (d.wpn.length) { const c = new Map(); for (const t of wpnTxt(d).split(' · ')) c.set(t, (c.get(t) || 0) + 1); h += '<p class="fine">' + [...c].map(([t, n]) => (n > 1 ? n + '× ' : '') + t).join(' · ') + '</p>'; }   /* gleiche Waffen zusammengefasst */
   const ct = counterTxt(d); if (ct) h += '<p class="fine good">' + ct + '</p>';
   h += '<div class="cxProg">' + (cxKnown(id) ? L('Gebaut {0} · Verloren {1} · Beim Gegner vernichtet {2}', st.b, st.l, st.k) : L('Noch nicht im Gefecht begegnet')) + '</div>';
@@ -68,24 +77,34 @@ function cxPick(id) {
 /* Modell zeigen: 3D, wenn möglich, sonst das gezeichnete Bild auf der zweiten Leinwand */
 function cxShow() {
   const id = CX.type, d = SHIPS[id], cv = $('cxView'), c2 = $('cxView2');
-  if (!CX.pv && !CX.pv2d && window.RA3D && RA3D.preview) { CX.pv = RA3D.preview(cv); if (!CX.pv) CX.pv2d = true; }
+  // Im gewählten 2D-Modus oder nach einem Kontextverlust kein zweites WebGL starten.
+  if (!R.mode3d) CX.pv2d = true;
+  if (!CX.pv && !CX.pv2d && window.RA3D && RA3D.preview) { try { CX.pv = RA3D.preview(cv); } catch { CX.pv = null; } if (!CX.pv) CX.pv2d = true; }
   if (!window.RA3D || !RA3D.preview) CX.pv2d = true;
   let ok3 = false;
-  if (CX.pv) ok3 = CX.pv.show(id, d.f, FACTIONS[d.f].team, d);
+  if (R.mode3d && CX.pv) { try { ok3 = CX.pv.show(id, d.f, FACTIONS[d.f].team, d, R.detail); } catch { ok3 = false; } }
   cv.hidden = !ok3; c2.hidden = ok3; CX.ok3 = ok3;
   if (!CX.raf) { CX.t0 = performance.now(); CX.raf = requestAnimationFrame(cxTick); }
 }
 function cxTick(now) {
   CX.raf = 0; if ($('codex').hidden) return;
-  const t = (now - CX.t0) / 1000; if (!CX.drag) CX.yaw += 0.006;
+  const t = (now - CX.t0) / 1000; const dt = CX.last ? clamp((now - CX.last) / 1000, 0, .12) : 0;
+  CX.last = now;
+  if (!CX.drag) CX.yaw += dt * .36;
   const wrap = $('cxViewWrap'), w = wrap.clientWidth || 300, hh = wrap.clientHeight || 220, dpr = window.devicePixelRatio || 1;
   if (CX.ok3 && CX.pv) {
-    if (CX.w !== w || CX.h !== hh) { CX.w = w; CX.h = hh; CX.pv.size(w, hh, dpr); }
-    CX.pv.draw(t, CX.yaw, CX.pitch);
-  } else {
+    try {
+      if (CX.w !== w || CX.h !== hh || dpr !== CX.dpr) {
+        CX.w = w; CX.h = hh; CX.dpr = dpr; CX.pv.size(w, hh, dpr);
+      }
+      CX.ok3 = CX.pv.draw(t, CX.yaw, CX.pitch) !== false;
+    } catch { CX.ok3 = false; }
+    if (!CX.ok3) { $('cxView').hidden = true; $('cxView2').hidden = false; }
+  }
+  if (!CX.ok3) {
     const c2 = $('cxView2'), x = c2.getContext('2d'); if (c2.width !== Math.round(w * dpr)) { c2.width = Math.round(w * dpr); c2.height = Math.round(hh * dpr); }
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c2.width, c2.height);
-    try { const d = SHIPS[CX.type], sp = shipSprite(CX.type, d.f, FACTIONS[d.f].team, 3), k = Math.min(c2.width * 0.8 / sp.width, c2.height * 0.85 / sp.height); x.translate(c2.width / 2, c2.height / 2); x.rotate(-CX.yaw); x.drawImage(sp, -sp.width * k / 2, -sp.height * k / 2, sp.width * k, sp.height * k); } catch (e) { /* nichts */ }
+    try { const d = SHIPS[CX.type], sp = shipSprite(CX.type, d.f, FACTIONS[d.f].team, R.detail < 2 ? 3 : 5), k = Math.min(c2.width * 0.8 / sp.width, c2.height * 0.85 / sp.height); x.translate(c2.width / 2, c2.height / 2); x.rotate(-CX.yaw); x.drawImage(sp, -sp.width * k / 2, -sp.height * k / 2, sp.width * k, sp.height * k); } catch (e) { /* nichts */ }
   }
   CX.raf = requestAnimationFrame(cxTick);
 }

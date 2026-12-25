@@ -252,25 +252,36 @@ attribute vec3 iHit; attribute vec4 iCol;
 varying vec3 vN; varying vec3 vP; varying vec3 vHit; varying vec4 vCol;
 void main() {
   vec4 wp = instanceMatrix * vec4(position, 1.0);
-  vN = normalize(mat3(instanceMatrix) * normal); vP = wp.xyz; vHit = iHit; vCol = iCol;
+  vN = normal; vP = wp.xyz; vHit = iHit; vCol = iCol;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 const DOME_FRAG = `
 uniform float uRip;
 varying vec3 vN; varying vec3 vP; varying vec3 vHit; varying vec4 vCol;
 void main() {
-  vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vP);
-  float fres = pow(1.0 - max(0.0, dot(n, v)), 2.5);
-  /* Fassung 24: vHit.y = Alter 0…1 des Treffers; uRip = 1 (Ultra): Welle läuft vom Treffpunkt über die Kuppel */
-  vec3 hd = normalize(vec3(vHit.x, 0.2, vHit.z)); float age = vHit.y, cd = dot(n, hd);
-  float spot = pow(max(0.0, cd), 16.0);
-  float ad = acos(clamp(cd, -1.0, 1.0)), front = age * 2.6;
-  float r1 = (ad - front) * 6.0, r2 = (ad - front * 0.6) * 8.0;
-  float rip = uRip * (exp(-r1 * r1) + 0.45 * exp(-r2 * r2)) * (1.0 - age);
-  float az = atan(n.z, n.x), el = asin(clamp(n.y, -1.0, 1.0));
-  float grid = smoothstep(0.86, 1.0, max(abs(sin(az * 9.0)), abs(sin(el * 9.0)))) * 0.22 * (0.3 + spot + rip * 3.0);
-  float a = (fres * 0.4 + spot * 0.9 * (1.0 - uRip * 0.35) + grid + rip * 0.8 + 0.04) * vCol.a;
-  vec3 c = vCol.rgb * (0.75 + 0.35 * spot + 0.2 * fres + 0.5 * rip);
+  // Treffer und Zellen im lokalen Kugelraum. Für den Rand die Stauchung
+  // der Kuppel in Y bei der Normalenbildung rückgängig machen.
+  vec3 n = normalize(vN), v = normalize(cameraPosition - vP);
+  float fres = pow(clamp(1.0-dot(normalize(n*vec3(1.,1./.78,1.)),v),0.,1.),2.5);
+  vec3 hd = normalize(vec3(vHit.x, .26, vHit.z));
+  float age = vHit.y, cd = clamp(dot(n,hd), -1., 1.);
+  float ad = acos(cd), hot = exp(-ad*ad*7.5);
+  float front = 2.45 * age * (1.45 - .45*age);
+  float d = (ad-front)*9., d2 = (ad-.68*front)*13.;
+  float pulse = (exp(-d*d)+.38*exp(-d2*d2))*(1.-age);
+  // Zwei versetzte Zellzentren, nächstes Sechseck in der Tangentialebene
+  // des Treffers. Auf der Rückseite ausblenden, damit keine Kopie entsteht.
+  vec3 tangent = normalize(vec3(-hd.z,0.,hd.x));
+  vec2 p = vec2(dot(n,tangent),dot(n,cross(hd,tangent))) * 6.;
+  vec2 grid = vec2(1.,1.7320508);
+  vec2 g1 = mod(p+grid*.5,grid)-grid*.5, g2 = mod(p,grid)-grid*.5;
+  vec2 cell = abs(dot(g1,g1)<dot(g2,g2) ? g1 : g2);
+  float edge = max(cell.x,dot(cell,vec2(.5,.8660254)));
+  float mask = smoothstep(.05,.52,cd);
+  float seam = smoothstep(.38,.47,edge)*mask*uRip;
+  float a = (.024 + fres*.66 + .72*hot + (.52+.35*uRip)*pulse +
+              seam*(.23+hot+.84*pulse)) * vCol.a;
+  vec3 c = mix(vCol.rgb,vec3(.58,.93,1.), clamp(.12+hot*.92+pulse*.45+seam*.38,0.,1.));
   /* Deckel: Beitrag je Kanal ≤ 0,55 (additiv über hellen Rümpfen/Wracks bleibt er unter der Bloom-Schwelle 1,25) */
   float m = max(max(c.r, c.g), c.b) * a; if (m > 0.55) a *= 0.55 / m;
   gl_FragColor = vec4(c, a);

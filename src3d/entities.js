@@ -17,9 +17,10 @@
    ===================================================================== */
 import * as THREE from 'three';
 import { BUILD, BUILDB, mats, animate, bake, keepFor, flameTime, applyAim, applyCharge, farGeometry, farMaterial, cloneMat, cloneStation, decimateGeometry } from './models/kit.js';
+import { aperture61,tools61 } from './models/profile61.js';
 import SDATA from './models/stations.json';
 import SHIPJ from './models/ships.json';
-import { S, CAM_DIR, FOV } from './scene.js';
+import { S, CAM_DIR, FOV, releaseTree, warmPrograms } from './scene.js';
 import { inView, CAM } from './camera.js';
 import { ring, disc, line } from './overlay.js';
 
@@ -52,7 +53,7 @@ function traffic(g, dt, seen, pcol) {
   if (!TR.body.parent) { E.root.add(TR.body); E.root.add(TR.glow); }
   /* fertige Stationen je Spieler */
   const by = new Map();
-  for (const b of g.bldgs) { if (b.dead || !b.done || b.role === 'wall' || b.role === 'turret' || b.owner < 0) continue; let a = by.get(b.owner); if (!a) by.set(b.owner, a = []); a.push(b); }
+  for (const b of g.bldgs) { if (b.dead || !b.done || !seen(b.x,b.y) || b.role === 'wall' || b.role === 'turret' || b.owner < 0) continue; let a = by.get(b.owner); if (!a) by.set(b.owner, a = []); a.push(b); }
   for (const [o, arr] of by) {
     if (arr.length < 2) continue;
     const want = Math.min(6, Math.floor(arr.length / 2)), have = TR.list.reduce((n, s) => n + (s.o === o ? 1 : 0), 0);
@@ -65,7 +66,7 @@ function traffic(g, dt, seen, pcol) {
   for (let i = TR.list.length - 1; i >= 0; i--) {
     const s = TR.list[i]; s.t += dt;
     const A = g.byId && g.byId.get(s.a), B = g.byId && g.byId.get(s.b);
-    if (s.t >= s.dur || !A || !B || A.dead || B.dead) { TR.list.splice(i, 1); continue; }
+    if (s.t >= s.dur || !A || !B || A.dead || B.dead || !seen(A.x,A.y) || !seen(B.x,B.y)) { TR.list.splice(i, 1); continue; }
     const k = s.t / s.dur, e = k * k * (3 - 2 * k), dx = s.bx - s.ax, dy = s.by - s.ay, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
     const x0 = s.ax + ux * s.ra, y0 = s.ay + uy * s.ra, x1 = s.bx - ux * s.rb, y1 = s.by - uy * s.rb, bow = Math.sin(Math.PI * e) * L * 0.18 * s.side;
     const x = x0 + (x1 - x0) * e - uy * bow, y = y0 + (y1 - y0) * e + ux * bow, h = 10 + Math.sin(Math.PI * e) * 22;
@@ -80,6 +81,19 @@ function traffic(g, dt, seen, pcol) {
 }
 /* Fassung 24: Ereignisse für die Modelle (Einsprung frisch gebauter Schiffe) */
 export function shipEvent(e, g) {
+  // Den Bruch bereits beim Abschuss starten. Ein späterer Kameraschwenk
+  // darf den Untergang nicht erneut von vorne abspielen.
+  if (e.t === 'die' && e.big && !e.quiet && e.id !== undefined) E.wdie.set(e.id,E.now);
+  if (e.t === 'shot' && e.sid !== undefined && (e.kind==='rail' || (e.kind==='kin' && e.big))) {
+    const pv=E.prev.get(e.sid);
+    if(pv && Number.isFinite(e.ang)) {
+      // Mehrere Rohre einer Salve erzeugen zusammen einen begrenzten Impuls.
+      if (pv.kickAt===undefined || E.now-pv.kickAt>.085 || (e.kind==='rail' && !pv.heavyKick)) {
+        pv.kickAt=E.now; pv.kickA=e.ang; pv.heavyKick=e.kind==='rail';
+      }
+    }
+    return;
+  }
   /* Fassung 38: Trefferwucht – schwere Treffer stoßen das Schiff kurz in Schussrichtung und lassen es rollen */
   if (e.t === 'hit') {
     if (e.tid !== undefined && (e.kind === 'rail' || e.kind === 'torp' || e.kind === 'kin')) { const k = (e.kind === 'rail' ? 1 : e.kind === 'torp' ? 0.85 : 0.3) * (e.sh ? 0.5 : 1), j = E.jolt.get(e.tid); if (!j || E.now - j.t0 > 0.12 || k > j.k) E.jolt.set(e.tid, { t0: E.now, ax: Math.cos(e.ang || 0), ay: Math.sin(e.ang || 0), k }); }
@@ -119,7 +133,12 @@ function rcsStep(pv, u, def, t, dt, va, hy) {
   const av = u.av || 0, dAv = av - (pv.avL === undefined ? av : pv.avL); pv.avL = av;
   if (Math.abs(dAv) > 0.012) { if (!pv.rcsA) pv.rcsA = { s: 0, until: 0 }; pv.rcsA.s = Math.sign(dAv); pv.rcsA.until = t + 0.22; }   /* Drehrate hat sich in dieser Runde spürbar geändert */
   const dv = u.v - (pv.vL === undefined ? u.v : pv.vL); pv.vL = u.v;
-  if (dv < -def.accel * 0.02) pv.rcsB = t + 0.2;
+  if (dv < -def.accel * 0.02) {
+    pv.rcsB = t + .22;
+    pv.brake = Math.max(pv.brake || 0, Math.min(1,-dv/Math.max(.01,def.accel*.07)));
+  }
+  pv.brake = Math.max(0,(pv.brake || 0)-dt*2.1);
+  if (!dt) return;
   if (t - (pv.rcsT || 0) < 0.075) return;
   const fx = Math.cos(va), fy = Math.sin(va), px = -fy, py = fx, L = def.len, w = Math.max(def.r * 0.42, L * 0.12), s = 1.8 + L * 0.04, ve = 26 + L * 0.25, ux = fx * u.v, uy = fy * u.v;
   let did = false;
@@ -130,7 +149,7 @@ function rcsStep(pv, u, def, t, dt, va, hy) {
     did = true;
   }
   if (pv.rcsB && t < pv.rcsB) {
-    for (const k of [-1, 1]) { const bx = u.x + fx * L * 0.44 + px * k * w * 0.6, by = u.y + fy * L * 0.44 + py * k * w * 0.6; E.fx.rcs(bx, hy + 0.4, by, ux + (fx * 0.85 + px * k * 0.35) * ve, uy + (fy * 0.85 + py * k * 0.35) * ve, s * 0.9, hex); }
+    for (const k of [-1, 1]) { const bx = u.x + fx * L * 0.44 + px * k * w * 0.6, by = u.y + fy * L * 0.44 + py * k * w * 0.6; E.fx.rcs(bx, hy + 0.4, by, ux + (fx * 0.85 + px * k * 0.35) * ve, uy + (fy * 0.85 + py * k * 0.35) * ve, s * (.9 + pv.brake*.85), hex); }
     did = true;
   }
   if (did) pv.rcsT = t;
@@ -298,9 +317,37 @@ function lodGeo(t, lvl) {
   return t.lodGeo[lvl];
 }
 const SC = new THREE.Vector3();
+// Mittlere Entfernung. Kleine Dreiecke materialweise zusammenfassen. Die Attribute für Geschütztürme,
+// Farben, UVs und Beschädigung bleiben auf den Originalpunkten. Keine Arbeit pro Bild.
+function midHull60(geo, len) {
+  const pos=geo.attributes.position, ix=geo.index;
+  if (!pos || geo.groups.length) return geo;
+  const n=ix?ix.count:pos.count;
+  if (n<210) return geo;
+  const cells=new Map(), id=new Uint32Array(pos.count), inv=1/Math.max(.22,len*.009);
+  for (let i=0;i<pos.count;i++) {
+    const x=Math.round(pos.getX(i)*inv),y=Math.round(pos.getY(i)*inv),z=Math.round(pos.getZ(i)*inv);
+    const key=x + 4096*y + 16777216*z;
+    let v=cells.get(key);
+    if(v===undefined){v=i;cells.set(key,i)}
+    id[i]=v;
+  }
+  const ids=[], a=ix?ix.array:null;
+  for(let i=0;i<n;i+=3) {
+    const x=a?a[i]:i,y=a?a[i+1]:i+1,z=a?a[i+2]:i+2;
+    if(id[x]!==id[y]&&id[y]!==id[z]&&id[z]!==id[x]) ids.push(x,y,z);
+  }
+  if(ids.length===n || ids.length<9) return geo;
+  const out=new THREE.BufferGeometry(), copy=pos.clone();
+  for(let i=0;i<id.length;i++) if(id[i]!==i) copy.copyAt(i,pos,id[i]);
+  for(const a in geo.attributes)out.setAttribute(a,a==='position'?copy:geo.attributes[a]);
+  out.setIndex(ids);
+  out.boundingSphere=geo.boundingSphere;
+  return out;
+}
 function smallCut(t) {
   const min = Math.max(1.2, t.def.len * 0.055);
-  return t.parts.filter(p => { if (p.flame) return true; if (!p.geo.boundingSphere) p.geo.computeBoundingSphere(); SC.setFromMatrixScale(p.node.matrixWorld); return p.geo.boundingSphere.radius * Math.max(SC.x, SC.y, SC.z) >= min; });
+  return t.parts.filter(p => { if (p.flame) return true; if (!p.geo.boundingSphere) p.geo.computeBoundingSphere(); SC.setFromMatrixScale(p.node.matrixWorld); return p.geo.boundingSphere.radius * Math.max(SC.x, SC.y, SC.z) >= min; }).map(p => p.flame ? p : { ...p, geo:midHull60(p.geo,t.def.len) });
 }
 function lodPartsOf(t, lvl) {
   t.lodParts = t.lodParts || [];
@@ -318,10 +365,15 @@ function setOf(tpl, kind, lvl) {
 }
 /* Stufe aus der Größe auf dem Bildschirm (Länge in CSS-Pixeln), mit Rückstellbereich gegen Flackern */
 const LOD_T = { px: 0 };
-function lodPrep() {
+function lodPrep(galaxy) {
   const g = S.gfx || {}, bias = g.lod === 'lo' ? 2.2 : g.lod === 'mid' ? 1.5 : g.lod === 'max' ? 0.45 : 1;
   LOD_T.k = S.cssH / (2 * Math.tan(FOV * Math.PI / 360));
-  const m = g.lod === 'full' ? 0 : (S.ultra ? 0.6 : S.detail < 2 ? 1.4 : 1) * bias; LOD_T.t0 = 110 * m; LOD_T.t1 = 30 * m;
+  // Only react to ships actually visible last frame. Keep explicit LOD and quality locks.
+  const n = E.fleetScene === galaxy.ships ? E.visibleCount : 0;
+  E.fleetScene = galaxy.ships; E.visibleCount = 0;
+  const crowd = !g.hold && (!g.lod || g.lod === 'auto')
+    ? Math.max(0, Math.min(1, (n - 80) / 200)) : 0;
+  const m = g.lod === 'full' ? 0 : (S.ultra ? 0.6 : S.detail < 2 ? 1.4 : 1) * bias * (1 + crowd * (S.ultra ? .24 : S.detail < 2 ? .72 : .5)); LOD_T.t0 = 110 * m; LOD_T.t1 = 30 * m;
   LOD_T.cam = S.camera.position;
 }
 function lodPick(x, y, z, len, prev) {
@@ -402,14 +454,31 @@ function stationTpl(f, def, lv, color, spec) {
   const fn = (spec && BUILDB[f + ':' + (def.id || def.role) + ':' + spec]) || BUILDB[f + ':' + def.id] || BUILDB[f + ':' + def.role], M = mats(f, color);
   if (fn) T = fn(M, def, lv);
   else { T = new THREE.Group(); T.add(new THREE.Mesh(new THREE.CylinderGeometry(def.r, def.r, def.r * 0.3, 24, 1), M.hull2)); }
+  // Segmented docking lights at the edge of human shipyards and bases.
+  if (S.detail>=2 && (f==='alliance'||f==='mars') && ['yard','base'].includes(def.id||def.role) && def.r>0) {
+    const r=def.r;
+    for(let i=0;i<4;i++){
+      const arm=new THREE.Group();arm.rotation.y=i*Math.PI/2;
+      const rail=new THREE.Mesh(new THREE.BoxGeometry(r*.55,r*.06,r*.09),M.hull2);
+      rail.position.set(r*.63,r*.075,0);arm.add(rail);
+      for(const side of [-1,1]){
+        const lamp=new THREE.Mesh(new THREE.BoxGeometry(r*.048,r*.045,r*.07),side===1?M.glowSoft:M.trim);
+        lamp.position.set(r*(.8+side*.065),r*.122,0);arm.add(lamp);
+      }
+      T.add(arm);
+    }
+  }
+  if ((def.id||def.role)==='turret') aperture61(T);
   bake(T, { face: 'cam', faceDir: CAM_DIR, keep: keepFor('station', S.detail), flames: true, station: true });
   T.traverse(o => { if (o.isMesh && o.castShadow === undefined) o.castShadow = true; if (o.isMesh && o.material.transparent) o.castShadow = false; });
   STPL.set(key, T); return T;
 }
 function buildStation(f, def, lv, color, spec) { return cloneStation(stationTpl(f, def, lv, color, spec)); }
-function stationKey(b, color) { return (b.def.f || b.f) + '|' + b.role + (b.spec ? ':' + b.spec : '') + '|' + b.lv + '|' + color + '|' + (b.done ? 1 : 0); }
+// Die Quarantänelinie hat immer ein Wächtermodell, auch mit einem menschlichen Besitzer.
+function stationFaction(b) { return b.role === 'seal' ? 'guardian' : b.def.f || b.f; }
+function stationKey(b, color) { return stationFaction(b) + '|' + b.role + (b.spec ? ':' + b.spec : '') + '|' + b.lv + '|' + color + '|' + (b.done ? 1 : 0); }
 /* Eintrag je Station; Voll- und Fernmodell entstehen erst, wenn sie gebraucht werden */
-function stationEntry(b, color) { return { m: null, far: null, key: stationKey(b, color), f: b.def.f || b.f, def: b.def, lv: b.lv, spec: b.spec || '', color, done: b.done, berth: null, berthType: '', berthMats: null, berthM: null, charge: -1, aimA: undefined }; }
+function stationEntry(b, color) { return { m: null, far: null, key: stationKey(b, color), f: stationFaction(b), def: b.def, lv: b.lv, spec: b.spec || '', color, done: b.done, berth: null, berthType: '', berthMats: null, berthM: null, charge: -1, aimA: undefined }; }
 function fullStation(e) {
   if (e.m) return e.m;
   const m = buildStation(e.f, e.def, e.lv, e.color, e.spec);
@@ -423,7 +492,7 @@ function farStation(e) {
   if (e.far) return e.far;
   const key = e.f + '|' + e.def.id + (e.spec ? ':' + e.spec : '') + '|' + e.lv + '|' + e.color;
   let geo = FARST.get(key);
-  if (!geo) { const fn = (e.spec && BUILDB[e.f + ':' + e.def.id + ':' + e.spec]) || BUILDB[e.f + ':' + e.def.id], M = mats(e.f, e.color); const raw = fn ? fn(M, e.def, e.lv) : new THREE.Group(); geo = farGeometry(raw, Math.max(1.5, e.def.r * 0.03)); FARST.set(key, geo); }
+  if (!geo) { const fn = (e.spec && BUILDB[e.f + ':' + e.def.id + ':' + e.spec]) || BUILDB[e.f + ':' + e.def.id], M = mats(e.f, e.color); const raw = fn ? fn(M, e.def, e.lv) : new THREE.Mesh(new THREE.CylinderGeometry(e.def.r, e.def.r, e.def.r * 0.3, 12), M.hull2); geo = farGeometry(raw, Math.max(1.5, e.def.r * 0.03)); FARST.set(key, geo); }
   const m = new THREE.Mesh(geo, farMaterial('normal')); m.castShadow = false; m.receiveShadow = true; m.visible = false; E.root.add(m); e.far = m;
   return m;
 }
@@ -471,15 +540,15 @@ const WP = [], PRE_LATE = { n: 0 };
 export function pending() { return Math.max(0, PRE.length - PRE_LATE.n); }
 export function warmWait(ms) { const all = Promise.all(WP.splice(0)); return Promise.race([all, new Promise(r => setTimeout(r, ms))]); }
 export function warm(list) {
-  const r = S.renderer; if (!r || !r.compileAsync) return;
+  const r = S.renderer; if (!r || !r.compile) return;
   for (const o of list) {
     /* compile() geht nur über sichtbare Objekte: alles kurz sichtbar machen */
     const hid = []; o.traverse(c => { if (!c.visible) { hid.push(c); c.visible = true; } });
-    try { WP.push(r.compileAsync(o, S.camera, S.scene).catch(() => {})); } catch (e) { /* ältere Fassung */ }
+    try { WP.push(warmPrograms(r, o, S.camera, S.scene).catch(() => {})); } catch (e) { /* ältere Fassung */ }
     for (const c of hid) c.visible = false;
   }
 }
-export function prebuild(deadline) { let n = 0; while (PRE.length && (n === 0 || deadline() > 12)) { const fn = PRE.shift(); try { fn(); } catch (e) { /* Modell fehlt */ } n++; } return PRE.length; }
+export function prebuild(deadline,limit=Infinity) { let n = 0; while (PRE.length && n<limit && (n === 0 || deadline() > 12)) { const fn = PRE.shift(); try { fn(); } catch (e) { /* Modell fehlt */ } n++; } return PRE.length; }
 
 /* ------------------------------------------------------------ Bauvorschau */
 /* Bauvorschau nach dem Rendern wieder ausblenden (ghost() wird vor frame() aufgerufen) */
@@ -510,7 +579,11 @@ function ruinStep(w, g, color, t) {
     E.root.add(m); E.ruins.set(w.id, m);
   }
   const fade = Math.max(0, Math.min(1, (w.until - g.time) / 20)) * Math.max(0.35, Math.min(1, w.sal0 ? w.sal / w.sal0 : 1));
-  m.visible = true; m.position.set(w.x, -(1 - fade) * w.r * 0.8 - 2, w.y);
+  const phase=Math.min(1,Math.max(0,((typeof RUIN_T==='number'?RUIN_T:480)-w.until+g.time)/1.2));
+  const sink=phase*phase*(3-2*phase),k=(w.id%5)*.2;
+  m.rotation.set((.12+.1*k)*sink,-(w.ang||0)*.14*sink,(-.1+.15*k)*sink);
+  m.scale.set(1,1-.45*sink,1);
+  m.visible=true;m.position.set(w.x,-(1-fade)*w.r*.8-2*sink,w.y);
   if (fade > 0.3) for (let i = 0; i < 3; i++) { const a = w.id * 1.7 + i * 2.1, d = w.r * (0.25 + 0.2 * i); disc(w.x + Math.cos(a) * d, w.y + Math.sin(a) * d, 2.5 + Math.sin(t * 3 + i + w.id) * 0.8, '#ff8a3a', 0.35 + 0.25 * Math.sin(t * 2.3 + i * 1.9)); }
 }
 
@@ -555,10 +628,9 @@ function wallField(b, col, gtime, t) {
 export function updateEntities(g, dt, t, view) {
   const fx = E.fx && typeof E.fx.spawn === 'object' ? E.fx.spawn : null, det = S.detail;
   const pcol = view.pcol, vis = view.visible, seen = view.vp < 0 ? () => true : view.seen, vp = view.vp, farSt = CAM.zoom < (S.ultra ? 0.45 : FAR_STATION[S.detail]);
-  lodPrep();
+  lodPrep(g);
   E.domeN = 0; flameTime(t); DMG_T.value = t; E.now = t; E.frame = (E.frame || 0) + 1;
-  /* Vorlagen animieren (einmal je Typ und Farbe) */
-  for (const tp of E.tpl.values()) { if (tp.t !== t) { animate(tp.root, t, dt); tp.root.updateMatrixWorld(true); tp.t = t; } }
+  // Animation erst nach Sicht- und Bildausschnittprüfung. Reservierte Modelle überspringen.
   /* Schiffe */
   for (const u of g.ships) {
     if (u.dead || !vis(u)) continue;
@@ -568,6 +640,9 @@ export function updateEntities(g, dt, t, view) {
     const col = pcol(u.owner);
     let pv = E.prev.get(u.id);
     if (!pv || pv.col !== col || pv.def !== def) { pv = { ang: u.ang, roll: pv ? pv.roll : 0, col, def, tp: tplOf(def, col), sets: [null, null, null, null, null, null], lvl: undefined, v: u.v, surge: 0, dv: -1 }; E.prev.set(u.id, pv); }
+    const tp = pv.tp;
+    if (tp.t !== t) { animate(tp.root, t, dt); tp.root.updateMatrixWorld(true); tp.t = t; }
+    E.visibleCount++;
     pv.lvl = lodPick(u.x, 0, u.y, def.len, pv.lvl);
     const si = (u.derelict ? 1 : 0) + pv.lvl * 2, set = pv.sets[si] || (pv.sets[si] = setOf(pv.tp, u.derelict ? 'wreck' : 'normal', pv.lvl));
     /* Lage: schweben, rollen in Kurven (aus der Kursänderung) */
@@ -586,8 +661,8 @@ export function updateEntities(g, dt, t, view) {
     let jx = 0, jy = 0, js = 1; const born = E.born.get(u.id);
     if (born !== undefined) { const a = (t - born) / 0.55; if (a >= 1 || a < 0) E.born.delete(u.id); else { const e = 1 - Math.pow(1 - a, 3); js = 0.15 + 0.85 * e + Math.sin(a * Math.PI) * 0.12; const back = (1 - e) * Math.max(60, def.len * 1.5); jx = -Math.cos(u.ang) * back; jy = -Math.sin(u.ang) * back; } }
     const lc = E.lch.get(u.id);
-    if (lc !== undefined) { const a = (g.time - lc) / 0.45; if (a >= 1 || a < 0) E.lch.delete(u.id); else { const e = 1 - Math.pow(1 - a, 2); js *= 0.3 + 0.7 * e; } }
-    let vy = va, yh = 0, ydk = 0; const yd = E.yd.get(u.id);
+    if (lc !== undefined) { const a = (g.time - lc) / 0.45; if (a >= 1 || a < 0) E.lch.delete(u.id); else { const e = 1 - Math.pow(1 - a, 2); js *= 0.52 + 0.48 * e; } }
+    let vy = va, yh = lc!==undefined ? 8 * Math.max(0,1-(g.time-lc)/0.45) : 0, ydk = 0; const yd = E.yd.get(u.id);
     if (yd) { const dur = 1.1 + def.len * 0.004, a = (t - yd.t0) / dur;
       if (a >= 1 || a < 0) E.yd.delete(u.id);
       else { const e = a * a * (3 - 2 * a); jx = (yd.bx - u.x) * (1 - e); jy = (yd.by - u.y) * (1 - e); yh = (yd.bh - hover - yOff) * (1 - e); js *= yd.k + (1 - yd.k) * e; const pa = Math.atan2(u.y - yd.by, u.x - yd.bx); vy = a < 0.15 ? yd.ba + angDiff(pa, yd.ba) * (a / 0.15) : a < 0.75 ? pa : pa + angDiff(va, pa) * ((a - 0.75) / 0.25); ydk = 1 - a; } }   /* aus dem Dock drehen, vorwärts hinaus, dann auf Kurs */
@@ -618,10 +693,24 @@ export function updateEntities(g, dt, t, view) {
     if (jo) { const a = (t - jo.t0) / 0.42; if (a >= 1 || a < 0) E.jolt.delete(u.id); else {
       const f = Math.sin(a * Math.PI) * (1 - a), m = def.cls === 'l' ? 1.1 : def.cls === 'm' ? 2 : 3.2, side = Math.cos(va) * jo.ay - Math.sin(va) * jo.ax;
       jx += jo.ax * jo.k * m * f; jy += jo.ay * jo.k * m * f; jr = side * jo.k * (def.cls === 'l' ? 0.07 : def.cls === 'm' ? 0.13 : 0.24) * f; } }
+    // Rückstoß mit raschem Auslenken und gedämpfter Rückkehr. Nur die
+    // visuelle Pose wird geändert, die Simulationsposition bleibt gleich.
+    let kickPitch=0;
+    if (pv.kickAt!==undefined && !u.derelict && !go && !yd) {
+      const age=t-pv.kickAt, duration=pv.heavyKick ? .42 : .29;
+      if(age<0 || age>=duration) pv.kickAt=undefined;
+      else {
+        const a=age/duration, k=a*Math.exp(1-5*a)*5*(1-a*a);
+        const recoil=k*(pv.heavyKick ? 1.75 : .88)*(hv===2 ? .82 : 1);
+        jx-=Math.cos(pv.kickA)*recoil; jy-=Math.sin(pv.kickA)*recoil;
+        jr-=Math.sin(pv.kickA-va)*recoil*.031;
+        kickPitch=-Math.cos(pv.kickA-va)*recoil*.018;
+      }
+    }
     /* Fassung 38: Brood – Atmen (Größe pulsiert) und Schwimmen (Welle läuft im Shader vom Kopf zum Schwanz) */
     let w0 = 0, w1 = 0, w2 = 0;
     if (def.f === 'brood' && !u.derelict) { const sp = Math.min(1, u.v / Math.max(1, def.speed)); pv.wph = (pv.wph || u.id) + dt * (2.4 + 5 * sp); w0 = def.len * (0.012 + 0.035 * sp); w1 = 1 / Math.max(4, def.len); w2 = pv.wph; js *= 1 + 0.025 * Math.sin(t * 2.1 + u.id) * (1 - sp * 0.6); }
-    POS.set(u.x + jx, hover + yOff + yh, u.y + jy); EUL.set(pv.pitch, Math.PI / 2 - vy - cyaw, (u.derelict ? Math.sin(u.id) * 0.25 : u.crip ? Math.sin(t * 0.7 + u.id) * 0.35 : pv.roll) + jr + croll); QUAT.setFromEuler(EUL); SCL.set(js, js, js * sz);
+    POS.set(u.x + jx, hover + yOff + yh, u.y + jy); EUL.set(pv.pitch+kickPitch, Math.PI / 2 - vy - cyaw, (u.derelict ? Math.sin(u.id) * 0.25 : u.crip ? Math.sin(t * 0.7 + u.id) * 0.35 : pv.roll) + jr + croll); QUAT.setFromEuler(EUL); SCL.set(js, js, js * sz);
     M4.compose(POS, QUAT, SCL);
     /* Flammen: Fahrt, G-Rausch, Sprint; keine bei Wracks und Ruhenden */
     let k = -1;
@@ -637,7 +726,10 @@ export function updateEntities(g, dt, t, view) {
       k = Math.min(1.6, u.v / Math.max(1, def.speed)) * boost + pv.surge * 0.9;
       if (stage === 4 && Math.sin(t * 17 + u.id) + Math.sin(t * 5.3 + u.id * 2) > 1.1) k *= 0.15;
       if (noFl || ydk > 0.75) k = -1;   /* Heck noch hinter der Torebene / noch im Dock */
-      if (hv && E.fx && E.fx.rcs && pv.lvl !== 2 && !go) rcsStep(pv, u, def, t, dt, va, POS.y);
+      if (hv && E.fx && E.fx.rcs && pv.lvl !== 2 && !go) {
+        rcsStep(pv, u, def, t, dt, va, POS.y);
+        if(k>0 && pv.brake) k *= 1 - pv.brake*.72;
+      }
     }
     pv.v = u.v;
     /* Farbe je Instanz */
@@ -699,9 +791,27 @@ export function updateEntities(g, dt, t, view) {
       if (stage >= 3 && Math.random() < (stage === 4 ? 0.07 : 0.03) * q && fx.fire) { const p = pt(); fx.fire(p.x, p.y, def.r * 0.18); }
       if (stage === 4 && Math.random() < 0.012 * q && fx.burst) { const p = pt(); fx.burst(p.x, p.y, def.r * 0.35); }
     }
-    if (u.crip && fx && fx.spark && Math.random() < 0.08) fx.spark(u.x + (Math.random() - 0.5) * def.r, u.y + (Math.random() - 0.5) * def.r, 3, 40, Math.random() < 0.5 ? '#ffd27a' : '#8fe8ff');
-    if (u.derelict && fx && fx.spark && det > 1 && Math.random() < 0.03) fx.spark(u.x + (Math.random() - 0.5) * def.r, u.y + (Math.random() - 0.5) * def.r, 2, 30, '#ffd27a');
+    if (u.crip && fx && fx.spark && Math.random() < 4.8*dt) fx.spark(u.x + (Math.random() - 0.5) * def.r, u.y + (Math.random() - 0.5) * def.r, 3, 40, Math.random() < 0.5 ? '#ffd27a' : '#8fe8ff');
+    if (u.derelict && fx && fx.spark && det > 1 && Math.random() < 1.8*dt) fx.spark(u.x + (Math.random() - 0.5) * def.r, u.y + (Math.random() - 0.5) * def.r, 2, 30, '#ffd27a');
     /* Zustände */
+    if(u.type==='haven'&&u.hangar&&!u.derelict){
+      const h=u.hangar,until=(h.lt||0)-g.time;
+      if(h.dock>0&&until>0&&until<.32){
+        const p=1-until/.32,y=-(h.side||1)*10,c=Math.cos(va),s=Math.sin(va);
+        for(let i=0;i<(det>0?4:1);i++){
+          const x=-15+36*p-5*i;
+          disc(u.x+x*c-y*s,u.y+x*s+y*c,1.8-i*.18,'#c7ffff',.86);
+        }
+      }
+    }
+    if(u.fr!=null&&g.time-u.fr<.24&&det>0){
+      const offset=def.len*.24;
+      const phase=(u.sub&&u.sub.drive<.98)?-1:Math.sin(u.id*2.7);
+      const x=u.x+Math.cos(va)*offset*phase,y=u.y+Math.sin(va)*offset*phase;
+      disc(x,y,3.8,'#75ffc2',.64);
+      ring(x,y,3+6*(g.time-u.fr)/.24,'#96ffd7',1.2,{alpha:.78});
+    }
+    if(u.sub&&u.sub.drive<.45&&!u.derelict&&det>0)disc(u.x-Math.cos(va)*def.len*.43,u.y-Math.sin(va)*def.len*.43,3.8,'#ff8154',.54);
     if (u.dormant) disc(u.x, u.y, def.r * 1.8, '#ffd27a', 0.14 + 0.08 * Math.sin(t * 2 + u.id));
     if (u.dome > 0) dome(u.x, u.y, def.r * 1.5 + 6, t);
     if (u.abT && u.abT.invuln > 0) { ring(u.x, u.y, def.r * 1.4 + 4, '#ffe6a0', 2.5, { alpha: 0.6 + 0.3 * Math.sin(t * 10) }); disc(u.x, u.y, def.r * 2.2, '#ffd27a', 0.12); }
@@ -717,10 +827,10 @@ export function updateEntities(g, dt, t, view) {
   /* Fassung 37: Landung – Abbild fliegt in 0,35 s in den Hangar (Heck des Trägers, folgt ihm) und schrumpft */
   for (let i = E.land.length - 1; i >= 0; i--) {
     const q = E.land[i], age = g.time - q.t0, a = age / 0.35, def = shipDef(q.type); if (!def || a >= 1 || a < 0) { E.land.splice(i, 1); continue; }
-    const par = g.byId.get(q.par); let bx = q.bx, by = q.by; if (par && !par.dead) { const pa = par.ang + Math.PI, d = par.def.r * 0.55; bx = par.x + Math.cos(pa) * d; by = par.y + Math.sin(pa) * d; }
+    const par = g.byId.get(q.par); if(!par||par.dead||par.owner!==q.owner){E.land.splice(i,1);continue} let bx = q.bx, by = q.by; if (par && !par.dead) { const pa = par.ang + Math.PI, d = par.type === 'haven' ? 36 : par.def.r * 0.55; bx = par.x + Math.cos(pa) * d; by = par.y + Math.sin(pa) * d; }
     GV.x = bx; GV.y = by; GV.owner = q.owner; GV.abT = null; GV.ion = 0; if (!vis(GV) || !inView(bx, by, 80, 10)) continue;
-    const e = a * a, x = q.x + (bx - q.x) * e, y = q.y + (by - q.y) * e, set = setOf(tplOf(def, pcol(q.owner)), 'normal', lodPick(x, 0, y, def.len));
-    POS.set(x, 1.2 - a * 1.5, y); EUL.set(0, Math.PI / 2 - q.ang, 0); QUAT.setFromEuler(EUL); SCL.setScalar(1 - 0.75 * a); M4.compose(POS, QUAT, SCL);
+    const e = a * (2 - a), x = q.x + (bx - q.x) * e, y = q.y + (by - q.y) * e, set = setOf(tplOf(def, pcol(q.owner)), 'normal', lodPick(x, 0, y, def.len));
+    POS.set(x, (par && par.type === 'haven' ? 10.5 - 4.5*a : 1.2 - a * 1.5), y); EUL.set(0, Math.PI / 2 - q.ang - angDiff(par.ang,q.ang)*a, 0); QUAT.setFromEuler(EUL); SCL.setScalar(1 - 0.75 * a); M4.compose(POS, QUAT, SCL);
     COL.setScalar(1 + 1.4 * a); push(set, 0.5 * (1 - a), COL, 0);
   }
   /* Fassung 36: Eintritt ins Sprungtor – Abbild fliegt weiter und verschwindet Bug voran in der Torebene */
@@ -747,29 +857,39 @@ export function updateEntities(g, dt, t, view) {
     let ageH = Math.max(0, 120 - left);
     if ((def.cls === 'm' || def.cls === 'l') && !def.swarm && E.fx && E.fx.dieDelay) {
       const DT = E.fx.dieDelay(def.r); let w0 = E.wdie.get(w.id);
-      if (w0 === undefined && 120 - left < DT * 1.5) { w0 = t; E.wdie.set(w.id, t); }
+      if (w0 === undefined && ageH < DT) { w0 = t-ageH; E.wdie.set(w.id, w0); }
       if (w0 !== undefined) {
         const aR = t - w0;
         if (aR < DT) {
           const f = aR / DT, side = Math.sin(w.id * 1.7) >= 0 ? 1 : -1, jit = (1 - f) * 0.5;
           const dset = setOf(tplOf(def, pcol(w.owner)), 'normal', wl);
-          POS.set(w.x + (Math.random() - 0.5) * jit, -1.6 * f * f + (Math.random() - 0.5) * jit, w.y + (Math.random() - 0.5) * jit);
+          const ph = w.id * 11.7 + t * 76;
+          POS.set(w.x + .5*Math.sin(ph)*jit, -1.6*f*f + .5*Math.sin(1.7*ph)*jit, w.y + .5*Math.cos(1.3*ph)*jit);
           EUL.set(0.08 * f, Math.PI / 2 - w.ang, side * 0.42 * f * f); QUAT.setFromEuler(EUL); SCL.set(1, 1, 1); M4.compose(POS, QUAT, SCL);
-          COL.setScalar(1.05 + 0.35 * Math.max(0, Math.sin(t * 23 + w.id))); push(dset, Math.random() < 0.5 ? 0.15 + Math.random() * 0.4 : -1, COL, 1);
+          COL.setScalar(1.02 + .23*Math.max(0,Math.sin(t*23+w.id)));
+          push(dset, Math.sin(ph)>0 && f<.74 ? (.46+.16*Math.cos(ph*1.6))*(1-f) : -1, COL, .55+.45*f);
           continue;
         }
         ageH = aR - DT;
       }
     }
     /* Fassung 24: Kreuzer und Schlachtschiffe brechen in zwei Hälften, die auseinandertreiben und an der Bruchkante glühen */
-    if ((def.cls === 'm' || def.cls === 'l') && !def.swarm && wl === 0) {
-      const age = ageH, e = 1 - Math.pow(1 - Math.min(1, age / 4), 2), glowK = Math.max(0, 1 - age / 18);
-      for (const side of [1, -1]) {
-        const a = w.ang + Math.sin(w.id) * 0.3 + side * e * (0.18 + 0.1 * Math.sin(w.id * 3)), sep = e * Math.max(8, def.len * 0.22) * side;
-        const cx = w.x + Math.cos(a) * sep, cz = w.y + Math.sin(a) * sep, roll = side * e * 0.35 + Math.sin(w.id) * 0.2;
-        POS.set(cx, -2 - e * 2, cz); EUL.set(0, Math.PI / 2 - a, roll); QUAT.setFromEuler(EUL); SCL.set(1, 1, 1); M4.compose(POS, QUAT, SCL);
+    if ((def.cls === 'm' || def.cls === 'l') && !def.swarm && (wl===0||(wl===1&&ageH<8))) {
+      // Am Bruchpunkt Lage und Rotation des intakten Rumpfs übernehmen.
+      // Beide Hälften driften auseinander und taumeln mit gegenläufigem Drall.
+      const k = Math.min(1,ageH/5), e=1-Math.pow(1-k,3);
+      const spin=Math.sin(w.id*1.7)>=0 ? 1 : -1;
+      const glowK = Math.max(0,1-ageH/18);
+      for (const side of [1,-1]) {
+        const a=w.ang+e*(.11*Math.sin(w.id)+side*spin*(.24+.09*Math.sin(w.id*3)));
+        const sep=side*e*Math.max(8,def.len*(def.cls==='l'?.24:.31));
+        const cx=w.x+Math.cos(w.ang)*sep, cz=w.y+Math.sin(w.ang)*sep;
+        const roll=spin*.42*(1-e)+side*e*.59;
+        POS.set(cx,-1.6-e*2+side*e*def.r*.12,cz);
+        EUL.set(.08*(1-e)+side*e*.16,Math.PI/2-a,roll);
+        QUAT.setFromEuler(EUL); SCL.set(1,1,1); M4.compose(POS,QUAT,SCL);
         COL.setScalar(kf); push(set, -1, COL, 0.35 + 0.65 * glowK, side, cx, cz, a);
-        if (fx && det > 0 && glowK > 0 && Math.random() < 0.05 * glowK * (det === 2 ? 1 : 0.5)) { if (fx.fire && Math.random() < 0.5) fx.fire(cx, cz, def.r * 0.15); else if (fx.smoke) fx.smoke(cx, cz, def.r * 0.25, 1); }
+        if (fx && det > 0 && glowK > 0 && Math.random() < 3*dt * glowK * (det === 2 ? 1 : 0.5)) { if (fx.fire && Math.random() < 0.5) fx.fire(cx, cz, def.r * 0.15); else if (fx.smoke) fx.smoke(cx, cz, def.r * 0.25, 1); }
       }
       continue;
     }
@@ -787,10 +907,10 @@ export function updateEntities(g, dt, t, view) {
     const col = pcol(b.owner), key = stationKey(b, col);
     let e = E.stations.get(b.id);
     if (!e || e.key !== key) { if (e) dropStation(e); e = stationEntry(b, col); E.stations.set(b.id, e); }
-    const sh = seen(b.x, b.y) && inView(b.x, b.y, b.def.r * 1.4, b.def.r * 0.6);
+    const sh = vis(b) && inView(b.x, b.y, b.def.r * 1.4, b.def.r * 0.6);
     if (!sh) { if (e.m) e.m.visible = false; if (e.far) e.far.visible = false; continue; }
     /* fern und fertig: Fernmodell (ein Draw-Call), sonst Vollmodell */
-    const useFar = farSt && b.done, m = useFar ? farStation(e) : fullStation(e);
+    const useFar = farSt && b.done && !(b.role==='turret'&&b.tgt), m = useFar ? farStation(e) : fullStation(e);
     if (useFar) { if (e.m) e.m.visible = false; } else if (e.far) e.far.visible = false;
     m.visible = true; m.position.set(b.x, 0, b.y);
     const v = vis(b);
@@ -802,16 +922,34 @@ export function updateEntities(g, dt, t, view) {
     if (!b.done) {
       /* Fassung 24: Zusammenbau von der Mitte nach außen, Schweißfunken an der Front */
       if (e.bU) { e.bU.uBP.value = Math.max(0.03, b.prog); e.bU.uBC.value.set(b.x, 0, b.y); e.bU.uBR.value = e.bR || b.def.r; m.scale.set(1, 1, 1); } else m.scale.set(1, 0.08 + 0.92 * b.prog, 1);
-      if (e.bU && b.bld && v && fx && fx.spark && det > 0 && Math.random() < 0.5) { const a = Math.random() * TAU, rr = (e.bR || b.def.r) * 1.12 * Math.max(0.03, b.prog); fx.spark(b.x + Math.cos(a) * rr, b.y + Math.sin(a) * rr, 2, 40, '#ffe2a0'); }
+      if (e.bU && b.bld && v && fx && fx.spark && det > 0 && Math.random() < 30*dt) { const a = Math.random() * TAU, rr = (e.bR || b.def.r) * 1.12 * Math.max(0.03, b.prog); fx.spark(b.x + Math.cos(a) * rr, b.y + Math.sin(a) * rr, 2, 40, '#ffe2a0'); }
       ring(b.x, b.y, b.def.r, '#c8dcff', 1.5, { dash: 6, alpha: 0.5 });
       ring(b.x, b.y, b.def.r, col, 3, { a0: -Math.PI / 2, a1: -Math.PI / 2 + TAU * b.prog });
-      if (b.bld && v && fx && fx.spark && det > 0 && Math.random() < 0.25) fx.spark(b.x + (Math.random() - 0.5) * b.def.r, b.y + (Math.random() - 0.5) * b.def.r, 1, 30, '#ffe9a0');
+      if (b.bld && v && fx && fx.spark && det > 0 && Math.random() < 15*dt) fx.spark(b.x + (Math.random() - 0.5) * b.def.r, b.y + (Math.random() - 0.5) * b.def.r, 1, 30, '#ffe9a0');
       animate(m, t, dt);
       continue;
     }
     m.scale.set(1, 1, 1);
     /* Geschütze, Ladung, Werft */
     if (b.aimA !== undefined && b.aimA !== e.aimA) { e.aimA = b.aimA; applyAim(m, b.aimA); }
+    if(b.role==='turret'&&Number.isFinite(b.aimA)){
+      const ca=Math.cos(b.aimA),sa=Math.sin(b.aimA),tip=m.userData.tip61;
+      const back=typeof recoil61==='function'?recoil61(b):0;
+      if(m.userData.u?.uKick61)m.userData.u.uKick61.value.set(ca*back,sa*back);
+      if(tip&&E.fx?.MUZ){
+        const mz=e.tip61||(e.tip61={n:1,k:0,p:new Float32Array(3)});
+        mz.p[0]=b.x+tip.x+ca*(tip.r-back);mz.p[1]=tip.y;mz.p[2]=b.y+tip.z+sa*(tip.r-back);mz.f=t;
+        E.fx.MUZ.set(b.id,mz);
+      }
+    }
+    if(b.role==='yard'||b.role==='dock'){
+      const active=det>0&&!b.off&&(b.role==='yard'?b.q?.length>0:b.work60!=null&&g.time-b.work60<.24);
+      if(active&&!e.tools61)e.tools61=tools61(m,b.role,mats(e.f,e.color),b.def.r);
+      if(e.tools61){
+        e.tools61.visible=!!active;
+        if(active)e.tools61.position.z=b.def.r*.38*Math.sin(t*2.7+b.id);
+      }
+    }
     if (b.role === 'super' && Math.abs((b.charge || 0) - e.charge) > 0.004) { e.charge = b.charge || 0; applyCharge(m, Math.min(1, e.charge)); }
     if (b.role === 'yard' && e.berth) {
       const q0 = b.q && b.q.length ? b.q[0].id : '';
@@ -821,7 +959,7 @@ export function updateEntities(g, dt, t, view) {
       if (e.berthU && e.berthM) {
         const U = e.berthU, bm = e.berthM; bm.updateMatrixWorld(true); bm.getWorldPosition(U.uBC.value); U.uBA.value.set(0, 0, 1).transformDirection(bm.matrixWorld); U.uBA.value.y = 0; U.uBA.value.normalize();
         U.uBR.value = (e.berthLen || 40) * 0.55; U.uBP.value = Math.max(0.02, Math.min(1, b.qp || 0));
-        if (v && fx && fx.spark && det > 0 && Math.random() < 0.35) { const d = -U.uBR.value + 2 * U.uBR.value * U.uBP.value, c = U.uBC.value, a = U.uBA.value, sx = (Math.random() - 0.5) * U.uBR.value * 0.4; fx.spark(c.x + a.x * d - a.z * sx, c.z + a.z * d + a.x * sx, 2, 35, '#ffe2a0'); }
+        if (v && !b.off && fx && fx.spark && det > 0 && Math.random() < 21*dt) { const d = -U.uBR.value + 2 * U.uBR.value * U.uBP.value, c = U.uBC.value, a = U.uBA.value, sx = (Math.random() - 0.5) * U.uBR.value * 0.4; fx.spark(c.x + a.x * d - a.z * sx, c.z + a.z * d + a.x * sx, 2, 35, '#ffe2a0'); }
       }
     }
     if (b.upg) ring(b.x, b.y, b.def.r + 6, '#ffffff', 2, { dash: 4, a0: -Math.PI / 2, a1: -Math.PI / 2 + TAU * (b.upg.prog || 0) });
@@ -829,15 +967,15 @@ export function updateEntities(g, dt, t, view) {
     if (b.give > 0 && v) ring(b.x, b.y, b.def.r * 1.15, '#8fe3ff', 2, { alpha: 0.18 });
     if (b.role === 'spore' && v) { const lv = b.def.lv[b.lv - 1], r = lv && lv.aura; if (r) { disc(b.x, b.y, r, '#b4ff3c', 0.13); ring(b.x, b.y, r, '#b4ff3c', 1, { dash: 5, alpha: 0.3 }); } }
     if (b.boarding > 0 && v) { const n = Math.min(10, Math.ceil(b.boarding / 12)), c = pcol(b.boardBy); for (let i = 0; i < n; i++) { const a = t * 2.5 + i * TAU / n; ring(b.x, b.y, b.def.r * 0.6, c, 3, { a0: a - 0.08, a1: a + 0.08 }); } }
-    if (v && fx && det > 1 && b.hull < b.hullMax * 0.5 && Math.random() < 0.12) { if (fx.smoke) fx.smoke(b.x + (Math.random() - 0.5) * b.def.r, b.y + (Math.random() - 0.5) * b.def.r, 14, 1); if (fx.spark && Math.random() < 0.3) fx.spark(b.x, b.y, 2, 50, '#ffd27a'); }
-    animate(m, t, dt);
+    if (v && fx && det > 1 && b.hull < b.hullMax * 0.5 && Math.random() < 7.2*dt) { if (fx.smoke) fx.smoke(b.x + (Math.random() - 0.5) * b.def.r, b.y + (Math.random() - 0.5) * b.def.r, 14, 1); if (fx.spark && Math.random() < 0.3) fx.spark(b.x, b.y, 2, 50, '#ffd27a'); }
+    if(!b.off && (b.role!=='yard'||b.q?.length))animate(m,t,dt);
   }
   for (const [id, e] of E.stations) if (!live.has(id)) { dropStation(e); E.stations.delete(id); }
-  if (det > 0) traffic(g, dt, seen, pcol); else if (TR.body) { TR.body.visible = false; TR.glow.visible = false; }
+  if (det > 0) traffic(g, dt, view.visAt || seen, pcol); else if (TR.body) { TR.body.visible = false; TR.glow.visible = false; }
   /* Fassung 22: Schildwälle (stehend: Feld; eigener ohne Feld: gestrichelte Linie) */
   WALLS.n = 0;
   for (const b of g.bldgs) {
-    if (b.dead || b.role !== 'wall' || !b.done) continue;
+    if (b.dead || b.role !== 'wall' || !b.done || !vis(b)) continue;
     const a = b.link ? g.byId.get(b.link) : null; if (!a || a.dead) continue;
     const mx = (b.x + a.x) / 2, my = (b.y + a.y) / 2;
     if (!seen(mx, my) || !inView(mx, my, Math.hypot(a.x - b.x, a.y - b.y) / 2 + 40, 30)) continue;
@@ -849,13 +987,27 @@ export function updateEntities(g, dt, t, view) {
 }
 export function clearEntities() {
   if (!E.root) return;
-  for (const s of E.sets.values()) for (const im of s.ims) { E.root.remove(im); dropGeo(im.geometry); im.dispose(); }
-  E.sets.clear(); E.tpl.clear(); E.prev.clear(); E.born.clear(); E.gin.length = 0; E.gout.clear(); E.lch.clear(); E.land.length = 0; E.yd.clear(); E.jolt.clear(); E.wdie.clear(); if (E.fx && E.fx.MUZ) E.fx.MUZ.clear(); TR.list.length = 0; if (TR.body) { E.root.remove(TR.body); E.root.remove(TR.glow); } FARST.clear(); STPL.clear(); PRE.length = 0;
-  for (const e of E.stations.values()) dropStation(e); E.stations.clear();
-  for (const m of E.ghost.values()) E.root.remove(m); E.ghost.clear(); E.ghostCur.length = 0;
-  for (const m of E.ruins.values()) E.root.remove(m); E.ruins.clear();
-  for (const m of WALLS.list) { E.root.remove(m); m.material.dispose(); } WALLS.list.length = 0; WALLS.n = 0;
+  /* Beim Kartenwechsel werden auch die Stationsgeometrien und die letzte
+     Referenz auf die gemeinsamen Schiffspuffer frei. Für grow() bleibt dropGeo
+     unverändert, denn dort übernimmt ein neues Mesh die alten Puffer. */
+  S.scene.remove(E.root);
+  releaseTree(E.root, S.scene);
+  E.fleetScene = null; E.visibleCount = 0;
+  E.root.clear();
+  S.scene.add(E.root);
+  E.sets.clear(); E.tpl.clear(); E.prev.clear(); E.born.clear(); E.gin.length = 0; E.gout.clear();
+  E.lch.clear(); E.land.length = 0; E.yd.clear(); E.jolt.clear(); E.wdie.clear();
+  if (E.fx && E.fx.MUZ) E.fx.MUZ.clear();
+  TR.list.length = 0; TR.body = TR.glow = null;
+  FARST.clear(); STPL.clear(); PRE.length = 0; WP.length = 0;
+  E.stations.clear(); E.ghost.clear(); E.ghostCur.length = 0; E.ruins.clear();
+  E.domes.length = E.domeN = 0;
+  WALLS.list.length = 0; WALLS.n = 0;
 }
-export function disposeEntities() { clearEntities(); if (E.root) { S.scene.remove(E.root); E.root = null; } }
+export function disposeEntities() {
+  clearEntities();
+  if (E.root) { S.scene.remove(E.root); E.root = null; }
+  E.domeMat?.dispose(); E.domeMat = null;
+}
 export const _E = E;
 export function entityStats() { let sets = 0, inst = 0; for (const s of E.sets.values()) { sets++; inst += s.ims.length; } return { tpl: E.tpl.size, sets, ims: inst, stations: E.stations.size, pre: PRE.length, lod: lodStats() }; }

@@ -58,7 +58,7 @@ function X(M) {
   const fine = ctex(veinCanvas(23, 16, 1.6, '#000', tc), true);
   const sacT = ctex(veinCanvas(5, 16, 3.6, '#d4d4d4', '30,30,30'), true);
   const oc = M.flesh.bumpMap.image; veins.repeat.set(0.55, 0.55); mveins.repeat.set(0.6, 0.6);
-  const chit = M.chitin.clone(); chit.map = ctex(tintC(oc, '#56306a', 1.35), true); chit.vertexColors = true; chit.roughness = 0.2; chit.metalness = 0.25; chit.emissive = new THREE.Color('#ffffff'); chit.emissiveMap = fine; chit.emissiveIntensity = 0.3;
+  const chit = M.chitin.clone(); chit.map = ctex(tintC(oc, '#392452', 1.35), true); chit.vertexColors = true; chit.roughness = 0.34; chit.metalness = 0.39; chit.emissive = new THREE.Color('#ffffff'); chit.emissiveMap = fine; chit.emissiveIntensity = 0.3;
   const fmap = ctex(tintC(oc, '#b04a68', 1.1), true);
   x = {
     flesh: new THREE.MeshStandardMaterial({ map: fmap, bumpMap: M.flesh.bumpMap, bumpScale: 1.1, roughness: 0.3, metalness: 0.04, vertexColors: true, emissive: '#ffffff', emissiveMap: veins, emissiveIntensity: 0.85 }),
@@ -684,6 +684,16 @@ register('leviathan', M => {
   g.add(up); const U = up.userData.pin;
   [[0.62, 0.38], [0.7, 0.5], [0.66, 0.62]].forEach(([r, t]) => { for (let i = 0; i < 3; i++) eye(B, M, U(r + i * 0.07, t + (i - 1) * 0.03, -0.2), U.n(r, t), 0.75 - i * 0.15, true); });
   for (const s of [-1, 1]) spike(B, M, U(s * 0.35, 0.3, -0.2), V(s * 0.3, 1, 0.2), 2.4, 0.5, false);
+  /* Paarige Fanghaken und ein beweglicher Knochenkamm mit Leuchtspitzen. */
+  fang(B, M, U(.8, .77, -.7), V(.5, -.35, 1), V(-1, 0, 0), 14, 1.65);
+  g.add(membrane(M, [
+    [[0, 10, 12], [0, 19, 7], [0, 22, 4]],
+    [[0, 10, 5], [0, 21, -4], [0, 24, -8]],
+    [[0, 10, -4], [0, 19, -13], [0, 22, -18]],
+    [[0, 9, -14], [0, 15, -22], [0, 16, -28]],
+    [[0, 7, -24], [0, 10, -28], [0, 11, -32]]
+  ], { r: .85, nu: 4, nv: 6, seg: 7, rad: 5, mat: x.crest, tips: x.acid, tipR: .95,
+    sway: { axis: 'z', amp: .05, speed: 1.1 } }));
   /* Säuredrüsen an den Flanken mit Knochenrand */
   const gl = new THREE.TorusGeometry(1, 0.13, 8, 20); gl.rotateY(Math.PI / 2); addColor(gl, () => 1); B.add(gl, x.bone, T(14.4, 1.6, 15, 1, 3.4, 4.6), true);
   B.flush(g);
@@ -717,7 +727,13 @@ register('matriarch', M => {
   const H = cap(B, M, P, 27, 42, { span: 1.45, th: 1.1, lift: 0.6, ridge: 1.0, point: 2.0, T: 16 });
   const AL = armor(B, M, P, -38, -12, 4, { c: 1.95, span: 0.4, th: 0.6, lift: 0.5, point: 1.0, T: 16, nu: 8 }), AR = armor(B, M, P, -38, -12, 4, { c: -1.95, span: 0.4, th: 0.6, lift: 0.5, point: 1.0, T: 16, nu: 8 });
   pores(B, M, A, [-0.5, 0, 0.5], 0.6, 0.5); pores(B, M, AL, [0], 0.5, 0.45, x.acid); pores(B, M, AR, [0], 0.5, 0.45, x.acid);
-  A.forEach(pin => spike(B, M, pin(0, 0.3, -0.2), V(0, 1, -0.8), 2.6, 0.5, false));
+  /* Knochenkamm mit seitlichen Giftporen, zur Mitte hin höher. */
+  A.forEach((pin,i) => {
+    const l=4+3.3*Math.sin((i+.5)*Math.PI/A.length);
+    spike(B, M, pin(0, .3, -.35), V(0, 1, -.8), l, 1.14, false);
+    fang(B, M, pin(.65, .39, -.36),V(.63,.75,-.78),V(0,.3,-1),l*.91,1.1);
+  });
+  pores(B,M,A,[-.78,.78],.42,.94,x.acid);
   Tx.forEach(pin => { spike(B, M, pin(0.75, 0.4, -0.2), V(0.8, 0.8, -0.6), 3.4, 0.62); spike(B, M, pin(0, 0.3, -0.2), V(0, 1, -0.7), 2.4, 0.5, false); });
   gills(B, M, P, [-36.5, -31.5, -26.5, -21.5, -16.5], 1.2, 1.9, 0.3);
   for (let i = 0; i < 5; i++) { const r = -0.36 + i * 0.18; eye(B, M, H(r, 0.12 + Math.abs(r) * 0.3, -0.1), H.n(r, 0.15), 0.65, false, false); }

@@ -15,12 +15,13 @@
    ===================================================================== */
 import * as THREE from 'three';
 import { BUILDW, mats, animate, bake, applyCharge, rng, keepFor } from './models/kit.js';
-import { S, CAM_DIR, onScale } from './scene.js';
+import { S, CAM_DIR, onScale, releaseTree } from './scene.js';
 import { CAM, inView } from './camera.js';
 import { ring } from './overlay.js';
+import { deepSpace, rockyWorld, weather } from './cosmos.js';
 
 const EDGE = 110, TAU = Math.PI * 2;
-const W = { root: null, sky: null, anim: null, nodes: [], nebs: [], sites: new Map(), gates: new Map(), fieldsN: 0, map: null, rockRef: [], rockN: 0, rockDmg: null };
+const W = { root: null, sky: null, anim: null, nodes: [], nebs: [], sites: new Map(), gates: new Map(), fieldsN: 0, map: null, rockGroups: [], subscriptions: [] };
 
 /* ------------------------------------------------------------ Himmel
    Tiefe Ebene (Y = −2600) mit Nebelschwaden, darüber Sterne als Punkte in fester Pixelgröße (ohne Größen-
@@ -28,17 +29,16 @@ const W = { root: null, sky: null, anim: null, nodes: [], nebs: [], sites: new M
    Zoom scharf, die Perspektive liefert die Parallaxe. Dazu ein Gasriese neben der Karte, weit hinten. */
 /* Fassung 24 »Ultra«: Himmel und Planeten in doppelter Auflösung (gleiche Zeichnung, skaliert) */
 function canvas(w, h, draw) { const k = S.ultra && w >= 256 ? 2 : 1, c = document.createElement('canvas'); c.width = w * k; c.height = h * k; const x = c.getContext('2d'); if (k > 1) x.scale(k, k); draw(x, w, h); return c; }
-function skyDeep() {
-  return canvas(1024, 1024, (x, w, h) => {
-    const r = rng(11);
-    /* Wie in Armada 2: fast schwarzer Raum, nur hier und da eine schwache Nebelschwade */
-    x.fillStyle = '#020308'; x.fillRect(0, 0, w, h);
-    /* Nebelschwaden, an den Rändern wiederholt, damit die Kachel nahtlos bleibt (kein Verlauf: der wäre eine Naht) */
-    for (let i = 0; i < 9; i++) {
-      const cx = r() * w, cy = r() * h, rr = 160 + r() * 300, t = r(), col = t < 0.45 ? '70,50,120' : t < 0.8 ? '30,70,100' : '110,60,45', al = 0.03 + r() * 0.04;
-      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { const gr = x.createRadialGradient(cx + ox, cy + oy, 0, cx + ox, cy + oy, rr); gr.addColorStop(0, `rgba(${col},${al})`); gr.addColorStop(1, `rgba(${col},0)`); x.fillStyle = gr; x.fillRect(cx + ox - rr, cy + oy - rr, rr * 2, rr * 2); }
-    }
-  });
+/* Höchstens je eine CPU-Vorlage für Himmel, Wetter, Mars und Haven.
+   Der Renderer hält keine GPU-Textur zwischen den Karten. Ersetzt eine
+   andere Qualität die Vorlage, wird die bisherige Leinwand freigegeben. */
+const surfaces = new WeakMap();
+function surface(slot, key, create) {
+  let atlas = surfaces.get(S.renderer);
+  if (!atlas) { atlas = Object.create(null); surfaces.set(S.renderer, atlas); }
+  const id = key + '/' + S.low + '/' + S.ultra;
+  if (atlas[slot]?.id !== id) atlas[slot] = { id, canvas: create() };
+  return atlas[slot].canvas;
 }
 function dotCanvas() { return canvas(32, 32, (x) => { const g = x.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 32, 32); }); }
 /* Sternpunkte: n Stück über ext × ext um (cx, cz) in Höhe y; Farben weiß/blau/warm mit Helligkeit */
@@ -54,7 +54,7 @@ function stars(n, ext, cx, y, cz, seed, size, map, bright) {
   const m = new THREE.PointsMaterial({ size, sizeAttenuation: false, vertexColors: true, map: map || null, transparent: true, depthWrite: false, blending: THREE.NormalBlending, fog: false });
   /* Punktgröße in Bildpunkten der Leinwand: mit der Render-Skalierung mitführen (gleich groß in CSS-Pixeln, mindestens
      1 Bildpunkt – sonst flimmern feine Sterne bei kleiner Skalierung) */
-  onScale(sc => { m.size = Math.max(1, size * sc); });
+  W.subscriptions.push(onScale(sc => { m.size = Math.max(1, size * sc); }));
   const p = new THREE.Points(g, m); p.frustumCulled = false; p.renderOrder = -9; return p;
 }
 /* Gasriese: Bänder, Beleuchtung von links oben, Ring (alles innerhalb der Leinwand) */
@@ -74,19 +74,21 @@ function planetCanvas(seed) {
 function buildSky(map) {
   const g = new THREE.Group(); g.name = 'sky';
   const ext = Math.max(map.w, map.h) + 18000, cx = map.w / 2, cz = map.h / 2;
-  const t1 = new THREE.CanvasTexture(skyDeep()); t1.colorSpace = THREE.SRGBColorSpace; t1.wrapS = t1.wrapT = THREE.RepeatWrapping; t1.repeat.set(ext / 2200, ext / 2200); t1.anisotropy = 4;
-  const p1 = new THREE.Mesh(new THREE.PlaneGeometry(ext, ext).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t1, depthWrite: false, fog: false })); p1.position.set(cx, -2600, cz); p1.renderOrder = -10; p1.frustumCulled = false; g.add(p1);
-  const dot = new THREE.CanvasTexture(dotCanvas());
-  /* wenige, kleine, gedämpfte Sterne – kein Glitzern, keine helle Nahschicht */
-  g.add(stars(Math.round(ext * ext / 90000), ext, cx, -2590, cz, 23, 1.0, null, 0.45));
-  g.add(stars(Math.round(ext * ext / 900000), ext, cx, -2580, cz, 29, 1.6, null, 0.6));
-  void dot;
+  const t1 = new THREE.CanvasTexture(surface('sky', map.id, () => deepSpace(map, S.low, S.ultra))); t1.colorSpace = THREE.SRGBColorSpace; t1.wrapS = t1.wrapT = THREE.RepeatWrapping; t1.repeat.set(ext / 5700, ext / 5700); t1.anisotropy = 4;
+  const p1 = new THREE.Mesh(new THREE.PlaneGeometry(ext, ext).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t1, depthWrite: false, fog: false, toneMapped: false })); p1.position.set(cx, -2600, cz); p1.renderOrder = -10; p1.frustumCulled = false; g.add(p1);
+  /* Feine Sterne in der Ferne, wenige weich gezeichnete auf einer zweiten Ebene. */
+  g.add(stars(Math.round(ext * ext / 67000), ext, cx, -2590, cz, 23, 1.0, null, 0.44));
+  g.add(stars(Math.round(ext * ext / 310000), ext, cx, -1340, cz, 29, 3.2, new THREE.CanvasTexture(dotCanvas()), 0.78));
   /* Gasriese weit hinten, rechts oben neben der Karte */
-  const t3 = new THREE.CanvasTexture(planetCanvas(map.id === 'ashfall' ? 3 : 2)); t3.colorSpace = THREE.SRGBColorSpace;
-  const pl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t3, transparent: true, depthWrite: false, fog: false }));
-  pl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), CAM_DIR); pl.scale.setScalar(1700); pl.position.set(map.w * 1.12, -2500, -map.h * 0.12); pl.renderOrder = -9; g.add(pl);
-  /* Fassung 24 »Ultra«: der Gasriese als echte, langsam drehende Kugel mit Wolkenbändern, Atmosphärensaum und Ring */
-  if (S.ultra) { pl.visible = false; g.add(liveGiant(map.id === 'ashfall' ? 3 : 2, pl.position, pl.quaternion)); }
+  const pos = new THREE.Vector3(map.w * 1.12, -2500, -map.h * 0.12);
+  const orient = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), CAM_DIR);
+  const seed = map.id === 'ashfall' ? 3 : 2;
+  if (!S.low && S.detail > 0) g.add(liveGiant(seed, pos, orient));
+  else {
+    const t3 = new THREE.CanvasTexture(planetCanvas(seed)); t3.colorSpace = THREE.SRGBColorSpace;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t3, transparent: true, depthWrite: false, fog: false }));
+    pl.quaternion.copy(orient); pl.scale.setScalar(1700); pl.position.copy(pos); pl.renderOrder = -9; g.add(pl);
+  }
   return g;
 }
 
@@ -110,19 +112,19 @@ function cloudCanvas(seed) {
 function liveGiant(seed, pos, quat) {
   const cols = seed % 2 ? [[210, 150, 90], [150, 90, 60], [240, 200, 150]] : [[120, 150, 200], [70, 90, 150], [190, 210, 230]];
   const R = 1700 * 108 / 512, grp = new THREE.Group(); grp.position.copy(pos); grp.quaternion.copy(quat); grp.renderOrder = -9;
-  const tilt = Math.acos(0.28), axis = new THREE.Vector3(0, Math.sin(tilt), -Math.cos(tilt)).normalize();
+  const axis = new THREE.Vector3(0.27, 0.91, -0.28).normalize();
   const body = new THREE.Group(); body.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis); grp.add(body);
   const bt = new THREE.CanvasTexture(bandsCanvas(seed, cols)); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8;
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(R, 96, 64), new THREE.MeshStandardMaterial({ map: bt, emissiveMap: bt, emissive: '#ffffff', emissiveIntensity: 0.35, roughness: 0.85, metalness: 0, fog: false })); body.add(ball);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(R, S.ultra ? 96 : 44, S.ultra ? 64 : 28), new THREE.MeshStandardMaterial({ map: bt, emissiveMap: bt, emissive: '#ffffff', emissiveIntensity: 0.035, roughness: 0.85, metalness: 0, fog: false })); body.add(ball);
   const ct = new THREE.CanvasTexture(cloudCanvas(seed));
-  const cloud = new THREE.Mesh(new THREE.SphereGeometry(R * 1.012, 96, 64), new THREE.MeshStandardMaterial({ color: '#ffffff', alphaMap: ct, map: ct, transparent: true, depthWrite: false, roughness: 1, fog: false })); body.add(cloud);
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, 64, 48), atmoMat(seed % 2 ? '#ffb070' : '#8fc8ff', 1.4)); grp.add(atmo);
+  const cloud = new THREE.Mesh(new THREE.SphereGeometry(R * 1.012, S.ultra ? 96 : 44, S.ultra ? 64 : 28), new THREE.MeshStandardMaterial({ color: '#ffffff', opacity: 0.65, map: ct, transparent: true, depthWrite: false, roughness: 1, fog: false })); body.add(cloud);
+  const atmo = new THREE.Mesh(new THREE.SphereGeometry(R * 1.07, S.ultra ? 64 : 40, S.ultra ? 48 : 24), atmoMat(seed % 2 ? '#ffb070' : '#8fc8ff', 1.4)); grp.add(atmo);
   /* Ring: Bänder in der Ebene senkrecht zur Achse */
   const rc = canvas(512, 8, (x, w) => { const r = rng(seed + 9); for (let i = 0; i < w; i++) { const a = (0.3 + 0.6 * r()) * Math.sin(i / w * Math.PI) * (i % 37 < 3 ? 0.2 : 1); x.fillStyle = `rgba(${cols[2].join(',')},${a})`; x.fillRect(i, 0, 1, 8); } });
   const rt = new THREE.CanvasTexture(rc); rt.colorSpace = THREE.SRGBColorSpace;
   const rg = new THREE.RingGeometry(R * 1.35, R * 2.1, 160, 1); const uv = rg.attributes.uv, p = rg.attributes.position;
   for (let i = 0; i < uv.count; i++) { const d = Math.hypot(p.getX(i), p.getY(i)); uv.setXY(i, (d - R * 1.35) / (R * 0.75), 0.5); }
-  const ring = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ map: rt, emissiveMap: rt, emissive: '#ffffff', emissiveIntensity: 0.4, transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.9, fog: false }));
+  const ring = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ map: rt, emissiveMap: rt, emissive: '#ffffff', emissiveIntensity: 0.13, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, roughness: 0.9, fog: false }));
   ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis); ring.renderOrder = -8; grp.add(ring);
   W.giant = { ball, cloud, axis: new THREE.Vector3(0, 1, 0) };
   return grp;
@@ -138,27 +140,13 @@ function liveGiant(seed, pos, quat) {
 const HOME_R = 285, HOME_Y = -900, HOME_OUT = 470;   /* Fassung 45: kleiner, weiter außen, dunkler – die Flotte geht davor nicht mehr unter */
 function wrapX(w, cx, fn) { for (const o of [-w, 0, w]) fn(cx + o); }
 function homeCanvas(fac) {
+  if (fac === 'alliance' || fac === 'mars') return surface(fac, fac, () => rockyWorld(fac, S.low, S.ultra));
   if (fac === 'legion') return bandsCanvas(43, [[232, 190, 112], [150, 100, 48], [255, 236, 184]]);
   return canvas(1024, 512, (x) => {
     x.scale(2, 2); const w = 512, h = 256;   /* gezeichnet in 512 × 256, doppelt aufgelöst */
     const r = rng({ alliance: 431, mars: 432, nexus: 433, brood: 434 }[fac] || 430), el = (cx, cy, rx, ry, rot) => wrapX(w, cx, c => { x.beginPath(); x.ellipse(c, cy, rx, ry, rot || 0, 0, TAU); x.fill(); });
     const vg = (a, b) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(0.5, b); g.addColorStop(1, a); x.fillStyle = g; x.fillRect(0, 0, w, h); };
-    const caps = (col, k) => { for (const top of [true, false]) { const g = x.createLinearGradient(0, top ? 0 : h, 0, top ? h * k : h * (1 - k)); g.addColorStop(0, `rgba(${col},0.95)`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(0, top ? 0 : h * (1 - k), w, h * k); } };
-    if (fac === 'alliance') {   /* Haven: Ozeane, Kontinente aus vielen kleinen Flecken, Wolkenbänder, Polkappen */
-      vg('#0a2a5e', '#1a5cae');
-      for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(60,150,220,${0.05 + r() * 0.1})`; el(r() * w, r() * h, 10 + r() * 40, 3 + r() * 8, 0); }
-      for (let i = 0; i < 14; i++) { const cx = r() * w, cy = h * (0.2 + r() * 0.6), n = 50 + (r() * 60 | 0), sx = 18 + r() * 26, sy = 10 + r() * 16, dry = r() < 0.35;
-        for (let k = 0; k < n; k++) { const a = r() * TAU, d = Math.sqrt(r()), t = r(); x.fillStyle = dry ? (t < 0.6 ? 'rgba(138,122,78,1)' : 'rgba(118,108,66,1)') : (t < 0.55 ? 'rgba(48,104,56,1)' : t < 0.85 ? 'rgba(40,92,50,1)' : 'rgba(98,110,64,1)'); el(cx + Math.cos(a) * d * sx, cy + Math.sin(a) * d * sy, 3 + r() * 6, 2.4 + r() * 4, r() * 3); } }
-      for (let i = 0; i < 520; i++) { x.fillStyle = `rgba(255,255,255,${0.05 + r() * 0.16})`; el(r() * w, h * (0.08 + r() * 0.84), 3 + r() * 14, 0.8 + r() * 2, (r() - 0.5) * 0.4); }
-      for (let i = 0; i < 9; i++) { const cx = r() * w, cy = h * (0.2 + r() * 0.6); x.strokeStyle = 'rgba(255,255,255,0.22)'; x.lineWidth = 1.4; for (let k = 0; k < 3; k++) wrapX(w, cx, c => { x.beginPath(); x.ellipse(c, cy, 5 + k * 4, 3 + k * 2.4, 0.3, k, k + 4.2); x.stroke(); }); }
-      caps('245,250,255', 0.13);
-    } else if (fac === 'mars') {   /* Rost, dunkle Ebenen, viele kleine Krater, ein Grabenbruch, kleine Polkappen */
-      vg('#8a3c1e', '#bd5c32');
-      for (let i = 0; i < 420; i++) { x.fillStyle = r() < 0.6 ? `rgba(84,34,16,${0.05 + r() * 0.13})` : `rgba(232,168,116,${0.04 + r() * 0.11})`; el(r() * w, h * (0.06 + r() * 0.88), 3 + r() * 22, 2 + r() * 8, r() * 3); }
-      x.strokeStyle = 'rgba(52,20,10,0.55)'; x.lineWidth = 1.3; for (let j = 0; j < 3; j++) { const x0 = r() * w * 0.7, y0 = h * (0.4 + r() * 0.25); x.beginPath(); for (let i = 0; i <= 26; i++) { const px = x0 + i * 2.6, py = y0 + Math.sin(i * 0.5 + j) * 2.5 + (r() - 0.5) * 1.5; if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.stroke(); }
-      for (let i = 0; i < 260; i++) { const cx = r() * w, cy = h * (0.1 + r() * 0.8), rr = 0.7 + r() * r() * 4; wrapX(w, cx, c => { x.fillStyle = 'rgba(70,28,14,0.3)'; x.beginPath(); x.arc(c, cy, rr, 0, TAU); x.fill(); x.strokeStyle = 'rgba(244,196,156,0.4)'; x.lineWidth = 0.6; x.beginPath(); x.arc(c, cy, rr, 0.3, 2.4); x.stroke(); }); }
-      caps('250,240,232', 0.08);
-    } else if (fac === 'nexus') {   /* dunkler Kristallboden mit Facetten und einem dichten, leuchtenden Liniennetz */
+    if (fac === 'nexus') {   /* dunkler Kristallboden mit Facetten und einem dichten, leuchtenden Liniennetz */
       vg('#140a28', '#281650');
       for (let i = 0; i < 260; i++) { const cx = r() * w, cy = r() * h, a = r() * TAU, rr = 5 + r() * 16; x.fillStyle = `rgba(${150 + (r() * 60 | 0)},110,255,${0.04 + r() * 0.1})`; wrapX(w, cx, c => { x.beginPath(); for (let k = 0; k < 3; k++) { const b = a + k * 2.1 + r() * 0.5; x.lineTo(c + Math.cos(b) * rr, cy + Math.sin(b) * rr * 0.7); } x.closePath(); x.fill(); }); }
       const nd = []; for (let i = 0; i < 130; i++) nd.push([r() * w, h * (0.07 + r() * 0.86)]);
@@ -177,27 +165,80 @@ function homeCanvas(fac) {
   });
 }
 const HOME_DEF = { alliance: { atmo: '#7fc0ff', em: 0 }, mars: { atmo: '#ffa070', em: 0 }, legion: { atmo: '#ffdc9a', em: 0, ring: 1 }, nexus: { atmo: '#c9a0ff', em: 1 }, brood: { atmo: '#a8f060', em: 1 } };
-function homeMat(tex, def, L) {
-  return new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex }, uL: { value: L }, uAt: { value: new THREE.Color(def.atmo) }, uEm: { value: def.em }, uK: { value: 0.58 } }, fog: false,
-    vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main() { vUv = uv; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform sampler2D uMap; uniform vec3 uL; uniform vec3 uAt; uniform float uEm; uniform float uK; varying vec2 vUv; varying vec3 vN; varying vec3 vW; void main() { vec3 n = normalize(vN); vec3 v = normalize(cameraPosition - vW); vec3 t = texture2D(uMap, vUv).rgb; float lit = smoothstep(-0.25, 0.55, dot(n, uL)); float em = uEm * smoothstep(0.5, 0.9, dot(t, vec3(0.3, 0.59, 0.11))); vec3 c = t * (0.05 + 0.95 * lit) * uK + t * em * 0.8; float rim = pow(1.0 - max(dot(n, v), 0.0), 3.0); c += uAt * rim * (0.2 + 0.8 * lit) * 0.7; gl_FragColor = vec4(c, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+/* Ruhige Nachtseite, streifendes Sonnenlicht, driftende Wolken und kleine
+   Siedlungslichter. Die Farben der Atmosphäre bleiben fraktionsspezifisch. */
+function homeMat(tex, def, L, weatherTex, fac) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uMap: { value: tex }, uWeather: { value: weatherTex }, uPhase: { value: 0 },
+      uL: { value: L }, uAt: { value: new THREE.Color(def.atmo) }, uEm: { value: def.em },
+      uRock: { value: fac === 'alliance' ? 1 : fac === 'mars' ? 0.48 : 0 }
+    },
+    fog: false,
+    vertexShader: `varying vec2 vUv;
+    varying vec3 vN, vW;
+    void main() {
+      vUv = uv;
+      vN = normalize(mat3(modelMatrix) * normal);
+      vec4 world = modelMatrix * vec4(position, 1.0);
+      vW = world.xyz;
+      gl_Position = projectionMatrix * viewMatrix * world;
+    }`,
+    fragmentShader: `uniform sampler2D uMap, uWeather;
+    uniform vec3 uL, uAt;
+    uniform float uEm, uRock, uPhase;
+    varying vec2 vUv;
+    varying vec3 vN, vW;
+    void main() {
+      vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
+      vec3 ground = texture2D(uMap, vUv).rgb;
+      float sun = dot(n, uL);
+      float lit = smoothstep(-0.15, 0.22, sun);
+      float diff = max(0.0, sun);
+      float rim = 1.0 - clamp(dot(n, v), 0.0, 1.0);
+      vec3 c = ground * (0.055 + 0.17 * lit + 0.53 * diff);
+      if (uRock > 0.0) {
+        float ocean = smoothstep(0.03, 0.11, ground.b - ground.r);
+        vec3 weather = texture2D(uWeather, vUv).rgb;
+        float belt = 1.0 - smoothstep(0.35, 0.49, abs(vUv.y - 0.5));
+        float city = weather.g * (1.0 - ocean) * (1.0 - lit) * belt;
+        float cloud = texture2D(uWeather, vUv + vec2(uPhase, 0.0)).r * uRock * belt;
+        float spec = pow(max(0.0, dot(reflect(-uL, n), v)), 28.0) * ocean;
+        c += vec3(0.37, 0.59, 0.85) * spec * 0.34;
+        c += vec3(1., 0.52, 0.15) * city * (0.24 + weather.b * 0.38);
+        c = mix(c, vec3(0.68, 0.8, 0.97) * (0.012 + diff * 0.63 + lit * 0.19), cloud * 0.88);
+      }
+      float source = smoothstep(0.28, 0.95, dot(ground, vec3(0.3, 0.59, 0.11)));
+      c += ground * source * uEm * (0.6 - 0.32 * lit);
+      c += uAt * (0.03 + 0.17 * lit) * rim * rim;
+      c += uAt * (0.2 + 0.63 * lit) * pow(rim, 5.0);
+      gl_FragColor = vec4(c, 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+  });
 }
 function buildHomes(g) {
-  const grp = new THREE.Group(); grp.name = 'homes'; W.homes = []; W.homeTex = [];
+  const grp = new THREE.Group(); grp.name = 'homes'; W.homes = [];
   const map = g.map, cx = map.w / 2, cy = map.h / 2, tex = {}, seg = S.low ? [32, 20] : [64, 40], back = Math.abs(HOME_Y) / Math.tan(Math.asin(CAM_DIR.y));
   const axis = new THREE.Vector3(0.3, CAM_DIR.z, -CAM_DIR.y).normalize();   /* Achse quer zum Blick: man sieht auf den Äquator, nicht auf den Pol */
+  let weatherTex;
   for (const p of g.players) {
     const def = HOME_DEF[p.faction]; if (!def || !p.start || p.neutral || p.team >= 90 || W.homes.length >= 8) continue;
-    if (!tex[p.faction]) { const t = new THREE.CanvasTexture(homeCanvas(p.faction)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; tex[p.faction] = t; W.homeTex.push(t); }
+    if (!weatherTex) {
+      weatherTex = new THREE.CanvasTexture(surface('weather', '', () => weather(S.low)));
+      weatherTex.wrapS = THREE.RepeatWrapping;
+    }
+    if (!tex[p.faction]) { const t = new THREE.CanvasTexture(homeCanvas(p.faction)); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; tex[p.faction] = t; }
     let dx = p.start.x - cx, dy = p.start.y - cy; const dl = Math.hypot(dx, dy); if (dl < 1) { dx = 0; dy = -1; } else { dx /= dl; dy /= dl; }
     /* Lage: scheinbar HOME_OUT nach außen versetzt; die Tiefe verschiebt das Bild zum Betrachter, das gleicht `back` aus */
     const one = new THREE.Group(); one.position.set(p.start.x + dx * HOME_OUT, HOME_Y, p.start.y + dy * HOME_OUT - back);
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(HOME_R, seg[0], seg[1]), homeMat(tex[p.faction], def, new THREE.Vector3(dx * 0.8 - 0.25, 0.5, dy * 0.8 + 0.2).normalize()));
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(HOME_R, seg[0], seg[1]), homeMat(tex[p.faction], def, new THREE.Vector3(-0.86, 0.57, -0.26).normalize(), weatherTex, p.faction));
     ball.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis); ball.rotateY(p.id * 1.7); ball.renderOrder = -8; one.add(ball);
     if (!S.low) { const at = new THREE.Mesh(new THREE.SphereGeometry(HOME_R * 1.06, 48, 32), atmoMat(def.atmo, 0.9)); at.renderOrder = -7; one.add(at); }
     if (def.ring) {
       const rc = canvas(256, 4, (x, w) => { const r = rng(47); for (let i = 0; i < w; i++) { x.fillStyle = `rgba(255,232,180,${(0.25 + 0.55 * r()) * Math.sin(i / w * Math.PI) * (i % 29 < 3 ? 0.15 : 1)})`; x.fillRect(i, 0, 1, 4); } });
-      const rt = new THREE.CanvasTexture(rc); rt.colorSpace = THREE.SRGBColorSpace; W.homeTex.push(rt);
+      const rt = new THREE.CanvasTexture(rc); rt.colorSpace = THREE.SRGBColorSpace;
       const rg = new THREE.RingGeometry(HOME_R * 1.3, HOME_R * 1.95, 96, 1), uv = rg.attributes.uv, ps = rg.attributes.position;
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (Math.hypot(ps.getX(i), ps.getY(i)) - HOME_R * 1.3) / (HOME_R * 0.65), 0.5);
       const ring = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ map: rt, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, fog: false }));
@@ -232,16 +273,24 @@ export function buildWorld(g) {
   const anim = new THREE.Group(); anim.name = 'anim'; root.add(anim); W.anim = anim;
   const M = mats('guardian');
   /* Felsen: je Grundform ein InstancedMesh; Lage und Stauchung aus dem Modell, Platz und Drehung aus der Karte */
-  const byGeo = new Map(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3();
-  /* Fassung 22: je Fels (Index) Verweis auf InstancedMesh und Platz – gesprengte Felsen verschwinden, angeschlagene glühen */
-  W.rockRef = []; W.rockN = -1; W.rockDmg = new Float32Array(map.rocks.length);
+  const byGeo = new Map();
   map.rocks.forEach((o, i) => {
-    const m = buildW({ kind: 'rock', r: o.r, seed: o.seed || i }, M); let child = null; m.traverse(c => { if (c.isMesh && !child) child = c; }); if (!child) return;
+    const m = buildW({ kind: 'rock', r: o.r, seed: o.seed || i }, M);
+    const child = m.getObjectByProperty('isMesh', true);
+    if (!child) return;
     m.position.set(o.x, 0, o.y); m.rotation.y = -(o.ang || 0); m.updateMatrixWorld(true);
-    let e = byGeo.get(child.geometry); if (!e) byGeo.set(child.geometry, e = { mat: child.material, list: [], idx: [] }); e.list.push(child.matrixWorld.clone()); e.idx.push(i);
+    let e = byGeo.get(child.geometry);
+    if (!e) byGeo.set(child.geometry, e = { mat: child.material, list: [] });
+    e.list.push({ index: i, matrix: child.matrixWorld.clone(), slot: -1, damage: -1 });
   });
-  const white = new THREE.Color(1, 1, 1);
-  for (const [geo, e] of byGeo) { const im = new THREE.InstancedMesh(geo, e.mat, e.list.length); e.list.forEach((mw, i) => { im.setMatrixAt(i, mw); im.setColorAt(i, white); W.rockRef[e.idx[i]] = { im, j: i }; }); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.name = 'rocks'; root.add(im); }
+  for (const [geo, e] of byGeo) {
+    const im = new THREE.InstancedMesh(geo, e.mat, e.list.length);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    im.setColorAt(0, ROCK_COLOR); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    im.count = 0; im.castShadow = true; im.receiveShadow = true;
+    im.frustumCulled = false; im.name = 'rocks'; root.add(im);
+    W.rockGroups.push({ im, list: e.list });
+  }
   if (map.debris && map.debris.length) root.add(buildDebris(map.debris));
   /* Vorkommen */
   W.nodes = [];
@@ -310,7 +359,7 @@ function buildDebris(list) {
     }
     for (const im of [plate, chunk]) { im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; fg.add(im); }
     const dust = new THREE.Mesh(new THREE.PlaneGeometry(d.r * 2.08, d.r * 2.08).rotateX(-Math.PI / 2), dustM); dust.position.y = -5; dust.renderOrder = 1; fg.add(dust);
-    g.add(fg); W.debris.push({ g: fg, dust, sp: (r() < 0.5 ? -1 : 1) * (0.012 + r() * 0.01) });
+    g.add(fg); W.debris.push({ g: fg, dust, radius: d.r + 36, sp: (r() < 0.5 ? -1 : 1) * (0.012 + r() * 0.01) });
   });
   return g;
 }
@@ -345,6 +394,33 @@ function gateModel(gt, col) {
   applyCharge(m, gt.charge || 0);
   return shadows(m);
 }
+/* Fassung 47: je Form nur die sichtbaren Felsen an die GPU senden. Ein fester
+   Puffer pro Form vermeidet zusätzliche Draw-Calls. Neue Slots nur bei Wechsel
+   schreiben. Schattenwerfer erhalten einen zusätzlichen Rand. */
+const ROCK_COLOR = new THREE.Color();
+function updateRocks(rocks) {
+  const extra = S.key.castShadow ? 3 : 1.15;
+  for (const group of W.rockGroups) {
+    const im = group.im;
+    let count = 0, matrixChanged = false, colorChanged = false;
+    for (const entry of group.list) {
+      const o = rocks[entry.index];
+      if (!o || o.gone || !inView(o.x, o.y, o.r * extra + 6)) { entry.slot = -1; continue; }
+      const moved = entry.slot !== count, dmg = o.dmg || 0;
+      if (moved) { im.setMatrixAt(count, entry.matrix); matrixChanged = true; entry.slot = count; }
+      if (moved || Math.abs(dmg - entry.damage) >= 0.04 || (dmg === 0 && entry.damage !== 0)) {
+        // Stable mineral tint per asteroid, reusing the existing instance colour.
+        const tint = S.detail<2 ? 0 : Math.sin((o.seed || entry.index)*17.31)*.17;
+        im.setColorAt(count, ROCK_COLOR.setRGB(1+tint, 1-.45*dmg, (1-tint)*(1-.6*dmg)));
+        colorChanged = true; entry.damage = dmg;
+      }
+      count++;
+    }
+    im.count = count; im.visible = count > 0;
+    if (matrixChanged) im.instanceMatrix.needsUpdate = true;
+    if (colorChanged) im.instanceColor.needsUpdate = true;
+  }
+}
 export function updateWorld(g, dt, t, view) {
   if (!W.root) return;
   const pcol = o => (o >= 0 && view.pcol(o)) || '#9ff0c0';
@@ -360,18 +436,22 @@ export function updateWorld(g, dt, t, view) {
   for (const e of W.nebs) if (e.grp) { const n = e.n, tt = t * 0.15 + n.x * 0.01; e.grp.children.forEach((d, k) => { d.position.x = Math.cos(tt + k * 2.1) * n.r * 0.18; d.position.z = Math.sin(tt * 1.3 + k * 2.1) * n.r * 0.18; if (S.ultra) { d.rotation.y = t * 0.02 * (k % 2 ? -1 : 1) * (1 + k * 0.4); const sc = n.r * (1 - k * 0.22) * (1 + 0.06 * Math.sin(t * 0.3 + k * 1.7 + n.x * 0.003)); d.scale.setScalar(sc); } }); }
   /* Fassung 24 »Ultra«: Gasriese dreht sich, die Wolken schneller */
   /* Fassung 24: Trümmerfelder treiben langsam im Kreis, der Staub dreht gegenläufig */
-  if (W.debris) for (const d of W.debris) { d.g.rotation.y += dt * d.sp; d.dust.rotation.y = -d.g.rotation.y * 1.6; }
-  if (W.homes) for (const e of W.homes) e.ball.rotateY(dt * 0.006);
+  if (W.debris) for (const d of W.debris) { d.g.visible = inView(d.g.position.x, d.g.position.z, d.radius); d.g.rotation.y += dt * d.sp; d.dust.rotation.y = -d.g.rotation.y * 1.6; }
+  if (W.homes) for (const e of W.homes) {
+    e.ball.rotateY(dt * 0.006);
+    e.ball.material.uniforms.uPhase.value = (t * 0.0007 + e.owner * 0.173) % 1;
+  }
   if (W.giant) { W.giant.ball.rotateOnAxis(W.giant.axis, dt * 0.012); W.giant.cloud.rotateOnAxis(W.giant.axis, dt * 0.022); }
   /* Fassung 22: gesprengte Felsen ausblenden, angeschlagene rot getönt */
-  if ((g.rockN || 0) !== W.rockN) { W.rockN = g.rockN || 0; const z = new THREE.Matrix4().makeScale(0, 0, 0); g.map.rocks.forEach((o, i) => { const rf = W.rockRef[i]; if (o.gone && rf && !rf.gone) { rf.gone = 1; rf.im.setMatrixAt(rf.j, z); rf.im.instanceMatrix.needsUpdate = true; } }); }
-  if (g.rocks && W.rockDmg) for (const e of g.rocks) { const o = g.map.rocks[e.ri], rf = W.rockRef[e.ri], d = o && o.dmg || 0; if (!rf || rf.gone || Math.abs(d - W.rockDmg[e.ri]) < 0.04) continue; W.rockDmg[e.ri] = d; const c = new THREE.Color(1, 1 - 0.45 * d, 1 - 0.6 * d); rf.im.setColorAt(rf.j, c); rf.im.instanceColor.needsUpdate = true; }
+  updateRocks(g.map.rocks);
   /* Stätten */
   const seen = view.vp < 0 ? () => true : view.seen;
+  let retired;
+  const retire = m => { (retired ||= new THREE.Group()).add(m); };
   g.sites.forEach((st, i) => {
     let e = W.sites.get(st.id);
     const opc = OP_KINDS[st.kind] && st.owner >= 0 ? view.pcol(st.owner) : '', key = siteKey(st, opc);
-    if (!e || e.key !== key) { if (e) { W.anim.remove(e.m); } e = { m: OP_KINDS[st.kind] ? outpostModel(st, opc) : siteModel(st, i), key }; put(W.anim, e.m, st.x, st.y, 0); W.sites.set(st.id, e); }
+    if (!e || e.key !== key) { if (e) { retire(e.m); } e = { m: OP_KINDS[st.kind] ? outpostModel(st, opc) : siteModel(st, i), key }; put(W.anim, e.m, st.x, st.y, 0); W.sites.set(st.id, e); }
     e.m.visible = seen(st.x, st.y) && inView(st.x, st.y, st.r + 60, 20);
     if (!e.m.visible) return;
     if (st.prog > 0 && !st.done) ring(st.x, st.y, st.r + 10, pcol(st.by), 3, { a0: -Math.PI / 2, a1: -Math.PI / 2 + TAU * st.prog });
@@ -381,12 +461,14 @@ export function updateWorld(g, dt, t, view) {
   for (const gt of g.gates) {
     let e = W.gates.get(gt.id);
     const col = gt.owner >= 0 ? view.pcol(gt.owner) : '', key = gateKey(gt, col);
-    if (!e || e.key !== key) { if (e) W.anim.remove(e.m); e = { m: gateModel(gt, col || undefined), key, charge: -1 }; put(W.anim, e.m, gt.x, gt.y, 0); W.gates.set(gt.id, e); }
+    if (!e || e.key !== key) { if (e) retire(e.m); e = { m: gateModel(gt, col || undefined), key, charge: -1 }; put(W.anim, e.m, gt.x, gt.y, 0); W.gates.set(gt.id, e); }
     e.m.visible = seen(gt.x, gt.y) && inView(gt.x, gt.y, gt.r + 60, 20);
     if (!e.m.visible) continue;
     if (Math.abs((gt.charge || 0) - e.charge) > 0.005) { e.charge = gt.charge || 0; applyCharge(e.m, e.charge); }
     if (gt.prog > 0) ring(gt.x, gt.y, gt.r + 14, pcol(gt.by), 3, { a0: -Math.PI / 2, a1: -Math.PI / 2 + TAU * gt.prog });
   }
+  /* Einmal je Zustandswechsel. Gleich gebliebene Teile bleiben im GPU-Speicher. */
+  if (retired) releaseTree(retired, S.scene);
   /* Animation (nur was im Bild ist) */
   for (const e of W.nodes) e.m.visible = inView(e.n.x, e.n.y, e.n.r * 1.2, e.n.r * 0.5);
   for (const c of W.anim.children) if (c.visible) animate(c, t, dt);
@@ -394,7 +476,10 @@ export function updateWorld(g, dt, t, view) {
 }
 export function disposeWorld() {
   if (!W.root) return;
+  for (const unsubscribe of W.subscriptions) unsubscribe();
+  W.subscriptions.length = 0;
   S.scene.remove(W.root);
-  if (W.homeTex) for (const t of W.homeTex) t.dispose(); W.homes = null; W.homeTex = null;
+  releaseTree(W.root, S.scene);
+  W.rockGroups.length = 0; W.map = null; W.homes = null;
   W.root = null; W.sky = null; W.giant = null; W.debris = null; W.anim = null; W.nodes = []; W.nebs = []; W.sites.clear(); W.gates.clear();
 }

@@ -9,8 +9,21 @@ const SEP_ITER = 1;
 
 /* ------------------------------------------------------------------ Hilfen */
 function maxRange(def) { let r = 0; for (const w of def.wpn) if (w.kind !== 'pd') r = Math.max(r, w.range); return r; }
-/* kürzeste Reichweite der Hauptwaffen: so nah muss ein Schiff heran, damit alle Waffen tragen */
-function keepRange(def) { if (def.keep) return def.keep; let r = 1e9; for (const w of def.wpn) if (w.kind !== 'pd') r = Math.min(r, w.range); return r === 1e9 ? 0 : r * 0.8; }
+/* Eine Reichweite für Zielwahl, Bewegung, tatsächlichen Abschuss und die Anzeige.
+   Bei der Haven ist der Jägerradius die Hauptwaffe, bei Legionären die Bordwaffe. */
+function rangeScale(g, u) { return u.k === 1 && u.jamT > g.time ? u.jamR : 1; }
+function effectiveRange(g, u, weapon) {
+  return (weapon ? weapon.range : u.def.role === 'carrier' ? u.def.keep : maxRange(u.def)) * rangeScale(g, u);
+}
+function closeWeapon(def) {
+  const w = def.wpn[0];
+  return w && (w.bite || w.id === 'ramBow') ? w : null;
+}
+function keepRange(def) {
+  const melee = closeWeapon(def);
+  if (melee) return Math.min(def.keep || Infinity, melee.range * 0.79);
+  return (def.role === 'carrier' ? def.keep : maxRange(def)) * 0.935;
+}
 function minRange(def) { let r = 0; for (const w of def.wpn) if (w.minR) r = Math.max(r, w.minR); return r; }
 const CRIP_SUBS = ['drive', 'wpn', 'shield'], CRIP_AT = 0.06, CRIP_HULL = 0.33, CRIP_T = 75, CRIP_CHANCE = 0.1, LIMP_SPEED = 0.45;
 function armed(u) { for (const w of u.def.wpn) if (w.kind !== 'pd') return true; return false; }
@@ -73,15 +86,92 @@ function nextWp(g, u, tx, ty, skip) {
   while (u.pi < pts.length - 1 && hyp(pts[u.pi].x - u.x, pts[u.pi].y - u.y) < 26 + u.def.r) u.pi++;
   return pts[u.pi];
 }
+function cruiseLimit(g,u) {
+  const def = u.def, tf = g.players[u.owner].tfx;
+  let top = def.speed * tf.speed * (u.cls === 0 && inField(g.map, u.x, u.y) ? 0.5 : 1) * (0.3 + 0.7 * u.sub.drive) * (u.abT.grush > 0 || u.abT.lunge > 0 ? 2 : 1) * (u.sprint > 0 ? 1.6 : 1) * (u.frenzy > 0 ? 1.4 : 1) * (u.crus > 0 ? 1.3 : 1) * (u.pull ? 0.5 : 1) * (u.rfS || 1) * fcMul(g, u, 'speed') * (u.cov ? COVER_SLOW : 1);   /* Fassung 22: Trümmerfeld bremst */
+  if (u.jamT > g.time) top *= u.jamK;   // Fassung 22: Störsender
+  if (u.limp) top *= LIMP_SPEED;   // Fassung 23: gekapertes Wrack schleppt sich zur Werft
+  return top;
+}
+// Alle drei Ticks die tatsächlichen Reserven der Flotte neu bewerten, vor dem wechselnden Schiffs-Update.
+// Die temporäre Tabelle geht nicht in Spielstände ein. Alle dauerhaften Felder liegen im jeweiligen Befehl.
+function wingCourse(g,u,o,dt) {
+  // Auf freier Strecke einen Punkt vor dem eigenen Platz anfliegen. Bei versetzter
+  // Aufstellung wird die Reihe während des Flugs geschlossen. Vor Hindernissen
+  // bekommt die reguläre Wegsuche wieder Vorrang vor den einzelnen Plätzen.
+  if (!o.wing || !(o.left>140) || !o.course && o.course!==0) return false;
+  const fx=dcos(o.course), fy=dsin(o.course), lead=clamp(o.sp*1.35,68,124);
+  const x=o.x-fx*(o.left-lead), y=o.y-fy*(o.left-lead);
+  if (x<18 || y<18 || x>=g.map.w-18 || y>=g.map.h-18) return false;
+  if (u.path && u.path.pts.length>1 && u.pi<u.path.pts.length-1) return false;
+  if (!navLosWorld(g.map,u.cls,u.x,u.y,x,y,false,g.wallL.length?g.tm[u.owner]:-1) || !clearLine(g,u,x,y)) return false;
+  u.path=null;
+  steer(g,u,x,y,dt,false,o.sp);
+  return true;
+}
+/* Automatische Jagd auf dem Angriffsmarsch bleibt in einem Korridor um
+   den ursprünglichen Kurs. Direkte Spielerbefehle sind davon unabhängig.
+   Nach dem Abbruch darf auch ein anderer Flügelmann das Ziel nicht sofort
+   erneut als gemeinsamen Marschbefehl übernehmen. Schießen bleibt erlaubt. */
+function marchContact61(g, u, o, t) {
+  return o.avoid !== t.id || g.tick >= o.avoidUntil;
+}
+function joinContact61(u, o, t) {
+  u.o = { t: 'attack', tid: t.id, back: o, ax: u.x, ay: u.y };
+  u.tgt = t.id; u.path = null;
+}
+function leaveContact61(g, u, o, t) {
+  if (!o.back || t.k !== 1 || o.ax === undefined || tdist(u, t) <= effectiveRange(g, u)) return false;
+  const dx = o.back.x - o.ax, dy = o.back.y - o.ay;
+  const w = clamp(((u.x - o.ax) * dx + (u.y - o.ay) * dy) / Math.max(1,dx*dx + dy*dy), 0, 1);
+  const leash = t.hull < t.hullMax * 0.4 ? LEASH * 0.68 : LEASH;
+  if (hyp(u.x - o.ax - w*dx, u.y - o.ay - w*dy) < leash) return false;
+  u.o = o.back; u.o.avoid = t.id; u.o.avoidUntil = g.tick + 360;
+  u.path = null; u.tgt = 0;
+  return true;
+}
+function wingStep(g) {
+  let wings;
+  for (const u of g.ships) {
+    if (u.dead || u.derelict || u.crip || u.cocoon || !u.o) continue;
+    const o = u.o.back || u.o;
+    if (!o.wing || u.retreat) continue;
+    if (!wings) wings = new Map();
+    const key = u.owner + ':' + o.wing;
+    let a = wings.get(key);
+    if (!a) { a = { list: [], top: 1e9, tail: -1e9, contact: null }; wings.set(key, a); }
+    a.top = Math.min(a.top, cruiseLimit(g,u));
+    if (o.t === 'escort') continue;
+    if (u.o.back || u.artStop && o.t === 'amove') {
+      const t = g.byId.get(u.o.back ? u.o.tid : u.artStop);
+      if (t && !t.dead && !t.crip && !t.derelict && foes(g,u.owner,t.owner) && canSee(g,u.owner,t) && (!a.contact || t.id < a.contact.id)) a.contact = t;
+      continue;
+    }
+    const lag = (o.x-u.x)*dcos(o.course) + (o.y-u.y)*dsin(o.course);
+    a.list.push(u); o.left = lag; a.tail = Math.max(a.tail, lag);
+  }
+  if (!wings) return;
+  for (const a of wings.values()) for (const u of a.list) {
+    const o = u.o, ahead = a.tail-o.left;
+    // Kurze Wege und enge Passagen dürfen einen Verband nicht dauerhaft festhalten.
+    const slow = Math.max(0.1, a.top);
+    o.sp = Math.max(0.1, slow - Math.max(0,ahead-4)*0.82);
+    if (ahead>75 && (!o.lagSince || g.tick-o.lagSince>210)) o.lagSince=g.tick;
+    if (ahead<=75) o.lagSince=0;
+    if (o.lagSince && g.tick-o.lagSince>120) o.sp = Math.max(o.sp,slow*0.52);
+    if (!a.contact || o.t!=='amove' || u.stance===2 || !armed(u)) continue;
+    // Zielinformation aus dem Verband, keine Informationen aus dem Kriegsnebel.
+    if (hyp(a.contact.x-u.x,a.contact.y-u.y)>Math.max(950, u.def.sensor+350)) continue;
+    if (marchContact61(g, u, o, a.contact)) joinContact61(u, o, a.contact);
+  }
+}
 /* Steuern: zum Punkt drehen und Schub geben. arrive: am Ziel bremsen. Rückgabe: Abstand zum Punkt */
 function steer(g, u, px, py, dt, arrive, spCap) {
   const def = u.def, tf = g.players[u.owner].tfx, dx = px - u.x, dy = py - u.y, d = hyp(dx, dy);
   const want0 = d > 1 ? datan2(dy, dx) : u.ang, want = want0 + avoidOff(g, u, want0, d);   /* Fassung 37: Ausweichen */
   turnSmooth(u, want, def.turn * tf.turn * (1 - Math.min(0.5, u.v / Math.max(1, def.speed) * 0.45)), dt);
   const diff = Math.abs(angDiff(want, u.ang));
-  let top = def.speed * tf.speed * (u.cls === 0 && inField(g.map, u.x, u.y) ? 0.5 : 1) * (0.3 + 0.7 * u.sub.drive) * (u.abT.grush > 0 || u.abT.lunge > 0 ? 2 : 1) * (u.sprint > 0 ? 1.6 : 1) * (u.frenzy > 0 ? 1.4 : 1) * (u.crus > 0 ? 1.3 : 1) * (u.pull ? 0.5 : 1) * (u.rfS || 1) * fcMul(g, u, 'speed') * (u.cov ? COVER_SLOW : 1);   /* Fassung 22: Trümmerfeld bremst */
-  if (u.jamT > g.time) top *= u.jamK;   // Fassung 22: Störsender
-  if (u.limp) top *= LIMP_SPEED;   // Fassung 23: gekapertes Wrack schleppt sich zur Werft
+  let top = cruiseLimit(g, u);
   if (spCap) top = Math.min(top, spCap);
   let goal = diff < 1.1 ? top * (1 - diff * 0.45) : top * 0.25;
   if (arrive) goal = Math.min(goal, Math.sqrt(2 * def.accel * Math.max(0, d - 2)) + 4);
@@ -147,35 +237,69 @@ function chase(g, u, t, dt, keep) {
   return false;
 }
 function navLosWorld(map, cls, x0, y0, x1, y1, soft, tm) { return navLos(map, cls, clamp((x0 / NAV) | 0, 0, map.gw - 1), clamp((y0 / NAV) | 0, 0, map.gh - 1), clamp((x1 / NAV) | 0, 0, map.gw - 1), clamp((y1 / NAV) | 0, 0, map.gh - 1), soft, tm === undefined ? -1 : tm); }
-/* Kampfstellung: in Reichweite bleiben, Schussfeld auf das Ziel richten. Breitseitenschiffe drehen die Flanke. */
-function engage(g, u, t, dt) {
-  const def = u.def, keep = keepRange(def) * (u.jamT > g.time ? u.jamR : 1), minR = minRange(def), d = tdist(u, t);
-  const want = datan2(t.y - u.y, t.x - u.x);
-  if (minR && d < minR * 1.05) {
-    /* zu nah: rückwärts wegdrehen und Abstand gewinnen */
-    const away = want + Math.PI;
-    steer(g, u, u.x + dcos(away) * 200, u.y + dsin(away) * 200, dt, false, def.speed * 0.8);
-    return;
+/* Seitliche Hauptbatterie oder Bugwaffe ausrichten. Kreuzer mit schwächeren
+   Seitentürmen richten die stärkere Langstreckenwaffe auf das gewählte Ziel. */
+function aimMain(u, want, dt) {
+  const d = u.def;
+  let flank = false;
+  if (d.side) {
+    const longest = maxRange(d);
+    for (const w of d.wpn) if (w.mount && w.range === longest) { flank = true; break; }
   }
-  if (d > keep + 12) { chase(g, u, t, dt, keep); return; }
-  /* Flankieren: kleine Schiffe umkreisen träge mittlere und große Ziele, bis sie im Heckbereich stehen (+25 % Schaden) */
-  if (def.cls === 's' && !def.side && t.k === 1 && t.def.cls === 'l' && !t.derelict && u.stance !== 1 && !(u.flNo > g.time)) {
-    const rel = angDiff(datan2(u.y - t.y, u.x - t.x), t.ang + Math.PI);
-    if (Math.abs(rel) > 0.75) {
-      const dir = (rel >= 0 ? -1 : 1), a = t.ang + Math.PI + rel + dir * 0.7, r = Math.max(keep * 0.85, t.def.r + def.r + 30);
-      /* höchstens 7 s am Stück umkreisen, dann 8 s normal kämpfen (sonst tanzen Schiffe endlos ohne zu feuern) */
-      if (!u.flT0 || g.time - u.flT0 > 15) u.flT0 = g.time;
-      if (g.time - u.flT0 > 7) { u.flNo = g.time + 8; u.flT0 = 0; }
-      steer(g, u, t.x + dcos(a) * r, t.y + dsin(a) * r, dt, false, def.speed);
-      return;
-    }
+  if (flank) {
+    face(u, angDiff(want, u.ang) >= 0 ? want - Math.PI / 2 : want + Math.PI / 2, dt);
+  } else face(u, want, dt);
+}
+/* Langsamer Gegenschub bei zu kurzem Abstand, ohne die Waffen vom Ziel abzudrehen.
+   Die Schubrichtung ist vom Ziel weg. Gelände, Stationen und Kartenrand bleiben fest. */
+function backOff(g, u, t, dt, need) {
+  const dx = u.x - t.x, dy = u.y - t.y, d = Math.max(1, hyp(dx, dy));
+  const top = cruiseLimit(g, u);
+  const step = Math.min(need, top * dt * 0.58);
+  const x = clamp(u.x + dx * step / d, 8, g.map.w - 8), y = clamp(u.y + dy * step / d, 8, g.map.h - 8);
+  if (navLosWorld(g.map, u.cls, u.x, u.y, x, y, false, g.wallL.length ? g.tm[u.owner] : -1)) {
+    if (u.def.art && hyp(x - u.x, y - u.y) > ART_STILL * dt) u.artReverse = g.tick;
+    u.x = x; u.y = y;
+  }
+}
+/* Weitreichende Waffen brauchen einen zweiten Sichtgeber, um die eigene
+   Sichtgrenze zu verlassen. Abfrage nur im Grenzband, höchstens zweimal pro s. */
+function rangeSpotted(g, u, t) {
+  if (u.spotId === t.id && g.tick < u.spotUntil) return u.hasSpot;
+  const team = g.tm[u.owner];
+  let spot = false;
+  for (const r of g.reveals) if (g.tm[r.owner] === team && g.time <= r.until && hyp(t.x - r.x, t.y - r.y) < r.r - 28) { spot = true; break; }
+  if (!spot) nearShips(g, t.x, t.y, 1000, v => {
+    if (v === u || g.tm[v.owner] !== team || v.derelict) return false;
+    const reach = v.ion || t.k === 1 && (t.ion || t.abT.cloak > 0) ? ION_SEE : v.def.sensor * g.players[v.owner].tfx.sensor * (v.rfV || 1) * (0.4 + 0.6 * v.sub.sensor);
+    if (hyp(t.x - v.x, t.y - v.y) < reach - 45) { spot = true; return true; }
+    return false;
+  });
+  u.spotId = t.id; u.spotUntil = g.tick + 15; u.hasSpot = spot;
+  return spot;
+}
+function engage(g, u, t, dt) {
+  const def = u.def, melee = closeWeapon(def), d = tdist(u, t);
+  const want = datan2(t.y - u.y, t.x - u.x);
+  let range = effectiveRange(g, u);
+  /* Kleine Angreifer gegen Belagerungsschiffe nutzen den toten Winkel.
+     Die Needle setzt dort auch ihre Kanone ein. Keine Annäherung bei Halten. */
+  if (def.cls === 's' && t.k === 1 && t.def.art && !melee) range = Math.min(range, minRange(t.def) * 0.82);
+  const keep = melee ? keepRange(def) * rangeScale(g, u) : range * 0.935;
+  if (melee) {
+    if (d > keep + 6) { chase(g, u, t, dt, keep); return; }
+  } else {
+    /* Eine entfernte Sichtquelle erlaubt volle Reichweite. Einzelschiffe mit
+       kürzeren Sensoren verlieren ihr Ziel beim Zurücksetzen sonst abwechselnd. */
+    const sensor = u.ion || t.k === 1 && (t.ion || t.abT.cloak > 0) ? ION_SEE : def.sensor * g.players[u.owner].tfx.sensor * (u.rfV || 1) * (0.4 + 0.6 * u.sub.sensor);
+    const ownEdge = Math.max(60, sensor - (t.k === 2 ? t.def.r * 0.8 : t.def.r * 0.5) - 30);
+    if (d > range * 0.97) { chase(g, u, t, dt, keep); return; }
+    const minKeep = range * 0.905;
+    if (d < minKeep && d >= ownEdge && u.v < 1 && !rangeSpotted(g, u, t)) { aimMain(u, want, dt); brake(u, dt); return; }
+    if (d < minKeep && u.v < 1) backOff(g, u, t, dt, minKeep - d);
   }
   brake(u, dt);
-  if (def.side) {
-    /* Flanke: die Seite, die näher an der Zielrichtung liegt */
-    const a = angDiff(want, u.ang), side = a >= 0 ? want - Math.PI / 2 : want + Math.PI / 2;
-    face(u, side, dt);
-  } else face(u, want, dt);
+  aimMain(u, want, dt);
 }
 
 /* ------------------------------------------------------------------ Schiffe je Runde */
@@ -188,7 +312,7 @@ function cautious(g, u) {
     if (!u.o.ret) { u.retreat = 0; return; }
     const y = g.byId.get(u.ryd);
     if (u.o.t === 'idle' || (u.o.t === 'move' && y && !y.dead && hyp(u.x - y.x, u.y - y.y) < y.def.r + u.def.r + 55)) { u.o = { t: 'hold', ret: 1 }; u.hold = true; u.path = null; }
-    if (u.hull >= u.hullMax * RETURN_AT) { u.retreat = 0; u.hold = false; const e = u.rO ? g.byId.get(u.rO.tid) : null; u.o = e && !e.dead && e.owner === u.owner ? u.rO : { t: 'amove', x: u.rx, y: u.ry }; u.rO = null; u.path = null; }
+    if (u.hull >= u.hullMax * RETURN_AT) { u.retreat = 0; u.hold = false; const e = u.rO ? g.byId.get(u.rO.tid) : null; u.o = u.rO && (u.rO.wing || u.rO.team || e && !e.dead && e.owner === u.owner) ? u.rO : { t: 'amove', x: u.rx, y: u.ry }; u.rO = null; u.path = null; }
     return;
   }
   if (u.hull >= u.hullMax * RETREAT_AT) return;
@@ -196,7 +320,7 @@ function cautious(g, u) {
   for (const b of g.bldgs) if (!b.dead && b.done && b.owner === u.owner && (b.role === 'yard' || b.role === 'dock')) { const d = hyp(b.x - u.x, b.y - u.y); if (d < bd) { bd = d; best = b; } }   // Fassung 22: auch zum Reparaturdock
   if (!best) return;
   u.retreat = 1; u.ryd = best.id; u.rx = u.x; u.ry = u.y; u.tgt = 0; u.hold = false;
-  u.rO = u.o.t === 'escort' ? { t: 'escort', tid: u.o.tid, x: u.o.x, y: u.o.y, k: u.o.k, n: u.o.n, eid: 0 } : null;   /* Fassung 22: nach der Reparatur wieder begleiten */
+  u.rO = u.o.t === 'escort' ? Object.assign({}, u.o, { eid:0 }) : (u.o.back||u.o).wing ? Object.assign({},u.o.back||u.o) : null;   /* Fassung 22: nach der Reparatur wieder begleiten */
   const a = datan2(u.y - best.y, u.x - best.x) + ((u.id % 5) - 2) * 0.35, rr = best.def.r + u.def.r + 30;
   u.o = { t: 'move', x: best.x + dcos(a) * rr, y: best.y + dsin(a) * rr, ret: 1 }; u.path = null;
   ev(g, 'retreat', { x: u.x, y: u.y, owner: u.owner, id: u.id });
@@ -211,7 +335,57 @@ function escortSlot(u, t, o) {
   const a = t.k === 1 ? t.ang + (k % 2 ? -1 : 1) * (0.7 + (k >> 1) * 1.1) : k * TAU / Math.max(3, n);
   return { x: t.x + dcos(a) * rr, y: t.y + dsin(a) * rr };
 }
+// Der Gegner bestimmt die gefährliche Seite. Ohne Sicht bleibt die letzte bekannte Deckung bestehen.
+function medicStep(g, u, o, dt) {
+  let t = g.byId.get(o.tid);
+  const valid = v => v && !v.dead && !v.derelict && !v.crip && v.owner===u.owner;
+  if (o.team && (!valid(t) || t.retreat || (g.tick+u.id)%18===0)) {
+    let pick=null, best=Infinity;
+    for (const id of o.team) {
+      const v=g.byId.get(id);
+      if (!valid(v) || v.retreat || v.cocoon) continue;
+      const d=hyp(v.x-u.x,v.y-u.y);
+      // Keine Jagd nach einem einzelnen fliehenden Schiff auf der Gegenseite.
+      if (valid(t) && v!==t && hyp(v.x-t.x,v.y-t.y)>u.def.heal.r*1.35) continue;
+      const score = d*0.38 + v.hull/Math.max(1,v.hullMax)*110 + (shipRole(v)==='back'?60:0) - (v===t ? 45 : 0);
+      if (score<best) { best=score; pick=v; }
+    }
+    if (pick && pick!==t) { o.tid=pick.id; t=pick; u.path=null; }
+  }
+  if (!valid(t)) { setIdle(u); return; }
+  const visible = e => e && !e.dead && !e.derelict && !e.crip && foes(g,u.owner,e.owner) && canSee(g,u.owner,e);
+  let e = g.byId.get(t.tgt || (t.o && t.o.tid));
+  if (!visible(e)) e = g.byId.get(o.eid);
+  if (!visible(e) || hyp(e.x-t.x,e.y-t.y)>1050) e=null;
+  if ((g.tick+u.id)%9===0 || o.rearA===undefined) {
+    let best=e?hyp(e.x-t.x,e.y-t.y)*0.8:700;
+    nearShips(g,t.x,t.y,700,v=>{
+      if (v.def.role==='fighter' || !visible(v) || !armed(v)) return false;
+      const d=hyp(v.x-t.x,v.y-t.y)*(v.tgt===t.id?0.76:1);
+      if (d<best) { best=d; e=v; }
+      return false;
+    });
+  }
+  o.eid=e?e.id:0;
+  let dir=e?datan2(e.y-t.y,e.x-t.x):t.k===1?t.ang:(o.rearA===undefined?datan2(t.y-u.y,t.x-u.x):o.rearA);
+  if (!e && t.o && (t.o.t==='move'||t.o.t==='amove')) dir=datan2(t.o.y-t.y,t.o.x-t.x);
+  o.rearA = o.rearA===undefined?dir:turnTo(o.rearA,dir,dt*2.7);
+  const fx=dcos(o.rearA), fy=dsin(o.rearA), k=slotK(o.k||0,Math.max(1,o.n||1));
+  const size=Math.min(u.def.heal.r*0.59,155), side=clamp(k*60,-size,size);
+  // Ein kleiner Vorhalt gleicht den Anlauf des Reparaturschiffs aus.
+  const gap = Math.max(100, size - (t.v||0)*0.26);
+  const x=clamp(t.x-fx*gap-fy*side,22,g.map.w-22), y=clamp(t.y-fy*gap+fx*side,22,g.map.h-22);
+  o.x=x; o.y=y; u.tgt=0;
+  const d=hyp(x-u.x,y-u.y);
+  if (d<24 && !(t.v>7)) { brake(u,dt); face(u,o.rearA,dt); return; }
+  if (d<340 && navLosWorld(g.map,u.cls,u.x,u.y,x,y,false,g.wallL.length?g.tm[u.owner]:-1) && clearLine(g,u,x,y)) {
+    u.path=null;
+    if (d<42 && t.v>7) steer(g,u,x+dcos(t.ang)*55,y+dsin(t.ang)*55,dt,false,t.v);
+    else steer(g,u,x,y,dt,true);
+  } else goTo(g,u,x,y,dt,18);
+}
 function escortStep(g, u, o, dt, warship) {
+  if (u.def.heal) { medicStep(g,u,o,dt); return; }
   const t = g.byId.get(o.tid);
   if (!t || t.dead || t.owner !== u.owner || (t.k === 1 && t.derelict)) { setIdle(u); return; }
   o.x = t.x; o.y = t.y;
@@ -247,7 +421,7 @@ function wreckById(g, id) { for (const w of g.wrecks) if (w.id === id) return w;
 function nearWreck(g, x, y, r) { let best = null, bd = r; for (const w of g.wrecks) { if (!(w.sal > 0)) continue; const d = hyp(w.x - x, w.y - y); if (d < bd) { bd = d; best = w; } } return best; }
 function updateShip(g, u, dt) {
   CUR_G = g;
-  const def = u.def, p = g.players[u.owner], o = u.o, m = g.map;
+  const def = u.def, p = g.players[u.owner], m = g.map; let o = u.o;
   /* Aschenebel: Schild aus, Hülle brennt */
   if (inAsh(m, u.x, u.y)) { u.shield = 0; u.sT = 0; u.hull -= u.hullMax * ASH_DMG * dt; if (u.hull <= 0) { kill(g, u, null, -1); return; } }
   else if (u.ion) { u.shield = 0; u.sT = 0; }
@@ -263,6 +437,7 @@ function updateShip(g, u, dt) {
   if ((g.tick + u.id) % 15 === 0 && (def.ab || def.abs || def.ab2)) abilityAuto(g, u);
   if (def.heal && (g.tick + u.id) % 6 === 0) healTick(g, u, dt * 6);   /* Fassung 22: Reparaturschiff */
   if (u.stance === 3 || u.autoRet) cautious(g, u);   /* Fassung 22: Rückzug bei Schaden auch als Schalter je Schiff */
+  o = u.o; // cautious kann den laufenden Befehl ersetzen
   const warship = armed(u);
   switch (o.t) {
     case 'salvage': {
@@ -297,14 +472,14 @@ function updateShip(g, u, dt) {
     case 'idle': case 'hold': {
       if (warship && u.stance !== 2) {
         /* wachen: Feinde in Sensorreichweite angreifen, dem Ziel aber nicht beliebig weit folgen */
-        const t = acquire(g, u, o.t === 'hold' ? maxRange(def) : def.sensor * p.tfx.sensor * (u.rfV || 1) * (0.4 + 0.6 * u.sub.sensor));
-        if (t) { if (o.t === 'hold') u.tgt = t.id; else { u.o = { t: 'attack', tid: t.id, guard: 1 }; u.tgt = t.id; break; } }
+        const t = acquire(g, u, o.t === 'hold' ? effectiveRange(g, u) : def.sensor * p.tfx.sensor * (u.rfV || 1) * (0.4 + 0.6 * u.sub.sensor));
+        if (t) { if (o.t === 'hold') { u.tgt = t.id; aimMain(u, datan2(t.y - u.y, t.x - u.x), dt); } else { u.o = { t: 'attack', tid: t.id, guard: 1 }; u.tgt = t.id; break; } }
         else u.tgt = 0;
       }
       if (o.t === 'idle' && hyp(u.hx - u.x, u.hy - u.y) > 60) { goTo(g, u, u.hx, u.hy, dt, 14, 0); break; }
       brake(u, dt);
       if (o.fa !== undefined && !u.tgt && u.v < 8) face(u, o.fa, dt);   /* Fassung 40: angekommen in der befohlenen Blickrichtung */
-      if (!warship && u.def.cargo && g.tick % 30 === 0) { const n = pickNode(g, u.owner, u.x, u.y, 1200) || nearestNode(g, u.x, u.y, null, 1800); if (n) u.o = { t: 'harvest', nid: n.id, auto: 1 }; }
+      if (!warship && !p.nob && o.t === 'idle' && u.def.cargo && g.tick % 30 === 0) { const n = pickNode(g, u.owner, u.x, u.y, 1200) || nearestNode(g, u.x, u.y, null, 1800); if (n) u.o = { t: 'harvest', nid: n.id, auto: 1 }; }
       break;
     }
     case 'explore': {
@@ -320,19 +495,27 @@ function updateShip(g, u, dt) {
     case 'move': case 'amove': {
       /* Artillerie im Angriffsmarsch: hält an, sobald eine bekannte Station in Reichweite liegt, und beschießt sie */
       if (o.t === 'amove' && def.art) {
-        if ((g.tick + u.id) % 5 === 0) { const w = def.wpn[0]; let best = null, bd = 1e9; for (const b of g.bldgs) { if (b.dead || !foes(g, u.owner, b.owner) || g.players[b.owner].neutral) continue; const d = tdist(u, b); if (d > w.range * 0.95 || d < w.minR || d >= bd || !artKnown(g, u.owner, b)) continue; bd = d; best = b; } u.artStop = best ? best.id : 0; }
-        if (u.artStop) { const b = g.byId.get(u.artStop); if (b && !b.dead) { brake(u, dt); face(u, datan2(b.y - u.y, b.x - u.x), dt); break; } u.artStop = 0; }
+        if ((g.tick + u.id) % 5 === 0) { const w = def.wpn[0]; let best = null, bd = 1e9; for (const b of g.bldgs) { if (b.dead || !foes(g, u.owner, b.owner) || g.players[b.owner].neutral) continue; const d = tdist(u, b); if (d > effectiveRange(g, u, w) * 0.95 || d < w.minR || d >= bd || !artKnown(g, u.owner, b)) continue; bd = d; best = b; } u.artStop = best ? best.id : 0; }
+        if (u.artStop) { const b = g.byId.get(u.artStop); if (b && !b.dead && foes(g, u.owner, b.owner) && tdist(u, b) <= effectiveRange(g, u)) { brake(u, dt); face(u, datan2(b.y - u.y, b.x - u.x), dt); break; } u.artStop = 0; }
       }
       if (o.t === 'amove' && warship && !def.art && u.stance !== 2 && (g.tick + u.id) % 5 === 0) {
-        const t = acquire(g, u, def.sensor * p.tfx.sensor * (u.rfV || 1) * (0.4 + 0.6 * u.sub.sensor));
-        if (t) { u.o = { t: 'attack', tid: t.id, back: o }; u.tgt = t.id; break; }
+        const limit = def.sensor * p.tfx.sensor * (u.rfV || 1) * (0.4 + 0.6 * u.sub.sensor);
+        const t = acquire(g, u, limit, o.avoidUntil > g.tick ? e => marchContact61(g, u, o, e) : null);
+        if (t) { joinContact61(u, o, t); break; }
       }
+      if (o.gate && o.after && hyp(u.x-o.x,u.y-o.y)<27) {
+        const gate=g.byId.get(o.gate);
+        if (gate && gateOpen(g,gate,u.owner)) { brake(u,dt); break; }
+        setIdle(u); break;
+      }
+      if (wingCourse(g,u,o,dt)) break;
       if (goTo(g, u, o.x, o.y, dt, 12 + def.r * 0.3, o.sp)) { const fa = o.fa; setIdle(u); if (fa !== undefined) u.o.fa = fa; }
       break;
     }
     case 'attack': {
       const t = g.byId.get(o.tid);
       /* Artillerie: eine bekannte Station bleibt Ziel, auch wenn sie gerade nicht in Sicht ist */
+      if (t && t.k !== 6 && !foes(g, u.owner, t.owner)) { if (o.back) { u.o = o.back; u.path = null; u.tgt = 0; } else setIdle(u); break; }
       if (def.art && t && !t.dead && (t.k === 2 ? artKnown(g, u.owner, t) : t.k === 6 || t.k === 1 && canSee(g, u.owner, t))) { u.tgt = 0; o.x = t.x; o.y = t.y; artMove(g, u, t, dt); break; }
       if (lostTgt(g, u, t) || (t && t.k === 1 && t.crip && (o.guard || o.back || u.fm === 1))) {
         if (o.back) { u.o = o.back; u.path = null; u.tgt = 0; }
@@ -341,8 +524,11 @@ function updateShip(g, u, dt) {
         else { u.o = { t: 'move', x: o.x, y: o.y }; u.path = null; }
         break;
       }
+      if (leaveContact61(g, u, o, t)) break;
       u.tgt = t.id; o.x = t.x; o.y = t.y;
-      if (o.guard && hyp(u.hx - u.x, u.hy - u.y) > LEASH) { setIdle(u); break; }
+      if (o.guard && hyp(u.hx - u.x, u.hy - u.y) > LEASH) {
+        u.o = { t: 'move', x: u.hx, y: u.hy }; u.tgt = 0; u.path = null; break;
+      }
       if (!warship) { setIdle(u); break; }
       engage(g, u, t, dt);
       break;
@@ -365,7 +551,7 @@ function updateShip(g, u, dt) {
       if (u.cargo >= cap - 0.01 || n.amount <= 0) {
         /* Nexus-Harvester im Netz: sofort liefern und weiterarbeiten */
         if (def.net && netCovered(g, u.owner, u.x, u.y, true)) { netDeliver(g, u); if (n.amount <= 0) { u.o = { t: 'idle' }; n.miners--; u.mine = 0; } break; }
-        u.o = { t: 'return', nid: n.id }; u.path = null; n.miners--; u.mine = 0;
+        u.o = { t: 'return', nid: n.id, auto: o.auto }; u.path = null; n.miners--; u.mine = 0;
       }
       break;
     }
@@ -403,7 +589,12 @@ function updateShip(g, u, dt) {
     case 'escort': escortStep(g, u, o, dt, warship); break;   /* Fassung 22 */
     case 'board': {
       const t = g.byId.get(o.tid);
-      if (!t || t.dead || !u.marines || (t.k === 2 && !def.stationsToo) || !foes(g, u.owner, t.owner) && !t.derelict) { setIdle(u); break; }
+      if (!canBoard(g, u, t)) {
+        if (t && !t.dead && foes(g, u.owner, t.owner) && !canSee(g, u.owner, t) && Number.isFinite(o.x) && Number.isFinite(o.y)) {
+          u.o = { t: 'move', x: o.x, y: o.y }; u.path = null; u.tgt = 0;
+        } else setIdle(u);
+        break;
+      }
       o.x = t.x; o.y = t.y;
       if (tdist(u, t) > ABIL.board.r) { chase(g, u, t, dt, ABIL.board.r - 10); break; }
       brake(u, dt);
@@ -449,18 +640,39 @@ function updateHangar(g, u, dt) {
   if (h.n + dock < want) { h.t += dt; if (h.t >= 6) { h.t = 0; if (hot) launchFighter(g, u, h); else h.dock = dock + 1; } }
   if (hot && (h.dock || 0) > 0 && g.time >= (h.rdy || 0) && g.time >= (h.lt || 0)) { h.dock--; h.lt = g.time + 0.35; launchFighter(g, u, h); }
 }
-/* Fassung 37: Hangar am Heck, Kampflage des Trägers (Ziel, eigener Beschuss, Treffer oder Feind in 420; alle 15 Runden geprüft,
+/* Fassung 37: Hangar am Heck, Kampflage des Trägers (sichtbarer Feind in Jägerreichweite; alle 15 Runden geprüft,
    hält 5 s nach), Start und Landung. Ohne Gegner kehren Jäger nach 3 s heim, nach 45 s Einsatz zum Nachladen (3 s). */
 const DOCK_HOT = 5, SORTIE = 45, REARM = 3;
-function hangarBay(u) { const a = u.ang + Math.PI, d = u.def.r * 0.55; return [u.x + dcos(a) * d, u.y + dsin(a) * d]; }
+function hangarBay(u) { const a = u.ang + Math.PI, d = u.type==='haven' ? 36 : u.def.r * 0.55; return [u.x + dcos(a) * d, u.y + dsin(a) * d]; }
+function sortieRange(g, par) {
+  return par.def.drone === 'cherub' ? Math.max(420 * rangeScale(g, par), effectiveRange(g, par)) : effectiveRange(g, par);
+}
+function sortieTarget(g, par) {
+  if (par.retreat || par.stance === 2 || par.derelict || par.crip || par.truce > 0) return null;
+  const r = sortieRange(g, par), t = par.tgt && g.byId.get(par.tgt);
+  if (t && !lostTgt(g, par, t) && (t.k === 6 || foes(g, par.owner, t.owner)) && !t.crip && tdist(par, t) <= r) return t;
+  return acquire(g, par, r);
+}
 function carrierHot(g, u) {
-  if ((g.tick + u.id) % 15 === 0) { const t = u.tgt ? g.byId.get(u.tgt) : null; if ((t && !t.dead) || g.time - (u.fireT === undefined ? -99 : u.fireT) < 3 || g.time - (u.hitT === undefined ? -99 : u.hitT) < 3 || acquire(g, u, 420)) u.hotT = g.time; }
-  return isHot(g, u);
+  if (u.retreat || u.stance === 2 || u.truce > 0) { u.hotT = -99; u.sortieTgt = 0; return false; }
+  if ((g.tick + u.id) % 15 === 0) {
+    const t = sortieTarget(g, u);
+    u.sortieTgt = t ? t.id : 0;
+    if (t) u.hotT = g.time;
+  }
+  const t = u.sortieTgt && g.byId.get(u.sortieTgt);
+  return !!(t && !lostTgt(g, u, t) && (t.k === 6 || foes(g, u.owner, t.owner)) && tdist(u, t) <= sortieRange(g, u));
 }
 function isHot(g, u) { return g.time - (u.hotT === undefined ? -99 : u.hotT) < DOCK_HOT; }
 function launchFighter(g, u, h) {
-  const b = hangarBay(u), side = h.side = -(h.side || 1), a = u.ang + Math.PI + side * 0.55;
-  const f = addShip(g, 'fighter', u.owner, b[0], b[1], a); f.par = u.id; f.slot = h.ids.length; f.v = f.def.speed * 0.75; f.sortie = 0; h.ids.push(f.id); h.n = h.ids.length;
+  const b = hangarBay(u), side = h.side = -(h.side || 1), deck = u.type==='haven';
+  const a = deck ? u.ang+side*0.145 : u.ang + Math.PI + side * 0.55;
+  if (deck) {
+    const x = dcos(u.ang), y = dsin(u.ang);
+    b[0] = clamp(u.x+x*21-y*side*10,8,g.map.w-8);
+    b[1] = clamp(u.y+y*21+x*side*10,8,g.map.h-8);
+  }
+  const f = addShip(g, 'fighter', u.owner, b[0], b[1], a); f.par = u.id; f.slot = h.ids.length; f.v = f.def.speed * (deck?0.59:0.75); f.sortie = 0; h.ids.push(f.id); h.n = h.ids.length;
   ev(g, 'launch', { id: f.id, par: u.id, x: b[0], y: b[1], ang: a, owner: u.owner });
 }
 function landFighter(g, u, par) {
@@ -474,7 +686,7 @@ function fighterStep(g, u, dt) {
   const par = g.byId.get(u.par), def = u.def, m = g.map;
   if (!par || par.dead) { u.hull -= u.hullMax * dt / 12; if (u.hull <= 0) { kill(g, u, null, -1); return; } }
   let t = u.tgt ? g.byId.get(u.tgt) : null;
-  if (lostTgt(g, u, t) || (par && hyp(t.x - par.x, t.y - par.y) > 420)) { t = null; u.tgt = 0; }
+  if (lostTgt(g, u, t) || (t.k !== 6 && !foes(g, u.owner, t.owner)) || t.crip || (par && (par.retreat || par.stance === 2 || tdist(par, t) > sortieRange(g, par) + 22))) { t = null; u.tgt = 0; }
   /* Fassung 37: Heimflug und Landung (nur Jäger mit Hangar, nicht die Begleitdrohnen) */
   if (par && !par.dead && par.hangar && def.id !== 'cherub') {
     u.sortie = (u.sortie || 0) + dt;
@@ -489,9 +701,7 @@ function fighterStep(g, u, dt) {
     }
   }
   if (!t && (g.tick + u.id) % 6 === 0) {
-    const pt = par && par.tgt ? g.byId.get(par.tgt) : null;
-    if (pt && !lostTgt(g, u, pt) && hyp(pt.x - u.x, pt.y - u.y) < 500) t = pt;
-    else t = acquire(g, u, par ? 360 : 260);
+    t = par && !par.dead ? sortieTarget(g, par) : acquire(g, u, 260);
     if (t) u.tgt = t.id;
   }
   if (t) {
@@ -520,7 +730,9 @@ function separate(g) {
       const u = a[i];
       for (let j = (a === b ? i + 1 : 0); j < b.length; j++) {
         const v = b[j], dx = v.x - u.x, dy = v.y - u.y, rr = (u.def.r + v.def.r) * 0.9, d2 = dx * dx + dy * dy;
-        if (d2 >= rr * rr || d2 === 0) continue;
+        /* Jäger überfliegen den Rumpf. Angriffsläufe dürfen ein feststehendes
+           Großschiff nicht allein durch die Trennkraft um Hunderte Pixel schieben. */
+        if (d2 >= rr * rr || d2 === 0 || (u.def.role === 'fighter') !== (v.def.role === 'fighter')) continue;
         const d = Math.sqrt(d2), push = (rr - d) * 0.5 * SEP_K, nx = dx / d, ny = dy / d, wu = v.def.r / (u.def.r + v.def.r), wv = 1 - wu;
         u.x -= nx * push * wu * 2; u.y -= ny * push * wu * 2; v.x += nx * push * wv * 2; v.y += ny * push * wv * 2;
       }
@@ -593,6 +805,20 @@ function dmgMul(s) { return s.k === 1 ? (1 + 0.1 * s.rank) * (s.crus > 0 ? 1.25 
 function FX_TIME(s) { return CUR_G ? CUR_G.time : 0; }
 let CUR_G = null;
 function techMul(g, s, w) { const tf = g.players[s.owner].tfx; return w.kind === 'beam' ? tf.beam : w.kind === 'kin' ? tf.kin * (w.acid ? tf.acid : 1) : w.kind === 'rail' ? tf.kin * tf.rail : w.kind === 'torp' ? tf.torp : 1; }
+/* Eine sofort mögliche automatische Übernahme nicht durch Begleitfeuer vereiteln.
+   Manuell angeordneter Fokusbeschuss hat Vorrang. Keine Reservierung für unsichtbare,
+   entfernte Ziele oder einen Binder, der noch nicht erneut übernehmen kann. */
+function reservedForBinding(g, s, t) {
+  if (t.k !== 1 || t.hull > t.hullMax * 0.65 || g.players[s.owner].faction !== 'nexus') return false;
+  if (s.o && s.o.t === 'attack' && s.o.tid === t.id && !s.o.guard && !s.o.back) return false;
+  let found = false;
+  nearShips(g, t.x, t.y, ABIL.bind.r + 40, u => {
+    if (u.owner === s.owner && u.def.ab === 'bind' && !u.derelict && !u.crip && !u.limp && !u.cocoon &&
+        (u.auto || g.players[u.owner].ai) && !(u.abcd.bind > 0) && bindable(g, u, t)) { found = true; return true; }
+    return false;
+  });
+  return found;
+}
 function fireAll(g, s, dt) {
   /* getarnt: nur auf ausdrücklichen Angriffsbefehl feuern (das hebt die Tarnung auf) */
   if (s.k === 1 && s.abT.cloak > 0 && !(s.o.t === 'attack' && !s.o.guard)) return;
@@ -604,11 +830,12 @@ function fireAll(g, s, dt) {
     const sub = s.k === 1 ? 1 + 2 * (1 - s.sub.wpn) : 1;
     if (w.kind === 'pd') { if (firePd(g, s, w, i)) s.wcd[i] = w.reload * slow * p.tfx.pdReload * sub * (s.k === 1 && s.abT.flak > 0 ? 0.34 : 1) * rankRel(s); continue; }
     if (w.art) {
+      if (s.artReverse === g.tick) continue;  // Gegenschub zählt ebenfalls als Fahrt.
       /* Feuer auf Stelle hat Vorrang */
-      if (s.k === 1 && s.o.t === 'artpos') { if (s.v > ART_STILL) continue; const d = hyp(s.o.x - s.x, s.o.y - s.y); if (d > w.range || d < w.minR * 0.9) continue; s.wcd[i] = w.reload * sub * rankRel(s); fireArt(g, s, w, { x: s.o.x, y: s.o.y, id: 0, owner: -1, k: 0, def: { r: 0 } }); continue; }
-      const t = artTarget(g, s, w); if (!t) continue; s.wcd[i] = w.reload * sub * rankRel(s); fireArt(g, s, w, t); continue;
+      if (s.k === 1 && s.o.t === 'artpos') { if (s.v > ART_STILL) continue; const d = hyp(s.o.x - s.x, s.o.y - s.y); if (d > effectiveRange(g, s, w) || d < w.minR * 0.9) continue; s.wcd[i] = w.reload * sub * rankRel(s); fireArt(g, s, w, { x: s.o.x, y: s.o.y, id: 0, owner: -1, k: 0, def: { r: 0 } }); continue; }
+      const t = artTarget(g, s, w); if (!t || reservedForBinding(g, s, t)) continue; s.wcd[i] = w.reload * sub * rankRel(s); fireArt(g, s, w, t); continue;
     }
-    const bs = s.k === 1 && s.abT.broadside > 0, rng = s.k === 1 && s.jamT > g.time ? w.range * s.jamR : w.range;   // Fassung 22: Störsender
+    const bs = s.k === 1 && s.abT.broadside > 0, rng = effectiveRange(g, s, w);   // Fassung 22: Störsender
     let t = s.tgt ? g.byId.get(s.tgt) : null;
     if (t && t.k === 1 && t.crip && !(s.k === 1 && s.o.t === 'attack' && s.o.tid === t.id && !s.o.guard && !s.o.back && s.fm !== 1)) { t = null; s.tgt = 0; }
     if (t && (t.dead || t.k === 3 || !(foes(g, s.owner, t.owner) || t.k === 6) || tdist(s, t) > rng || !(bs || inArc(s, w, t)) || !canSee(g, s.owner, t))) t = null;
@@ -618,35 +845,44 @@ function fireAll(g, s, dt) {
       if (!t) continue;
       if (s.k === 2) s.tgt = t.id;
     }
-    if (w.minR && tdist(s, t) < w.minR * 0.9) continue;
+    if ((w.minR && tdist(s, t) < w.minR * 0.9) || reservedForBinding(g, s, t)) continue;
     s.wcd[i] = bs ? 0.15 : w.reload * slow * sub * (w.kind === 'rail' ? p.tfx.railReload : 1) * (w.kind === 'kin' && s.k === 1 && s.abT.flak > 0 ? 0.75 : 1) * (s.k === 1 && s.frenzy > 0 ? 0.7 : 1) * (bs ? 1 : rankRel(s));
     fireWeapon(g, s, i, w, t);
   }
 }
-/* Belagerungsartillerie: nur im Stand, nur auf Stationen, die auf der erkundeten Karte liegen (Stationen bewegen sich
-   nicht – wer das Gebiet einmal gesehen hat, kennt die Ziele), zwischen Mindestabstand und Reichweite. Befohlenes Ziel zuerst. */
+/* Belagerungsartillerie: nur im Stand, nur auf zuvor gesichtete Stationen, zwischen Mindestabstand und Reichweite. Befohlenes Ziel zuerst. */
 const ART_STILL = 14;
-function artKnown(g, pi, b) { if (canSee(g, pi, b)) return true; const p = g.players[pi], cx = clamp((b.x / VIS) | 0, 0, g.vw - 1), cy = clamp((b.y / VIS) | 0, 0, g.vh - 1); return !!p.explored[cy * g.vw + cx]; }
+function artKnown(g, pi, b) {
+  if (canSee(g, pi, b)) return true;
+  const p = g.players[pi];
+  if (p.ai) return artKnownAi(g, pi, b);
+  return !!(p.spotted && p.spotted[b.id] && p.spotted[b.id].owner === b.owner);
+}
 function artTarget(g, s, w) {
   if (s.k !== 1 || s.v > ART_STILL) return null;
-  const ok = b => b && !b.dead && b.k === 2 && foes(g, s.owner, b.owner) && !g.players[b.owner].neutral && (() => { const d = tdist(s, b); return d <= w.range && d >= w.minR * 0.9; })() && artKnown(g, s.owner, b);
+  const rng = effectiveRange(g, s, w);
+  const ok = b => b && !b.dead && b.k === 2 && foes(g, s.owner, b.owner) && !g.players[b.owner].neutral && (() => { const d = tdist(s, b); return d <= rng && d >= w.minR * 0.9; })() && artKnown(g, s.owner, b);
   const o = s.o && s.o.t === 'attack' ? g.byId.get(s.o.tid) : null;
   if (ok(o)) return o;
-  if (o && o.k === 6 && !o.dead) { const d = tdist(s, o); if (d <= w.range && d >= w.minR * 0.9) return o; }   /* Fassung 22: befohlener Fels */
-  if (o && o.k === 1 && !o.dead && canSee(g, s.owner, o) && foes(g, s.owner, o.owner)) { const d = tdist(s, o); if (d <= w.range && d >= w.minR * 0.9) return o; }
+  if (o && o.k === 6 && !o.dead) { const d = tdist(s, o); if (d <= rng && d >= w.minR * 0.9) return o; }   /* Fassung 22: befohlener Fels */
+  if (o && o.k === 1 && !o.dead && canSee(g, s.owner, o) && foes(g, s.owner, o.owner)) { const d = tdist(s, o); if (d <= rng && d >= w.minR * 0.9) return o; }
   const cur = s.artT ? g.byId.get(s.artT) : null; if (ok(cur)) return cur;
   let best = null, bs = 1e9;
   for (const b of g.bldgs) { if (!ok(b)) continue; const sc = tdist(s, b) - (b.role === 'turret' || b.role === 'flak' || b.role === 'spore' ? 400 : 0); if (sc < bs) { bs = sc; best = b; } }
   /* keine Station in Reichweite: sichtbare Schiffe (ohne Vorhalt – die Granate fliegt Sekunden, wer fährt, weicht aus) */
-  if (!best) { const okS = u => !u.dead && !u.derelict && !u.crip && u.def.role !== 'fighter' && foes(g, s.owner, u.owner) && canSee(g, s.owner, u) && (() => { const d = tdist(s, u); return d <= w.range && d >= w.minR * 0.9; })();
-    nearShips(g, s.x, s.y, w.range + 40, u => { if (!okS(u)) return false; const sc = tdist(s, u) + u.v * 6 - (u.def.cls === 'l' ? 300 : u.def.cls === 'm' ? 150 : 0); if (sc < bs) { bs = sc; best = u; } return false; }); }
+  if (!best) { const okS = u => !u.dead && !u.derelict && !u.crip && u.def.role !== 'fighter' && foes(g, s.owner, u.owner) && canSee(g, s.owner, u) && (() => { const d = tdist(s, u); return d <= rng && d >= w.minR * 0.9; })();
+    nearShips(g, s.x, s.y, rng + 40, u => { if (!okS(u)) return false; const sc = tdist(s, u) + u.v * 6 - (u.def.cls === 'l' ? 300 : u.def.cls === 'm' ? 150 : 0); if (sc < bs) { bs = sc; best = u; } return false; }); }
   s.artT = best ? best.id : 0; return best;
 }
 /* Anfahrt: bis knapp innerhalb der Reichweite heran (zu nah: zurück), dann stehen bleiben und feuern */
 function artMove(g, u, t, dt) {
-  const w = u.def.wpn[0], d = tdist(u, t), want = w.range * 0.9;
-  if (d > w.range * 0.97 || d < w.minR * 1.05) { const a = datan2(u.y - t.y, u.x - t.x), x = t.x + dcos(a) * want, y = t.y + dsin(a) * want; if (hyp((u.px || 0) - x, (u.py || 0) - y) > 80) { u.px = x; u.py = y; u.path = null; } goTo(g, u, u.px, u.py, dt, 30); }
-  else { brake(u, dt); face(u, datan2(t.y - u.y, t.x - u.x), dt); }
+  const w = u.def.wpn[0], d = tdist(u, t), r = effectiveRange(g, u, w);
+  const want = r * 0.935, a = datan2(t.y - u.y, t.x - u.x);
+  if (d > r * 0.97) { chase(g, u, t, dt, want); return; }
+  if (d < r * 0.905 && u.v < 1 && (t.k !== 1 || d < w.minR * 1.05 || rangeSpotted(g, u, t))) {
+    backOff(g, u, t, dt, r * 0.905 - d);
+  }
+  brake(u, dt); face(u, a, dt);
 }
 function fireArt(g, s, w, t) {
   if (s.abT.cloak > 0) { s.abT.cloak = 0; ev(g, 'decloak', { x: s.x, y: s.y, owner: s.owner, id: s.id }); }
@@ -673,14 +909,22 @@ function fireWeapon(g, s, i, w, t) {
     if (w.ramp) { if (s.rampTid === t.id) s.rampT = Math.min(6, s.rampT + 0.12); else { s.rampTid = t.id; s.rampT = 0; } m2 *= 1 + (w.ramp - 1) * (s.rampT / 6); }
     const rec = { tid: t.id, t: 0.16, extra: null };
     /* gebrochener Strahl: weitere Ziele im Schussfeld mit halbem Schaden */
-    if (w.split > 1) { const ex = []; nearShips(g, s.x, s.y, w.range + 30, e => { if (e !== t && foes(g, s.owner, e.owner) && e.def.role !== 'fighter' && canSee(g, s.owner, e) && tdist(s, e) <= w.range && inArc(s, w, e)) ex.push(e); return ex.length >= w.split - 1; }); if (ex.length) rec.extra = ex.map(e => e.id); }
+    if (w.split > 1) { const ex = [], r = effectiveRange(g, s, w); nearShips(g, s.x, s.y, r + 30, e => { if (e !== t && foes(g, s.owner, e.owner) && e.def.role !== 'fighter' && canSee(g, s.owner, e) && !e.crip && tdist(s, e) <= r && inArc(s, w, e) && !reservedForBinding(g, s, e)) ex.push(e); return ex.length >= w.split - 1; }); if (ex.length) rec.extra = ex.map(e => e.id); }
     s.beams[i] = rec;
     if (!was) ev(g, 'shot', { x: s.x, y: s.y, kind: 'beam', owner: s.owner, snd: w.snd, ang: datan2(t.y - s.y, t.x - s.x), r: s.def.r * 0.85, sid: s.id });
     /* Fassung 22: ein feindlicher Schildwall auf der Strecke fängt den Strahl ab (der Strahl endet am Feld) */
     const wc = g.wallL.length ? wallCross(g, s.owner, s.x, s.y, t.x, t.y) : null;
-    if (wc) { rec.wx = wc.x; rec.wy = wc.y; rec.extra = null; wallHit(g, wc.b, w.dmg * m2, 'beam', s.owner, wc.x, wc.y); return; }
-    if (rec.extra) for (const id of rec.extra) { const e = g.byId.get(id); if (e) damage(g, e, w.dmg * m2 * 0.5, 'beam', s, s.owner, s.x, s.y, w); }
-    damage(g, t, w.dmg * m2, 'beam', s, s.owner, s.x, s.y, w);
+    if (rec.extra) for (let j = 0; j < rec.extra.length; j++) {
+      const e = g.byId.get(rec.extra[j]);
+      if (!e) continue;
+      const splitWall = g.wallL.length && wallCross(g, s.owner, s.x, s.y, e.x, e.y);
+      if (splitWall) {
+        rec.extra[j] = { x: splitWall.x, y: splitWall.y };
+        wallHit(g, splitWall.b, w.dmg * m2 * 0.5, 'beam', s.owner, splitWall.x, splitWall.y);
+      } else damage(g, e, w.dmg * m2 * 0.5, 'beam', s, s.owner, s.x, s.y, w);
+    }
+    if (wc) { rec.wx = wc.x; rec.wy = wc.y; wallHit(g, wc.b, w.dmg * m2, 'beam', s.owner, wc.x, wc.y); }
+    else damage(g, t, w.dmg * m2, 'beam', s, s.owner, s.x, s.y, w);
     return;
   }
   const sx = s.x, sy = s.y;
@@ -706,9 +950,9 @@ function fireWeapon(g, s, i, w, t) {
 }
 /* Punktverteidigung: nächster feindlicher Torpedo oder Jäger in Reichweite */
 function firePd(g, s, w, i) {
-  const pi = s.owner, r2 = w.range * w.range;
+  const pi = s.owner, r = effectiveRange(g, s, w), r2 = r * r;
   let best = null, bd = 1e9;
-  for (const q of g.proj) { if (q.kind !== 'torp' || !foes(g, pi, q.owner)) continue; const dx = q.x - s.x, dy = q.y - s.y, d = dx * dx + dy * dy; if (d < r2 && d < bd) { bd = d; best = q; } }
+  for (const q of g.proj) { if (q.dead || q.hp <= 0 || q.kind !== 'torp' || !foes(g, pi, q.owner)) continue; const dx = q.x - s.x, dy = q.y - s.y, d = dx * dx + dy * dy; if (d < r2 && d < bd) { bd = d; best = q; } }
   if (best) {
     /* Punktverteidigung trifft schnelle Torpedos nicht immer (sonst wären Torpedoboote gegen Schlachtschiffe chancenlos) */
     if (g.rng() < PD_TORP) best.hp -= 1;
@@ -717,7 +961,7 @@ function firePd(g, s, w, i) {
     return true;
   }
   let f = null;
-  nearShips(g, s.x, s.y, w.range, u => { if (u.def.role === 'fighter' && foes(g, pi, u.owner) && canSee(g, pi, u)) { const d = hyp(u.x - s.x, u.y - s.y); if (d < bd) { bd = d; f = u; } } return false; });
+  nearShips(g, s.x, s.y, r, u => { if ((u.def.role === 'fighter' || u.def.swarm) && foes(g, pi, u.owner) && canSee(g, pi, u)) { const d = hyp(u.x - s.x, u.y - s.y); if (d < bd) { bd = d; f = u; } } return false; });
   if (f) { ev(g, 'pd', { x: s.x, y: s.y, tx: f.x, ty: f.y, owner: pi, kill: f.hull <= w.dmg }); damage(g, f, w.dmg, 'pd', s, pi, s.x, s.y); return true; }
   /* Fassung 22: entdeckte feindliche Minen räumen */
   if (g.mines.length) { let mn = null; for (const m of g.mines) { if (m.hp <= 0 || !foes(g, pi, m.owner)) continue; const d = (m.x - s.x) * (m.x - s.x) + (m.y - s.y) * (m.y - s.y); if (d < r2 && d < bd && mineSeen(g, pi, m)) { bd = d; mn = m; } } if (mn) { mn.hp -= 1; ev(g, 'pd', { x: s.x, y: s.y, tx: mn.x, ty: mn.y, owner: pi, kill: mn.hp <= 0 }); if (mn.hp <= 0) ev(g, 'hit', { x: mn.x, y: mn.y, kind: 'torpdie' }); return true; } }
@@ -766,7 +1010,10 @@ function updateProj(g, dt) {
     }
     if (q.kind === 'torp') {
       const t = g.byId.get(q.tid);
-      if (t && !t.dead) { const want = datan2(t.y - q.y, t.x - q.x); q.ang = turnTo(q.ang, want, q.turn * dt); if (hyp(t.x - q.x, t.y - q.y) < (t.k === 2 ? t.def.r * 0.9 : t.def.r * 0.8) + 6) { damage(g, t, q.dmg, 'torp', g.byId.get(q.sid), q.owner, q.x, q.y); ev(g, 'hit', { x: q.x, y: q.y, kind: 'torp', ang: q.ang, tid: t.id }); continue; } }
+      if (!t || t.dead || t.k !== 6 && (!foes(g, q.owner, t.owner) || !canSee(g, q.owner, t))) {
+        ev(g, 'hit', { x: q.x, y: q.y, kind: 'torpdie' }); continue;
+      }
+      { const want = datan2(t.y - q.y, t.x - q.x); q.ang = turnTo(q.ang, want, q.turn * dt); if (hyp(t.x - q.x, t.y - q.y) < (t.k === 2 ? t.def.r * 0.9 : t.def.r * 0.8) + 6) { damage(g, t, q.dmg, 'torp', g.byId.get(q.sid), q.owner, q.x, q.y); ev(g, 'hit', { x: q.x, y: q.y, kind: 'torp', ang: q.ang, tid: t.id }); continue; } }
       const tx0 = q.x, ty0 = q.y;
       q.x += dcos(q.ang) * q.sp * dt; q.y += dsin(q.ang) * q.sp * dt;
       /* Fassung 22: Torpedo prallt auf einen feindlichen Schildwall */
@@ -784,10 +1031,10 @@ function updateProj(g, dt) {
       if (q.hit && q.hit.indexOf(e.id) >= 0) return false;
       const rr = (e.k === 2 ? e.def.r * 0.85 : e.def.r * 0.75) + q.r;
       if (segCircle(x0, y0, q.x, q.y, e.x, e.y, rr)) {
-        damage(g, e, q.dmg, q.kind, g.byId.get(q.sid), q.owner, x0, y0, q.aS || q.aL ? { antiS: q.aS, antiL: q.aL } : undefined);
-        if (q.kind === 'acid' && !e.dead) acidOn(g, e, q.dmg * (e.k === 1 && (q.aS || q.aL) ? (e.def.cls === 'l' ? q.aL || 1 : e.def.cls === 's' || e.def.cls === 'f' ? q.aS || 1 : 1) : 1), q.owner);
-        if (q.para && !e.dead) paraOn(g, e, q.owner);
-        ev(g, 'hit', { x: e.x + (x0 - e.x) * 0.5, y: e.y + (y0 - e.y) * 0.5, kind: q.kind, ang: q.ang, sh: e.shield > 0, own: q.owner, tid: e.id });   /* Fassung 38: tid für die Trefferwucht im Bild */   /* Fassung 30: own nur für das Trefferbild der Fraktion */
+        const landed = damage(g, e, q.dmg, q.kind, g.byId.get(q.sid), q.owner, x0, y0, q.aS || q.aL ? { antiS: q.aS, antiL: q.aL } : undefined);
+        if (landed !== false && q.kind === 'acid' && !e.dead) acidOn(g, e, q.dmg * (e.k === 1 && (q.aS || q.aL) ? (e.def.cls === 'l' ? q.aL || 1 : e.def.cls === 's' || e.def.cls === 'f' ? q.aS || 1 : 1) : 1), q.owner, true);
+        if (landed !== false && q.para && !e.dead) paraOn(g, e, q.owner);
+        if (landed !== false) ev(g, 'hit', { x: e.x + (x0 - e.x) * 0.5, y: e.y + (y0 - e.y) * 0.5, kind: q.kind, ang: q.ang, sh: e.shield > 0, own: q.owner, tid: e.id });   /* Fassung 38: tid für die Trefferwucht im Bild */   /* Fassung 30: own nur für das Trefferbild der Fraktion */
         if (q.kind === 'rail') { (q.hit || (q.hit = [])).push(e.id); q.pierce--; q.dmg *= 0.75; if (q.pierce <= 0) hitAny = true; return hitAny; }
         hitAny = true; return true;
       }
@@ -820,7 +1067,8 @@ function segCircle(x0, y0, x1, y1, cx, cy, r) {
 
 /* ------------------------------------------------------------------ Schaden
    Reihenfolge: Zusatzschild der Station (Generator) → eigener Schild → Hülle (mit Panzerung). Schildverbund: Ein
-   Bulwark im Umkreis übernimmt 40 % des Schadens, solange sein Schild steht. */
+   Schildgeber im Umkreis übernehmen einen Anteil, solange ihr Schild steht. */
+const LINK_MAX = Math.max(...Object.values(SHIPS).map(d => d.link || 0));
 function damage(g, t, amt, kind, src, owner, sx, sy, w, bypass) {
   if (t.dead || amt <= 0) return;
   if (t.k === 6) { rockHit(g, t, amt, kind, owner); return; }   /* Fassung 22: Fels */
@@ -828,7 +1076,7 @@ function damage(g, t, amt, kind, src, owner, sx, sy, w, bypass) {
   const lv = t.k === 2 ? lvOf(t) : t.def, p = g.players[t.owner];
   t.sT = 0;
   if (t.k === 1) t.hitT = g.time;   /* Fassung 22: außer Gefecht erst 10 s nach dem letzten Treffer */
-  if (t.k === 1) { if (t.abT.invuln > 0) { shieldHit(g, t, sx, sy); return; } if (t.dome > 0) amt *= 0.5; }
+  if (t.k === 1) { if (t.abT.invuln > 0) { shieldHit(g, t, sx, sy); return false; } if (t.dome > 0) amt *= 0.5; }
   if (t.marked > g.time && owner >= 0 && g.tm[owner] === t.markT) amt *= 1.3;
   /* Kampftempo: Waffenfeuer (src gesetzt) wird skaliert; Flächenwirkungen (src = null) nicht */
   if (src !== null && !bypass && g.pace) amt *= g.pace.dmg;
@@ -844,16 +1092,32 @@ function damage(g, t, amt, kind, src, owner, sx, sy, w, bypass) {
     else if (rel > 1.05) amt *= FLANK_SIDE;
   }
   /* Phasenpanzerung (Archiv): jeder fünfte Treffer geht durch das Schiff hindurch */
-  if (t.k === 1 && p.tfx.phase) { t.phaseN = (t.phaseN | 0) + 1; if (t.phaseN % 5 === 0) { ev(g, 'phase', { x: t.x, y: t.y, r: t.def.r }); return; } }
+  if (t.k === 1 && p.tfx.phase) { t.phaseN = (t.phaseN | 0) + 1; if (t.phaseN % 5 === 0) { ev(g, 'phase', { x: t.x, y: t.y, r: t.def.r }); return false; } }
   /* Spiegel: wirft Strahlschaden zurück; Anpassung: je Waffenart bis zu 50 % weniger */
   if (t.k === 1 && t.def.reflect && kind === 'beam' && src && !src.dead && src.k === 1 && src !== t) damage(g, src, amt * t.def.reflect, 'beam', null, t.owner, t.x, t.y);
   if (t.adapt) { t.adapt[kind] = (t.adapt[kind] || 0) + 1; amt *= 1 - Math.min(0.5, t.adapt[kind] * 0.012); }
   /* Lichtlanze: ein Teil geht durch den Schild direkt auf die Hülle */
   if (w && w.sp && !bypass && (t.shield > 0 || (t.k === 2 && t.give > 0))) { damage(g, t, amt * w.sp, kind, src, owner, sx, sy, w, true); amt *= 1 - w.sp; if (t.dead) return; }
-  if (t.k === 1 && !t.linkSkip && t.type !== 'bulwark' && t.def.role !== 'fighter') {
+  if (t.k === 1 && !bypass && !t.linkSkip && !t.def.link && t.def.role !== 'fighter') {
     let bw = null, bd = 1e9;
-    nearShips(g, t.x, t.y, 150, u => { if (u.type === 'bulwark' && u.owner === t.owner && u.shield > 0) { const d = hyp(u.x - t.x, u.y - t.y); if (d <= SHIPS.bulwark.link && d < bd) { bd = d; bw = u; } } return false; });
-    if (bw) { bw.linkSkip = 1; damage(g, bw, amt * 0.4, kind, src, owner, sx, sy); bw.linkSkip = 0; amt *= 0.6; }
+    const fx = p.tfx;
+    nearShips(g, t.x, t.y, LINK_MAX * fx.link, u => {
+      if (!u.def.link || u.owner !== t.owner || u.derelict || u.crip || u.limp || u.dis > 0 || u.shield <= 0 || u.linkSkip) return false;
+      const d = hyp(u.x - t.x, u.y - t.y);
+      if (d <= u.def.link * fx.link && d < bd) { bd = d; bw = u; }
+      return false;
+    });
+    if (bw) {
+      const part = amt * fx.linkShare;
+      bw.linkSkip = 1;
+      damage(g, bw, part, kind, null, owner, sx, sy);
+      bw.linkSkip = 0;
+      amt -= part;
+      if (g.time >= (bw.linkPulse || 0)) {
+        bw.linkPulse = g.time + 0.25;
+        ev(g, 'shieldLink', { x: t.x, y: t.y, fx: bw.x, fy: bw.y, owner: t.owner });
+      }
+    }
   }
   /* Fassung 22: »Formation halten« – ein Teil jedes Treffers geht auf bis zu vier Nachbarn im selben Befehl (ohne erneute Konter) */
   if (t.k === 1 && t.fcT > 0 && t.fc === 'alliance' && !t.linkSkip && !bypass && t.def.role !== 'fighter') {
@@ -875,6 +1139,13 @@ function damage(g, t, amt, kind, src, owner, sx, sy, w, bypass) {
   let d = (armor ? Math.max(amt * 0.35, amt - armor * 0.5) : amt) * mH;
   if (t.k === 1) d = subDamage(g, t, d, src);
   t.hull -= d;
+  /* Kritische Hüllentreffer zählen auch bei einer Reparatur vor dem nächsten Missionsschritt. */
+  if (g.mis && d > 0) {
+    const M = g.mis;
+    if (M.id === 'a4m2' && t.id === M.f.coreId && misOn(g, 'core')) misSet(g, 'core', 3);
+    if (((M.id === 'e2' && t.id === M.f.relay) || (M.id === 'bx2' && t.id === M.f.coc)) &&
+        t.hull <= t.hullMax * 0.5 && misOn(g, 'hull')) misSet(g, 'hull', 3);
+  }
   t.hitT = g.time;
   /* Fassung 22: »Heilige Lanze« – Heldenschiffe fallen einige Sekunden lang nicht unter 1 Hülle */
   if (t.k === 1 && t.fcG > g.time && t.hull < 1) t.hull = 1;
@@ -886,7 +1157,7 @@ function damage(g, t, amt, kind, src, owner, sx, sy, w, bypass) {
   if (t.k === 1 && t.crewMax && !t.derelict && !t.crip) { t.crew -= t.crewMax * d / t.hullMax * (t.shieldMax ? 0.45 : 0.25); if (t.crew <= 0) makeDerelict(g, t); }
   else if (t.k === 2 && t.crewMax) t.crew = Math.max(t.crewMax * 0.2, t.crew - t.crewMax * d / t.hullMax * 0.3);
 }
-function shieldHit(g, t, sx, sy) { if ((g.tick + t.id) % 2 === 0) ev(g, 'shield', { x: t.x, y: t.y, r: t.k === 2 ? t.def.r * 1.1 : t.def.r * 1.25, ang: datan2(sy - t.y, sx - t.x), owner: t.owner }); }
+function shieldHit(g, t, sx, sy) { if ((g.tick + t.id) % 2 === 0) ev(g, 'shield', { tid: t.id, x: t.x, y: t.y, r: t.k === 2 ? t.def.r * 1.1 : t.def.r * 1.25, ang: datan2(sy - t.y, sx - t.x), owner: t.owner }); }
 
 /* ------------------------------------------------------------------ Subsysteme, Crew, Wracks
    Jedes Schiff hat fünf Subsysteme (0..1). Hüllentreffer schwächen eines davon: das anvisierte (Angriffsbefehl mit
@@ -947,7 +1218,7 @@ function shipUpkeep(g, u, dt) {
 function makeDerelict(g, u) {
   if (u.derelict) return;
   u.derelict = true; u.crew = 0; u.shield = 0; u.beams = null; u.tgt = 0; u.o = { t: 'idle' }; u.path = null; u.hx = u.x; u.hy = u.y; u.derT = g.time;
-  g.players[u.owner].shipCount -= u.def.cp;
+  if (!u.nocp) { g.players[u.owner].shipCount -= u.def.cp; recalcCp(g, u.owner); }
   for (const id in u.abT) u.abT[id] = 0;
   if (u.mine) { const n = g.byId.get(u.mine); if (n) n.miners = Math.max(0, n.miners - 1); u.mine = 0; }
   if (u.dk) { const ref = g.byId.get(u.dk); if (ref) ref.docks = Math.max(0, ref.docks - 1); u.dk = 0; }
@@ -986,10 +1257,29 @@ function derelictStep(g, u, dt) {
   u.lx = u.x; u.ly = u.y;
   if (inAsh(g.map, u.x, u.y)) { u.hull -= u.hullMax * ASH_DMG * dt; if (u.hull <= 0) kill(g, u, null, -1); }
 }
+/* Ein gemeinsamer Zieltest für Spieler, KI, eingereihte Befehle und den tatsächlichen Kontakt.
+   Auch bei 0 verbliebenen Besatzungsmitgliedern braucht das Ziel Mannschaftsplätze. */
+function canBoard(g, u, t) {
+  return !!(t && !t.dead && !u.dead && !u.derelict && u.marines > 0 && !(u.abcd.board > 0)
+    && t.crewMax > 0 && (t.k === 1 || (t.k === 2 && u.def.stationsToo))
+    && (foes(g, u.owner, t.owner) || t.derelict) && canSee(g, u.owner, t));
+}
+/* Unity liefert +10 Prozentpunkte auf 25 bzw. 40 %. Conduits besitzen diese
+   Grundqualifikation bereits. Weitere Forschung und Missionsboni kommen danach. */
+function bindAt(g, u, mass = false) {
+  const p = g.players[u.owner], builtIn = !mass && u.def.bindAt > 0.25;
+  const at = (mass ? 0.4 : (u.def.bindAt || 0.25)) + p.tfx.bindAt - (builtIn && p.doctrine === 'unity' ? 0.1 : 0);
+  return Math.min(1, Math.round(at * 10000) / 10000);
+}
+function bindable(g, u, t) {
+  return !!(t && !t.dead && (t.k === 1 && t.def.role !== 'fighter' || t.k === 2 && u.def.stationsToo)
+    && foes(g, u.owner, t.owner) && canSee(g, u.owner, t) && tdist(u, t) <= ABIL.bind.r
+    && t.hull <= t.hullMax * bindAt(g, u) + 1e-8);
+}
 /* Marines übersetzen: auf Wracks sofortige Übernahme, sonst Kampf gegen die Crew (boardTick in sim.js) */
 function boardTransfer(g, u, t) {
   const n = u.marines;
-  if (n <= 0) return false;
+  if (!canBoard(g, u, t)) return false;
   u.marines = 0; u.abcd.board = ABIL.board.cd;
   if (t.boardBy >= 0 && g.tm[t.boardBy] !== g.tm[u.owner]) t.boarding = Math.max(0, t.boarding - n * 0.5);
   else { t.boarding += n; t.boardBy = u.owner; }
@@ -1006,6 +1296,7 @@ function hurtFrac(e) { return e.hull / e.hullMax; }
 function abilityUse(g, u, id, t) {
   const A = ABIL[id], p = g.players[u.owner];
   if (!A || u.abcd[id] > 0 || u.derelict) return false;
+  if (id === 'board' && !canBoard(g, u, t) || id === 'bind' && !bindable(g, u, t)) return false;
   let ok = true;
   /* jede andere Fähigkeit hebt die Tarnung auf */
   if (id !== 'cloak' && u.abT.cloak > 0) { u.abT.cloak = 0; ev(g, 'decloak', { x: u.x, y: u.y, owner: u.owner, id: u.id }); }
@@ -1021,7 +1312,7 @@ function abilityUse(g, u, id, t) {
     case 'flak': u.abT.flak = A.dur; break;
     case 'pierce': u.abT.pierce = A.dur; break;
     case 'broadside': u.abT.broadside = A.dur; break;
-    case 'board': { if (!t || t.dead || t.k === 3 || !u.marines || (t.k === 1 && !t.crewMax)) return false; if (t.k === 2 && !u.def.stationsToo) return false; if (!foes(g, u.owner, t.owner) && !t.derelict) return false; u.o = { t: 'board', tid: t.id, x: t.x, y: t.y }; u.path = null; u.tgt = t.id; return true; }
+    case 'board': { u.o = { t: 'board', tid: t.id, x: t.x, y: t.y }; u.path = null; u.tgt = t.id; u.hold = false; return true; }
     case 'fieldyard': u.abT.fieldyard = A.dur; break;
     case 'truce': u.abT.truce = A.dur; break;
     case 'mark': { const f = nearFoes(g, u, A.r, e => e.cls >= 1); if (!f.length) return false; f[0].marked = g.time + A.dur; f[0].markT = g.tm[u.owner]; u.abx = f[0].id; break; }
@@ -1037,8 +1328,8 @@ function abilityUse(g, u, id, t) {
     case 'revive': { let best = null, bd = 1e9; nearShips(g, u.x, u.y, A.r, e => { if (e.derelict && e.owner === u.owner && e.def.hero) { const d = hyp(e.x - u.x, e.y - u.y); if (d < bd) { bd = d; best = e; } } return false; }); if (!best) return false; recrewShip(g, best, 0.5); break; }
     case 'crusade': for (const e of nearAllies(g, u, A.r)) e.crus = A.dur; u.crus = A.dur; break;
     case 'timejump': { const al = nearAllies(g, u, A.r); al.push(u); for (const e of al) { if (e.snapH > e.hull) e.hull = Math.min(e.hullMax, e.snapH); if (e.snapS > e.shield) e.shield = Math.min(e.shieldMax, e.snapS); ev(g, 'heal', { x: e.x, y: e.y, r: e.def.r, owner: u.owner }); } break; }
-    case 'bind': { if (!t || t.dead || t.k === 3 || !foes(g, u.owner, t.owner)) return false; if (t.k === 2 && !u.def.stationsToo) return false; if (tdist(u, t) > A.r) return false; const at = (u.def.bindAt || 0.25) + p.tfx.bindAt; if (t.hull / t.hullMax > at) return false; captureEntity(g, t, t.owner, u.owner); ev(g, 'bound', { x: t.x, y: t.y, owner: u.owner, fx: u.x, fy: u.y }); break; }
-    case 'massbind': { const at = 0.4 + p.tfx.bindAt; const f = nearFoes(g, u, A.r, e => e.hull / e.hullMax <= at && e.k === 1); if (!f.length) return false; for (const e of f) { captureEntity(g, e, e.owner, u.owner); ev(g, 'bound', { x: e.x, y: e.y, owner: u.owner, fx: u.x, fy: u.y }); } break; }
+    case 'bind': { captureEntity(g, t, t.owner, u.owner); ev(g, 'bound', { x: t.x, y: t.y, owner: u.owner, fx: u.x, fy: u.y }); break; }
+    case 'massbind': { const at = bindAt(g, u, true); const f = nearFoes(g, u, A.r, e => e.hull <= e.hullMax * at + 1e-8 && e.k === 1); if (!f.length) return false; for (const e of f) { captureEntity(g, e, e.owner, u.owner); ev(g, 'bound', { x: e.x, y: e.y, owner: u.owner, fx: u.x, fy: u.y }); } break; }
     case 'shardstorm': { const f = nearFoes(g, u, A.r); if (!f.length) return false; for (let i = 0; i < 12; i++) { const tg = f[i % f.length], a = datan2(tg.y - u.y, tg.x - u.x) + (g.rng() - 0.5) * 0.2; g.proj.push({ kind: 'kin', x: u.x + dcos(a) * u.def.r, y: u.y + dsin(a) * u.def.r, ang: a, sp: 680 + i * 15, dmg: 36 * p.tfx.beam, owner: u.owner, sid: u.id, tid: tg.id, life: (A.r * 1.3 + 60) / 680, pierce: 1, hit: null, r: 4, col: '#e6d2ff' }); } ev(g, 'shot', { x: u.x, y: u.y, kind: 'kin', owner: u.owner, snd: 'cannon', ang: u.ang, big: true }); break; }
     case 'gravwell': { const f = nearFoes(g, u, A.r); if (!f.length) return false; for (const e of f) e.pull = { x: u.x, y: u.y, t: A.dur, sp: 60, dmg: 0, owner: u.owner }; u.abT.gravwell = A.dur; break; }
     case 'singularity': { const f = nearFoes(g, u, A.r); if (!f.length) return false; for (const e of f) e.pull = { x: u.x, y: u.y, t: A.dur, sp: 90, dmg: 40, owner: u.owner }; u.abT.singularity = A.dur; break; }
@@ -1051,14 +1342,11 @@ function abilityUse(g, u, id, t) {
     case 'plague': { const f = nearFoes(g, u, A.r, e => e.k === 1); if (!f.length) return false; for (const e of f) { paraOn(g, e, u.owner); ev(g, 'hit', { x: e.x, y: e.y, kind: 'acid', ang: 0 }); } break; }
     case 'molt': u.hull = Math.min(u.hullMax, u.hull + u.hullMax * 0.5); u.acid = null; u.para = null; ev(g, 'heal', { x: u.x, y: u.y, r: u.def.r, owner: u.owner }); break;
     case 'mutSwarm': case 'mutSpit': case 'mutRav': case 'mutLeech': case 'mutMaw': {
-      const to = SHIPS[A.mut]; if (!to || u.cocoon) return false;
-      if (to.yard > 1 && !g.bldgs.some(b => !b.dead && b.owner === u.owner && b.role === 'yard' && b.done && b.lv >= to.yard)) return false;
-      if (to.tier > 1 && labLevel(g, u.owner) < to.tier - 1) return false;
-      const c = { ice: Math.max(0, shipCost(p, to).ice - shipCost(p, u.def).ice), ore: 0 };
-      if (!canPay(p, c)) return false;
-      if (p.cpUse + p.queued + to.cp - u.def.cp > p.cpMax) return false;
+      const c = mutationCost(g, u, A);
+      if (!c || !canPay(p, c) || p.cpUse + p.queued + c.cp > p.cpMax) return false;
       pay(p, c);
-      u.cocoon = { to: A.mut, t: A.dur * p.tfx.mutT, t0: A.dur * p.tfx.mutT }; u.o = { t: 'idle' }; u.hx = u.x; u.hy = u.y; u.path = null; u.tgt = 0; u.beams = null;
+      p.queued += c.cp;
+      u.cocoon = { to: A.mut, by: u.owner, paid: { ice: c.ice, ore: c.ore }, t: A.dur * p.tfx.mutT, t0: A.dur * p.tfx.mutT }; u.o = { t: 'idle' }; u.hx = u.x; u.hy = u.y; u.path = null; u.tgt = 0; u.beams = null;
       break;
     }
     /* Fassung 22: Minenfeld an der eigenen Position */
@@ -1070,7 +1358,7 @@ function abilityUse(g, u, id, t) {
       u.abT[id] = A.dur;
       break;
     }
-    case 'netpulse': { for (const b of g.bldgs) if (!b.dead && b.owner === u.owner && hyp(b.x - u.x, b.y - u.y) <= A.r + b.def.r) { b.hull = Math.min(b.hullMax, b.hull + b.hullMax * 0.25); b.forceNet = g.time + 30; if (b.off) { b.off = false; } ev(g, 'heal', { x: b.x, y: b.y, r: b.def.r, owner: u.owner }); } recalcPower(g, u.owner); recalcCp(g, u.owner); break; }
+    case 'netpulse': { for (const b of g.bldgs) if (!b.dead && b.owner === u.owner && hyp(b.x - u.x, b.y - u.y) <= A.r + b.def.r) { b.hull = Math.min(b.hullMax, b.hull + b.hullMax * 0.25); b.forceNet = g.time + 30; if (b.off && (p.nob || hasBldg(g, u.owner, 'base', true))) b.off = false; ev(g, 'heal', { x: b.x, y: b.y, r: b.def.r, owner: u.owner }); } recalcPower(g, u.owner); recalcCp(g, u.owner); break; }
     default: ok = false;
   }
   if (!ok) return false;
@@ -1117,14 +1405,14 @@ function abilityAuto(g, u) {
       case 'invuln': go = hurtFrac(u) < 0.35 && nearFoes(g, u, 400).length > 0; break;
       case 'massboard': go = nearFoes(g, u, ABIL.massboard.r).length >= 2; break;
       case 'dome': go = fighting || nearFoes(g, u, 300).length > 0; break;
-      case 'board': { if (!u.marines || (o.t !== 'attack' && o.t !== 'idle')) break; const f = nearFoes(g, u, 220, e => e.k === 1 && (e.derelict || e.crip || e.crew < u.marines * 1.6)); if (f.length) abilityUse(g, u, 'board', f[0]); break; }
+      case 'board': { if (!u.marines || (o.t !== 'attack' && o.t !== 'idle')) break; const f = nearFoes(g, u, 220, e => canBoard(g, u, e) && (e.derelict || e.crip || e.crew < u.marines * 1.6)); if (f.length) abilityUse(g, u, 'board', f[0]); break; }
       case 'blink': go = o.t === 'attack' && near > 360 && near < 700; break;
       case 'fleetjump': go = (o.t === 'attack' || o.t === 'amove') && near > 500 && near < 1200 && nearAllies(g, u, ABIL.fleetjump.r).length >= 3; break;
       case 'revive': { let any = false; nearShips(g, u.x, u.y, ABIL.revive.r, e => { if (e.derelict && e.owner === u.owner && e.def.hero) any = true; return any; }); go = any; break; }
       case 'crusade': go = fighting && nearAllies(g, u, ABIL.crusade.r).length >= 2; break;
       case 'timejump': go = hurtFrac(u) < 0.5 || nearAllies(g, u, ABIL.timejump.r, e => hurtFrac(e) < 0.4).length >= 2; break;
-      case 'bind': { const at = (u.def.bindAt || 0.25) + p.tfx.bindAt; const f = nearFoes(g, u, ABIL.bind.r, e => (e.k === 1 || u.def.stationsToo) && e.hull / e.hullMax <= at); if (f.length) abilityUse(g, u, 'bind', f[0]); break; }
-      case 'massbind': go = nearFoes(g, u, ABIL.massbind.r, e => e.hull / e.hullMax <= 0.4 + p.tfx.bindAt).length >= 2; break;
+      case 'bind': { const f = nearFoes(g, u, ABIL.bind.r + 40, e => bindable(g, u, e)); if (f.length) abilityUse(g, u, 'bind', f[0]); break; }
+      case 'massbind': go = nearFoes(g, u, ABIL.massbind.r, e => e.hull <= e.hullMax * bindAt(g, u, true) + 1e-8).length >= 2; break;
       case 'shardstorm': case 'gravwell': go = fighting; break;
       case 'singularity': go = nearFoes(g, u, ABIL.singularity.r).length >= 3; break;
       case 'lunge': go = o.t === 'attack' && near > 200 && near < 700; break;
@@ -1157,7 +1445,7 @@ function jumpShip(g, u, dist, ang) {
 function recrewShip(g, w, hullFrac) {
   w.derelict = false; w.dormant = 0; w.crew = Math.max(w.crew, w.crewMax * 0.3); w.sub.life = Math.max(w.sub.life, 0.6);
   if (hullFrac) w.hull = Math.max(w.hull, w.hullMax * hullFrac);
-  g.players[w.owner].shipCount += w.def.cp;
+  if (!w.nocp) { g.players[w.owner].shipCount += w.def.cp; recalcCp(g, w.owner); }
   setIdle(w);
   ev(g, 'recrew', { x: w.x, y: w.y, owner: w.owner, hero: w.hero, name: w.def.name });
 }
@@ -1187,7 +1475,7 @@ function exploreTarget(g, u) {
   const others = []; for (const s of g.ships) if (s !== u && !s.dead && s.owner === u.owner && s.o.t === 'explore' && s.o.x !== undefined) others.push(s.o);
   /* Gefahren meiden: bekannte feindliche Geschützstationen (auf erkundetem Grund) und große Stätten mit Wächtern */
   const danger = [];
-  for (const b of g.bldgs) if (!b.dead && foes(g, u.owner, b.owner) && exploredAt(g, u.owner, b.x, b.y)) { const w = lvOf(b).wpn; if (w.length) danger.push([b.x, b.y, b.def.r + Math.max(...w.map(q => q.range)) + 220]); }
+  for (const b of g.bldgs) if (!b.dead && foes(g, u.owner, b.owner) && canSee(g, u.owner, b)) { const w = lvOf(b).wpn; if (w.length) danger.push([b.x, b.y, b.def.r + Math.max(...w.map(q => q.range)) + 220]); }
   for (const st of g.sites) if (st.kind !== 'ruin') danger.push([st.x, st.y, st.r + 380]);
   let best = null, bs = 1e18;
   for (let cy = 0; cy < vh; cy += 2) for (let cx = 0; cx < vw; cx += 2) {

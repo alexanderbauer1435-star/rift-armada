@@ -555,7 +555,7 @@ MISSIONS.cqb = {
       if (S.type === 'relic') out.push({ id: 'ruin', t: 'Scanne die Erbauer-Ruinen', n: 3, side: 1 });
       if (S.type === 'gate') out.push({ id: 'gate', t: 'Aktiviere ein Tor', side: 1 });
     } else if (S.kind === 'defend') out.push({ id: 'hold', t: 'Wehre die Angriffswellen ab', n: S.waves || 3 });
-    else if (S.kind === 'core') { out.push({ id: 'nests', t: 'Zerstöre die Nester am Haupttor' }, { id: 'mat', t: 'Vernichte die Brood Matriarch', later: 1 }); }
+    else if (S.kind === 'core') { out.push({ id: 'nests', t: 'Neutralisiere die Nester am Haupttor' }, { id: 'mat', t: 'Bezwinge die Brood Matriarch', later: 1 }); }
     else if (S.kind === 'secret') out.push({ id: 'warden', t: 'Bezwinge den Wächter des Archivs' });
     if (S.nem) out.push({ id: 'nem', t: ['Stelle {0}', S.nem.name], side: 1 });
     out.push({ id: 'flag', t: 'Das Flaggschiff überlebt', side: 1, keep: 1 });
@@ -668,7 +668,7 @@ MISSIONS.cqb = {
     } else if (S.kind === 'attack') {
       if (S.type === 'relic' && misOn(g, 'ruin')) { const q = misGoal(g, 'ruin'), n = g.sites.filter(x => x.kind === 'ruin' && x.scanned && x.owner === pi).length; q.v = n; if (n >= q.n) misSet(g, 'ruin', 2); }
       if (S.type === 'gate' && misOn(g, 'gate') && g.gates.some(x => x.state === 'active' && x.owner === pi)) misSet(g, 'gate', 2);
-      if (!g.bldgs.some(b => !b.dead && b.owner === 1 && b.role === 'base')) { if (misOn(g, 'nem')) misSet(g, 'nem', 3); misSay(g, ['System {0} gehört uns.', S.name], 'hq'); misWin(g); }
+      if (!g.bldgs.some(b => !b.dead && b.owner === 1 && b.role === 'base')) { if (misOn(g, 'nem')) misSet(g, 'nem', 3); misSay(g, ['System {0} gehört uns.', S.name], 'hq'); misWin(g, 'base'); }
       if (M.tag.nem && g.tick % 90 === 15 && M.f.nemOn && g.time > 600) { for (const u of misLive(g, M.tag.nem)) u.gar = 0; misHunt(g, M.tag.nem); }
     } else if (S.kind === 'defend') {
       if (M.f.w < M.f.n && g.time >= M.t.wave) {
@@ -688,7 +688,7 @@ MISSIONS.cqb = {
       misGoal(g, 'hold').v = done;
       if (M.f.w >= M.f.n && done >= M.f.n) { misSet(g, 'hold', 2); if (misOn(g, 'nem')) misSet(g, 'nem', 3); misSay(g, ['{0} hält. Der Angriff ist zerschlagen.', S.name], 'hq'); misWin(g); }
     } else if (S.kind === 'core') {
-      const gt = g.gates[0], left = misCount(g, M.tag.nest);
+      const gt = g.gates[0], left = misHostile(g, M.tag.nest).length;
       misGoal(g, 'nests').v = misGoal(g, 'nests').n - left;
       if (g.time >= M.t.wave && !misDone(g, 'mat')) {
         M.f.w++; M.t.wave = g.time + (left ? 70 : 95);
@@ -702,9 +702,9 @@ MISSIONS.cqb = {
         pack[0].hero = 'Die Matriarch'; misTag(g, 'mat', [pack[0]]); misTag(g, 'brood', pack);
         misSay(g, '(Ein Signal ohne Worte. Jeder Bildschirm im Kessel zeigt für einen Augenblick dasselbe Muster.)', 'voice');
       }
-      if (misOn(g, 'mat') && M.tag.mat && !misCount(g, M.tag.mat)) { misSet(g, 'mat', 2); misSay(g, 'Die Matriarch ist tot!', 'hq'); misWin(g); }
+      if (misOn(g, 'mat') && M.tag.mat && !misHostile(g, M.tag.mat).length) { misSet(g, 'mat', 2); misSay(g, misCount(g, M.tag.mat) ? 'Die Matriarch ist gebunden. Die Tore liegen in eurer Hand.' : 'Die Matriarch ist tot!', 'hq'); misWin(g); }
     } else if (S.kind === 'secret') {
-      if (M.tag.warden && !misCount(g, M.tag.warden)) { misSet(g, 'warden', 2); misSay(g, '… ihr dürft eintreten …', 'echo'); misWin(g); }
+      if (M.tag.warden && !misHostile(g, M.tag.warden).length) { misSet(g, 'warden', 2); misSay(g, '… ihr dürft eintreten …', 'echo'); misWin(g); }
     }
   }
 };

@@ -56,7 +56,10 @@ const OUT = path.resolve(__dirname, 'shots'); fs.mkdirSync(OUT, { recursive: tru
   const btn = await page.$('#cmds .key');
   await btn.tap();
   await page.waitForTimeout(100);
-  await swipe(60, 80, 760, 330);
+  // Gruppe 2 belegt den alten Startpunkt (60,80). Die Geste beginnt im Spielfeld.
+  const startX = await page.evaluate(() => Math.max(60, Math.ceil(document.querySelector('#groups').getBoundingClientRect().right)+12));
+  check('box drag starts clear of controls', await page.evaluate(x=>!document.elementFromPoint(x,80).closest('button,.key'),startX));
+  await swipe(startX, 80, 760, 330);
   const nSel = await page.evaluate(() => RA.UI.sel.size);
   check('box select picks ships (' + nSel + ')', nSel >= 1);
   await page.evaluate(() => { if (RA.UI.boxMode) toggleBox(); desel(); });

@@ -14,6 +14,8 @@ function layout() {
 }
 function keepAwake() { try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').catch(() => {}); } catch (e) { /* nicht erlaubt */ } }
 function resetUi() {
+  closeMenu61();document.getElementById('wreck61')?.remove();
+  UI.salv61=UI.salvCooldown61=UI.selS=0;UI.focus61=UI.mine61=UI.orient=null;
   hpReset(); UI.sel.clear(); UI.selB = 0; UI.mode = 'normal'; UI.place = null; UI.box = null; UI.boxMode = false; UI.paused = false; UI.endShown = false; UI.hasSel = false; UI.mark = null; UI.alertT = -99; UI.alertPos = null; UI.saveAt = performance.now(); UI.askSell = 0; UI.subAim = ''; UI.superTgt = null; UI.slow = false; UI.docPick = null; UI.selS = 0; UI.etechMode = false;
   $('doctrine').hidden = true; $('eMenu').hidden = false; $('ask').hidden = true; $('misBox').hidden = true; $('misTitle').hidden = true; UI.askOpen = false; $('mpWait').hidden = true; $('mpLost').hidden = true; $('eAgain').hidden = false; $('pRestart').hidden = false;
   $('mpRoster').hidden = true; $('mpSig').hidden = true; $('mpSigBox').hidden = true; /* Mehrspieler-Leiste (net.js mpHudRender) */
@@ -124,14 +126,27 @@ function launch(fn) {
         /* Fassung 25: im Stil des Startbilds – die Fraktionen der Partie fliegen vorbei */
         let fly = false; try { fly = !!(window.__bootShow && window.__bootShow([...new Set(UI.g.players.filter(p => p.faction && !p.threat).map(p => p.faction))], L('Flotten werden vorbereitet …')) !== false); } catch (e) { fly = false; }
         if (fly) el.hidden = true;
-        const prog = k => { loadBar(k); if (fly && window.__bootSet) window.__bootSet(k); };
-        RA3D.preload(prog).then(() => { UI.loading = false; _acc = 0; _last = 0; el.hidden = true; if (fly && window.__bootHide) window.__bootHide(); });
+        // Ein GPU-Ausfall darf den Ladebildschirm nicht dauerhaft sperren.
+        // preload rechnet regulär bis zu 12 s für Modelle und 6 s für Shader.
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true; clearTimeout(timer); R.endPreload = null;
+          UI.loading = false; _acc = 0; _last = 0; el.hidden = true;
+          if (fly && window.__bootHide) window.__bootHide();
+        };
+        const fail = err => { if (!done) { finish(); R.fallback3d(err); } };
+        const timer = setTimeout(() => fail('gpu_preload_timeout'), 26000);
+        R.endPreload = finish;
+        const prog = k => { if (done) return; loadBar(k); if (fly && window.__bootSet) window.__bootSet(k); };
+        Promise.resolve().then(() => RA3D.preload(prog)).then(finish, fail);
       }
     } finally { if (!wait) el.hidden = true; }
   }, 50);
 }
 function loadBar(k) { const b = $('loadBar'); if (b) b.style.width = Math.round(Math.max(0, Math.min(1, k)) * 100) + '%'; const t = $('loadPct'); if (t) t.textContent = Math.round(k * 100) + ' %'; }
 function toMenu() {
+  closeMenu61();document.getElementById('wreck61')?.remove();
   $('menu').hidden = false; UI.mPage = 'home';
   appOrient(false);
   menuRender();
@@ -212,6 +227,18 @@ let _fpsT = 0, _fpsN = 0, _ultraLow = 0, _gpu = null, _gpuWarn = false;
    dazu der längste Bildabstand (Ruckler), Schiffe und Auflösung. Die Werte laufen immer mit und stehen im Fehlerbericht. */
 const PM = { sim: 0, draw: 0, max: 0, n: 0, last: null, low: null };
 window.__raPerf = () => PM;
+// Die letzte Stichprobe gilt nur für die laufende Partie und Grafikstufe.
+const hist61={times:new Float32Array(240),next:0,n:0,last:0,tag:''};
+function record61(t){
+  const h=hist61,g=UI.g;
+  if(SET.fps!=='perf'||!g||UI.loading||UI.cqOpen||UI.attract||UI.paused||UI.apause||UI.askOpen||UI.photo||g.over||document.hidden){h.last=h.n=h.next=0;h.game=null;return}
+  const tag=SET.gfx+SET.qual+R.detail+'/'+SET.pwr+'/'+R.qScale;
+  if(h.tag!==tag||h.game!==g){h.n=h.next=h.last=0;h.tag=tag;h.game=g}
+  if(h.last&&t>h.last&&t-h.last<5000){
+    h.times[h.next]=t-h.last;h.next=(h.next+1)%240;h.n=Math.min(240,h.n+1);
+  }
+  h.last=t;
+}
 function perfTick(fps) {
   const g = UI.g, n = Math.max(1, PM.n), o = { fps, sim: PM.sim / n, draw: PM.draw / n, max: PM.max, ships: g ? g.ships.length : 0, res: '' };
   try { if (R.mode3d && RA3D.quality) { const k = RA3D.quality().scale; o.res = Math.round(R.cssW * k) + '×' + Math.round(R.cssH * k); } else o.res = Math.round(R.cssW * (R.dpr || 1)) + '×' + Math.round(R.cssH * (R.dpr || 1)); } catch (e) { /* nichts */ }
@@ -219,12 +246,18 @@ function perfTick(fps) {
   try { if (R.mode3d && RA3D.stats) { const st = RA3D.stats(); o.tris = st.tris; o.calls = st.calls; if (st.lod) o.lod = st.lod.join('/'); } } catch (e) { /* nichts */ }
   if (g) { o.bldgs = g.bldgs ? g.bldgs.length : 0; o.shots = g.proj ? g.proj.length : 0; }
   if (performance.memory) o.mem = Math.round(performance.memory.usedJSHeapSize / 1048576);
+  if(hist61.n>1){
+    const a=hist61.times.slice(0,hist61.n).sort();
+    for(const q of [50,95,99])o['p'+q]=a[Math.ceil(q*a.length/100)-1];
+    o.samples=a.length;
+  }
   PM.sim = PM.draw = PM.max = PM.n = 0; PM.last = o;
   const live = g && !g.over && !UI.paused && !UI.attract && !document.hidden;
   if (live && g.time > 20 && (!PM.low || PM.low.g !== g || fps < PM.low.fps)) { PM.low = Object.assign({ g, at: Math.floor(g.time) }, o); }
   return o;
 }
 function perfLine(o) { return L('Sim') + ' ' + o.sim.toFixed(1) + ' ms · ' + L('Zeichnen') + ' ' + o.draw.toFixed(1) + ' ms · ' + L('längstes Bild') + ' ' + Math.round(o.max) + ' ms · ' + o.ships + ' ' + L('Schiffe') + (o.res ? ' · ' + o.res : '')
+  + (o.samples?'\nP50 / P95 / P99   '+[o.p50,o.p95,o.p99].map(k=>k.toFixed(1)).join(' / ')+' ms':'')
   /* bewusst sprachneutral (Messwerte zum Weitergeben) */
   + (o.tris !== undefined ? '\n' + Math.round(o.tris / 1000) + 'k tris · ' + o.calls + ' calls' + (o.lod ? ' · LOD ' + o.lod : '') + (o.bldgs !== undefined ? ' · ' + o.bldgs + ' bldg · ' + o.shots + ' shots' : '') + (o.mem ? ' · ' + o.mem + ' MB' : '') + ' · v' + (window.RA_APPV || window.RA_VERSION || 'dev') : ''); }
 function fpsMeter(t) {
@@ -254,7 +287,7 @@ function frame(t) {
   let dt = (t - _last) / 1000;
   if (_last && t - _last > PM.max && t - _last < 5000) PM.max = t - _last;
   _last = t;
-  perfWatch(dt); fpsMeter(t);
+  record61(t); perfWatch(dt); fpsMeter(t);
   if (!(dt > 0)) dt = 0.016;
   if (dt > 0.1) dt = 0.1;
   if (UI.cqOpen) { cqFrame(dt); MUS.tick(); return; }
@@ -301,7 +334,12 @@ function frame(t) {
   const pm1 = performance.now();
   if (!UI.attract) { cineFrame(); clipFrame(); }   /* Fassung 40: Kinomoment führt die Kamera; Fassung 41: Highlights folgen dem Geschehen */
   ipApply(g, Math.max(0, Math.min(1, _acc / STEP)));
-  try { R.frame(run ? dt : 0.0001, run ? dt : 0); } finally { ipRestore(); }
+  try { R.frame(run ? dt : 0.0001, run ? dt : 0); }
+  catch (err) {
+    if (!R.mode3d) throw err;
+    R.fallback3d(err);
+    R.frame(0.0001, 0);
+  } finally { ipRestore(); }
   if (UI.snapCb) { const cb = UI.snapCb; UI.snapCb = null; try { cb(); } catch (e) { /* Aufnahme misslungen */ } }   /* Fassung 40: Foto direkt nach dem Zeichnen */
   if (CLIP.busy && (CLIP.mode === 'play' || CLIP.mode === 'warm')) clipDraw();   /* Fassung 41: Videobild direkt nach dem Zeichnen */
   PM.sim += pm1 - pm0; PM.draw += performance.now() - pm1; PM.n++;
@@ -315,12 +353,17 @@ function frame(t) {
     if (run) { _fAcc += dt; _fN++; }
     if (_fN >= 90 || (_fN >= 12 && _fAcc > 1.5)) {
       const avg = _fAcc / _fN; _fAcc = 0; _fN = 0;
-      if (!window.__RA_TEST && SET.qual === 'auto' && !R.mode3d && avg > 0.026) { if (R.detail > 1) { R.detail = 1; if (R.mode3d) RA3D.setDetail(1); } else if (R.qScale > 0.55) { R.qScale = Math.max(0.5, R.qScale - 0.17); R.resize(); } }
+      if (!window.__RA_TEST && !SET.hold && SET.qual === 'auto' && !R.mode3d && avg > 0.026) { if (R.detail > 1) { R.detail = 1; fxTier56(1); } else if (R.qScale > 0.55) { R.qScale = Math.max(0.5, R.qScale - 0.17); R.resize(); } }
     }
   }
 }
 (function boot() {
   R.init($('view'), $('mini'), $('view3d'));
+  R.cv3.addEventListener('webglcontextlost', e => {
+    e.preventDefault(); R.lost3d = true;
+    if (R.mode3d) R.fallback3d(e.type);
+  });
+  R.cv3.addEventListener('webglcontextrestored', () => { R.lost3d = false; });
   loadPrefs();
   setLang(SET.lang);
   initInput();

@@ -19,6 +19,7 @@ while (!g.over && g.time < 1500 && guard++ < 400) {
   if (st.id === 'move') cmd({ t: 'move', u: own('wren').map(u => u.id), x: 1050, y: 700 });
   else if (st.id === 'shoot') { const t = C.misLive(g, M.tag.t1)[0]; if (t) cmd({ t: 'attack', u: own('wren').map(u => u.id), e: t.id }); }
   else if (st.id === 'group') cmd({ t: 'move', u: C.misLive(g, M.tag.lan).map(u => u.id), x: 1350, y: 1350 });
+  else if (st.id === 'selhow' || st.id === 'mini') cmd({ t: 'tutAction', id: st.id });
   else if (st.id === 'amove') cmd({ t: 'move', u: own('lancer').concat(own('wren')).map(u => u.id), x: 2100, y: 1150, am: true });
   else if (st.id === 'yard' || st.id === 'reactor') {
     const b = own('pathfinder')[0], base = g.bldgs.find(x => x.owner === pi && x.role === 'base');
